@@ -1294,7 +1294,36 @@
     "description": "Gestione los artículos de su laboratorio, materias primas, cantidades en stock y categorías.",
     "tabs": {
       "items": "Artículos de Inventario",
-      "categories": "Categorías"
+      "categories": "Categorías",
+      "auditLog": "Registro de Auditoría"
+    },
+    "audit": {
+      "title": "Registro de Auditoría de Inventario",
+      "subtitle": "Historial completo de creación, edición y movimientos de stock",
+      "filterAction": "Filtrar por Acción",
+      "filterItem": "Filtrar por Artículo",
+      "allActions": "Todas las Acciones",
+      "allItems": "Todos los Artículos",
+      "timestamp": "Fecha y Hora",
+      "action": "Acción",
+      "item": "Artículo",
+      "user": "Realizado Por",
+      "stockChange": "Cambio de Stock",
+      "changes": "Cambios",
+      "noLogs": "No se encontraron registros de auditoría",
+      "viewDiff": "Ver Cambios",
+      "diffModalTitle": "Detalles del Registro y Cambios de Campos",
+      "field": "Campo",
+      "oldValue": "Valor Anterior",
+      "newValue": "Valor Actualizado",
+      "system": "Sistema",
+      "activityHistory": "Historial de Actividad",
+      "actions": {
+        "CREATE": "Creado",
+        "UPDATE": "Actualizado",
+        "STOCK_INCREASE": "Stock Agregado",
+        "DELETE": "Eliminado"
+      }
     },
     "metrics": {
       "totalItems": "Artículos Totales",
@@ -1389,6 +1418,7 @@
       "date": "Fecha del Gasto",
       "title": "Título",
       "category": "Categoría",
+      "subcategory": "Subcategoría",
       "description": "Descripción",
       "amount": "Monto",
       "paymentMethod": "Método de Pago",
@@ -1399,6 +1429,9 @@
     "placeholders": {
       "enterTitle": "Ingrese título del gasto",
       "selectCategory": "Seleccione Categoría",
+      "selectCategoryFirst": "Seleccione primero la categoría",
+      "noSubcategories": "No hay subcategorías disponibles",
+      "selectSubcategory": "Seleccione subcategoría (opcional)",
       "enterDescription": "Ingrese descripción detallada del gasto",
       "enterAmount": "Monto",
       "selectPaymentMethod": "Seleccione Método de Pago",
@@ -1415,9 +1448,36 @@
       "categoryDeleteError": "Esta categoría no se puede eliminar porque está en uso en el módulo relacionado.",
       "confirmDelete": "¿Está seguro de que desea eliminar este gasto?",
       "confirmDeleteCategory": "¿Está seguro de que desea eliminar esta categoría de gasto?",
+      "createSubcategorySuccess": "¡Subcategoría creada con éxito!",
+      "updateSubcategorySuccess": "¡Subcategoría actualizada con éxito!",
+      "deleteSubcategorySuccess": "¡Subcategoría eliminada con éxito!",
       "noExpenses": "No se encontraron gastos.",
       "noCategories": "No se encontraron categorías de gastos."
     },
+    "breakdown": {
+      "title": "Desglose por Categoría y Subcategoría",
+      "button": "Desglose de Gastos",
+      "totalFiltered": "Gasto Total",
+      "noSubcategory": "Otros / Sin subcategoría"
+    },
+    "subcategories": {
+      "title": "Subcategorías",
+      "singular": "subcategoría",
+      "plural": "subcategorías",
+      "addSubcategory": "Agregar Subcategoría",
+      "editSubcategory": "Editar Subcategoría",
+      "deleteSubcategory": "Eliminar Subcategoría",
+      "subcategoriesOf": "Subcategorías de",
+      "noSubcategoriesYet": "Aún no hay subcategorías. Haga clic en \"Agregar Subcategoría\" para crear una.",
+      "name": "Nombre de la Subcategoría",
+      "enterName": "Ingrese el nombre de la subcategoría",
+      "description": "Descripción (opcional)",
+      "enterDescription": "Ingrese la descripción de la subcategoría",
+      "parentCategory": "Categoría Principal",
+      "confirmDelete": "¿Está seguro de que desea eliminar esta subcategoría?"
+    },
+    "singleCount": "gasto",
+    "multipleCount": "gastos",
     "totalExpenses": "Total de Gastos",
     "averageExpense": "Gasto Promedio",
     "expenseCount": "Cantidad de Gastos",

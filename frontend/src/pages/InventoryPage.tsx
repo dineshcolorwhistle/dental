@@ -13,22 +13,27 @@ import {
   Eye,
   PackagePlus,
   Info,
+  History,
+  Clock,
+  User as UserIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context';
+import { useAppDate } from '../hooks';
 import {
   inventoryService,
   branchService,
   type InventoryItem,
   type InventoryCategory,
   type BranchListItem,
+  type InventoryAuditLog,
+  type InventoryAuditLogChange,
 } from '../services';
-import { Pagination } from '../components';
-import { formatDate as formatDateUtil } from '../utils/dateUtils';
+import { Pagination, DateRangePicker } from '../components';
 
 const PAGE_SIZE = 10;
-type ActiveTab = 'ITEMS' | 'CATEGORIES';
+type ActiveTab = 'ITEMS' | 'CATEGORIES' | 'AUDIT_LOG';
 
 export const computeInventoryStatus = (
   currentQuantity: number,
@@ -48,8 +53,9 @@ export const computeInventoryStatus = (
 };
 
 export function InventoryPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { user } = useAuth();
+  const { formatDateTime, formatDate: appFormatDate, formatCurrency } = useAppDate();
   const isAdmin = user?.role === 'ADMIN';
   const isOwner = user?.role === 'OWNER' || user?.role === 'SUPER_ADMIN';
   const canEdit = isAdmin || isOwner;
@@ -77,6 +83,25 @@ export function InventoryPage() {
   const [selectedCategoryStatusFilter, setSelectedCategoryStatusFilter] = useState('ALL');
   const [selectedCategoryProductTypeFilter, setSelectedCategoryProductTypeFilter] = useState('ALL');
   const [categoryCurrentPage, setCategoryCurrentPage] = useState(0);
+
+  // Audit Log State
+  const [auditLogs, setAuditLogs] = useState<InventoryAuditLog[]>([]);
+  const [auditLogsLoading, setAuditLogsLoading] = useState(false);
+  const [auditTotal, setAuditTotal] = useState(0);
+  const [auditPage, setAuditPage] = useState(0);
+  const [auditSearchQuery, setAuditSearchQuery] = useState('');
+  const [auditActionFilter, setAuditActionFilter] = useState('ALL');
+  const [auditItemFilter, setAuditItemFilter] = useState('ALL');
+  const [auditDatePreset, setAuditDatePreset] = useState('all');
+  const [auditStartDate, setAuditStartDate] = useState('');
+  const [auditEndDate, setAuditEndDate] = useState('');
+  const [selectedAuditLog, setSelectedAuditLog] = useState<InventoryAuditLog | null>(null);
+  const [showDiffModal, setShowDiffModal] = useState(false);
+
+  // In-modal item audit logs
+  const [viewModalTab, setViewModalTab] = useState<'OVERVIEW' | 'HISTORY'>('OVERVIEW');
+  const [itemAuditLogs, setItemAuditLogs] = useState<InventoryAuditLog[]>([]);
+  const [itemAuditLogsLoading, setItemAuditLogsLoading] = useState(false);
 
   // Modals
   const [showItemModal, setShowItemModal] = useState(false);
@@ -474,21 +499,59 @@ export function InventoryPage() {
 
   // Format Price
   const formatPrice = (price: number) => {
-    return new Intl.NumberFormat(i18n.language?.startsWith('es') ? 'es-MX' : 'en-US', {
-      style: 'currency',
-      currency: 'MXN',
-    }).format(price);
+    return formatCurrency(price);
   };
 
   // Format Date
   const formatDate = (dateString: string | null) => {
     if (!dateString) return '-';
-    return formatDateUtil(dateString, i18n.language, user?.timezone, { day: 'numeric', month: 'short', year: 'numeric' });
+    return appFormatDate(dateString, { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+
+  const fetchAuditLogs = useCallback(async () => {
+    try {
+      setAuditLogsLoading(true);
+      const res = await inventoryService.getAuditLogs({
+        itemId: auditItemFilter !== 'ALL' ? auditItemFilter : undefined,
+        action: auditActionFilter !== 'ALL' ? auditActionFilter : undefined,
+        startDate: auditStartDate || undefined,
+        endDate: auditEndDate || undefined,
+        search: auditSearchQuery.trim() || undefined,
+        page: auditPage,
+        limit: PAGE_SIZE,
+      });
+      setAuditLogs(res.data);
+      setAuditTotal(res.total);
+    } catch {
+      toast.error(t('common.failedLoadReference'));
+    } finally {
+      setAuditLogsLoading(false);
+    }
+  }, [auditItemFilter, auditActionFilter, auditStartDate, auditEndDate, auditSearchQuery, auditPage, t]);
+
+  useEffect(() => {
+    if (activeTab === 'AUDIT_LOG') {
+      fetchAuditLogs();
+    }
+  }, [activeTab, fetchAuditLogs]);
+
+  const fetchItemAuditLogs = async (itemId: string) => {
+    try {
+      setItemAuditLogsLoading(true);
+      const res = await inventoryService.getItemAuditLogs(itemId, { limit: 15 });
+      setItemAuditLogs(res.data);
+    } catch {
+      setItemAuditLogs([]);
+    } finally {
+      setItemAuditLogsLoading(false);
+    }
   };
 
   const handleOpenViewModal = (item: InventoryItem) => {
     setViewingItem(item);
+    setViewModalTab('OVERVIEW');
     setShowViewItemModal(true);
+    fetchItemAuditLogs(item.id);
   };
 
   const handleOpenIncreaseModal = (item: InventoryItem) => {
@@ -515,8 +578,12 @@ export function InventoryPage() {
       if (viewingItem && viewingItem.id === stockItem.id) {
         const updated = await inventoryService.getItemById(stockItem.id);
         setViewingItem(updated);
+        fetchItemAuditLogs(stockItem.id);
       }
       fetchData();
+      if (activeTab === 'AUDIT_LOG') {
+        fetchAuditLogs();
+      }
     } catch (err: any) {
       toast.error(err?.response?.data?.message || t('common.errorOccurred'));
     } finally {
@@ -550,10 +617,21 @@ export function InventoryPage() {
             <Layers size={16} style={{ marginRight: '0.5rem' }} />
             {t('inventory.tabs.categories')}
           </button>
+          <button
+            className={`btn ${activeTab === 'AUDIT_LOG' ? 'btn--primary' : 'btn--ghost'}`}
+            onClick={() => {
+              setActiveTab('AUDIT_LOG');
+              setAuditPage(0);
+            }}
+            style={{ padding: '0.5rem 1rem', borderRadius: '6px' }}
+          >
+            <History size={16} style={{ marginRight: '0.5rem' }} />
+            {t('inventory.tabs.auditLog', { defaultValue: 'Audit Log' })}
+          </button>
         </div>
       </header>
 
-      {activeTab === 'ITEMS' ? (
+      {activeTab === 'ITEMS' && (
         <>
           {canCreate && (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
@@ -801,7 +879,9 @@ export function InventoryPage() {
             )}
           </div>
         </>
-      ) : (
+      )}
+
+      {activeTab === 'CATEGORIES' && (
         /* Categories Tab */
         <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
           {/* Add Category Button */}
@@ -953,6 +1033,276 @@ export function InventoryPage() {
               />
             </>
           )}
+        </div>
+      )}
+
+      {/* Audit Log Tab */}
+      {activeTab === 'AUDIT_LOG' && (
+        <div>
+          {/* Audit Log Filters Toolbar */}
+          <div className="table-toolbar" style={{ gap: '1rem', marginBottom: '1.5rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="search-input-wrap" style={{ flexGrow: 1, minWidth: '220px' }}>
+              <Search size={16} className="search-input__icon" />
+              <input
+                type="text"
+                className="form-input search-input"
+                placeholder={t('inventory.audit.searchPlaceholder', { defaultValue: 'Search by item, SKU, user or note...' })}
+                value={auditSearchQuery}
+                onChange={(e) => {
+                  setAuditSearchQuery(e.target.value);
+                  setAuditPage(0);
+                }}
+                style={{ width: '100%' }}
+              />
+              {auditSearchQuery && (
+                <button
+                  className="search-input__clear"
+                  onClick={() => {
+                    setAuditSearchQuery('');
+                    setAuditPage(0);
+                  }}
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+
+            <div className="table-toolbar__filters" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
+              {/* Action Filter */}
+              <select
+                className="form-input"
+                value={auditActionFilter}
+                onChange={(e) => {
+                  setAuditActionFilter(e.target.value);
+                  setAuditPage(0);
+                }}
+                style={{ height: '38px', borderRadius: '8px' }}
+              >
+                <option value="ALL">{t('inventory.audit.allActions', { defaultValue: 'All Actions' })}</option>
+                <option value="ITEM_CREATED">{t('inventory.audit.actionCreated', { defaultValue: 'Product Created' })}</option>
+                <option value="ITEM_UPDATED">{t('inventory.audit.actionUpdated', { defaultValue: 'Product Updated' })}</option>
+                <option value="STOCK_INCREASED">{t('inventory.audit.actionStockAdded', { defaultValue: 'Stock Added' })}</option>
+                <option value="STOCK_UPDATED">{t('inventory.audit.actionStockUpdated', { defaultValue: 'Quantity Updated' })}</option>
+                <option value="ITEM_DELETED">{t('inventory.audit.actionDeleted', { defaultValue: 'Product Deleted' })}</option>
+              </select>
+
+              {/* Item Filter */}
+              <select
+                className="form-input"
+                value={auditItemFilter}
+                onChange={(e) => {
+                  setAuditItemFilter(e.target.value);
+                  setAuditPage(0);
+                }}
+                style={{ height: '38px', borderRadius: '8px', maxWidth: '200px' }}
+              >
+                <option value="ALL">{t('inventory.audit.allItems', { defaultValue: 'All Items' })}</option>
+                {items.map((it) => (
+                  <option key={it.id} value={it.id}>
+                    {it.name} ({it.sku})
+                  </option>
+                ))}
+              </select>
+
+              {/* Date Range Picker */}
+              <DateRangePicker
+                showLabel={false}
+                startDate={auditStartDate}
+                endDate={auditEndDate}
+                presetType={auditDatePreset}
+                onChange={(start, end, preset) => {
+                  setAuditStartDate(start);
+                  setAuditEndDate(end);
+                  setAuditDatePreset(preset);
+                  setAuditPage(0);
+                }}
+              />
+
+              {/* Reset Button */}
+              <button
+                type="button"
+                className="btn btn--secondary"
+                onClick={() => {
+                  setAuditSearchQuery('');
+                  setAuditActionFilter('ALL');
+                  setAuditItemFilter('ALL');
+                  setAuditStartDate('');
+                  setAuditEndDate('');
+                  setAuditDatePreset('all');
+                  setAuditPage(0);
+                }}
+                style={{ height: '38px', padding: '0 1rem', borderRadius: '8px' }}
+              >
+                {t('common.reset', { defaultValue: 'Reset' })}
+              </button>
+            </div>
+          </div>
+
+          {/* Audit Logs Table */}
+          <div className="data-table-wrap" style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '12px', overflow: 'hidden' }}>
+            {auditLogsLoading ? (
+              <div className="loading-state" style={{ display: 'flex', justifyContent: 'center', padding: '3rem' }}>
+                <Loader2 size={36} className="spinner" />
+              </div>
+            ) : auditLogs.length === 0 ? (
+              <div className="empty-state" style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
+                <History size={48} style={{ margin: '0 auto 1rem', opacity: 0.5 }} />
+                <p>{t('inventory.audit.noLogs', { defaultValue: 'No audit logs found for the selected criteria.' })}</p>
+              </div>
+            ) : (
+              <>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>{t('inventory.audit.date', { defaultValue: 'Date & Time' })}</th>
+                      <th>{t('inventory.audit.action', { defaultValue: 'Action' })}</th>
+                      <th>{t('inventory.audit.item', { defaultValue: 'Item' })}</th>
+                      <th>{t('inventory.audit.stockMovement', { defaultValue: 'Stock Movement' })}</th>
+                      <th>{t('inventory.audit.performedBy', { defaultValue: 'Performed By' })}</th>
+                      <th>{t('inventory.audit.details', { defaultValue: 'Changes / Details' })}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {auditLogs.map((log) => {
+                      let actionBadgeClass = 'badge--neutral';
+                      let actionLabel = log.action;
+                      if (log.action === 'ITEM_CREATED') {
+                        actionBadgeClass = 'badge--success';
+                        actionLabel = t('inventory.audit.created', { defaultValue: 'Created' });
+                      } else if (log.action === 'STOCK_INCREASED') {
+                        actionBadgeClass = 'badge--success';
+                        actionLabel = t('inventory.audit.stockAdded', { defaultValue: 'Stock Added' });
+                      } else if (log.action === 'ITEM_UPDATED') {
+                        actionBadgeClass = 'badge--info';
+                        actionLabel = t('inventory.audit.edited', { defaultValue: 'Edited' });
+                      } else if (log.action === 'STOCK_UPDATED') {
+                        actionBadgeClass = 'badge--warning';
+                        actionLabel = t('inventory.audit.stockUpdated', { defaultValue: 'Stock Updated' });
+                      } else if (log.action === 'ITEM_DELETED') {
+                        actionBadgeClass = 'badge--danger';
+                        actionLabel = t('inventory.audit.deleted', { defaultValue: 'Deleted' });
+                      }
+
+                      const hasChanges = Array.isArray(log.changes) && log.changes.length > 0;
+                      const hasStockChange = log.quantityChange !== null && log.quantityChange !== undefined && log.quantityChange !== 0;
+
+                      return (
+                        <tr key={log.id}>
+                          <td>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8125rem' }}>
+                              <Clock size={14} style={{ color: 'var(--text-muted)' }} />
+                              <span>{formatDateTime(log.createdAt)}</span>
+                            </div>
+                          </td>
+                          <td>
+                            <span className={`badge ${actionBadgeClass}`} style={{ fontWeight: 600 }}>
+                              {actionLabel}
+                            </span>
+                          </td>
+                          <td>
+                            <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                              {log.itemName}
+                            </div>
+                            {log.itemSku && (
+                              <div style={{ marginTop: '2px' }}>
+                                <code style={{ backgroundColor: 'var(--bg-light)', padding: '1px 6px', borderRadius: '4px', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                                  {log.itemSku}
+                                </code>
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            {hasStockChange ? (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                <span style={{
+                                  fontWeight: 700,
+                                  color: (log.quantityChange || 0) > 0 ? 'var(--success, #10b981)' : 'var(--danger, #ef4444)',
+                                  backgroundColor: (log.quantityChange || 0) > 0 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)',
+                                  padding: '2px 8px',
+                                  borderRadius: '6px',
+                                  fontSize: '0.8125rem',
+                                }}>
+                                  {(log.quantityChange || 0) > 0 ? `+${log.quantityChange}` : log.quantityChange}
+                                </span>
+                                {log.quantityBefore !== null && log.quantityAfter !== null && (
+                                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                                    ({log.quantityBefore} → {log.quantityAfter})
+                                  </span>
+                                )}
+                              </div>
+                            ) : log.quantityAfter !== null ? (
+                              <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+                                {log.quantityAfter} units
+                              </span>
+                            ) : (
+                              <span style={{ color: 'var(--text-muted)' }}>-</span>
+                            )}
+                          </td>
+                          <td>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                              <div style={{
+                                width: '28px',
+                                height: '28px',
+                                borderRadius: '50%',
+                                backgroundColor: 'var(--bg-light)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: 'var(--text-muted)',
+                              }}>
+                                <UserIcon size={14} />
+                              </div>
+                              <div>
+                                <div style={{ fontWeight: 600, fontSize: '0.8125rem', color: 'var(--text-primary)' }}>
+                                  {log.userName || t('common.unknown', { defaultValue: 'System' })}
+                                </div>
+                                {log.userEmail && (
+                                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                                    {log.userEmail}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                          <td>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                              {hasChanges && (
+                                <button
+                                  type="button"
+                                  className="btn btn--secondary btn--sm"
+                                  onClick={() => {
+                                    setSelectedAuditLog(log);
+                                    setShowDiffModal(true);
+                                  }}
+                                  style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem', borderRadius: '6px' }}
+                                >
+                                  {t('inventory.audit.viewChanges', {
+                                    count: log.changes?.length || 0,
+                                    defaultValue: `View Changes (${log.changes?.length})`,
+                                  })}
+                                </button>
+                              )}
+                              {log.notes && (
+                                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={log.notes}>
+                                  {log.notes}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                <Pagination
+                  currentPage={auditPage}
+                  totalItems={auditTotal}
+                  pageSize={PAGE_SIZE}
+                  onPageChange={setAuditPage}
+                />
+              </>
+            )}
+          </div>
         </div>
       )}
 
@@ -1235,6 +1585,39 @@ export function InventoryPage() {
               </button>
             </div>
 
+            {/* View Modal Tabs */}
+            <div style={{ display: 'flex', gap: '0.5rem', padding: '0 1.75rem', borderBottom: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)' }}>
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => setViewModalTab('OVERVIEW')}
+                style={{
+                  padding: '0.65rem 1rem',
+                  borderRadius: 0,
+                  borderBottom: viewModalTab === 'OVERVIEW' ? '2px solid var(--accent-primary)' : '2px solid transparent',
+                  fontWeight: viewModalTab === 'OVERVIEW' ? 700 : 500,
+                  color: viewModalTab === 'OVERVIEW' ? 'var(--accent-primary)' : 'var(--text-muted)',
+                }}
+              >
+                {t('inventory.viewItemOverview', { defaultValue: 'Overview' })}
+              </button>
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => setViewModalTab('HISTORY')}
+                style={{
+                  padding: '0.65rem 1rem',
+                  borderRadius: 0,
+                  borderBottom: viewModalTab === 'HISTORY' ? '2px solid var(--accent-primary)' : '2px solid transparent',
+                  fontWeight: viewModalTab === 'HISTORY' ? 700 : 500,
+                  color: viewModalTab === 'HISTORY' ? 'var(--accent-primary)' : 'var(--text-muted)',
+                }}
+              >
+                <History size={14} style={{ marginRight: '0.35rem' }} />
+                {t('inventory.viewItemHistory', { defaultValue: 'Audit & Stock History' })}
+              </button>
+            </div>
+
             <div
               className="modal__body"
               style={{
@@ -1246,7 +1629,9 @@ export function InventoryPage() {
                 flex: 1,
               }}
             >
-              {/* Top Banner with Name, SKU, Status */}
+              {viewModalTab === 'OVERVIEW' ? (
+                <>
+                  {/* Top Banner with Name, SKU, Status */}
               <div style={{
                 padding: '1.25rem',
                 borderRadius: '12px',
@@ -1428,6 +1813,118 @@ export function InventoryPage() {
                   </p>
                 </div>
               )}
+                </>
+              ) : (
+                /* History Tab inside View Item Modal */
+                <div>
+                  {itemAuditLogsLoading ? (
+                    <div style={{ display: 'flex', justifyContent: 'center', padding: '2.5rem' }}>
+                      <Loader2 size={32} className="spinner" />
+                    </div>
+                  ) : itemAuditLogs.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--text-muted)' }}>
+                      <History size={40} style={{ margin: '0 auto 0.75rem', opacity: 0.5 }} />
+                      <p style={{ margin: 0 }}>{t('inventory.audit.noItemLogs', { defaultValue: 'No recorded activity for this product yet.' })}</p>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+                      {itemAuditLogs.map((log) => {
+                        let actionBadgeClass = 'badge--neutral';
+                        let actionLabel = log.action;
+                        if (log.action === 'ITEM_CREATED') {
+                          actionBadgeClass = 'badge--success';
+                          actionLabel = t('inventory.audit.created', { defaultValue: 'Created' });
+                        } else if (log.action === 'STOCK_INCREASED') {
+                          actionBadgeClass = 'badge--success';
+                          actionLabel = t('inventory.audit.stockAdded', { defaultValue: 'Stock Added' });
+                        } else if (log.action === 'ITEM_UPDATED') {
+                          actionBadgeClass = 'badge--info';
+                          actionLabel = t('inventory.audit.edited', { defaultValue: 'Edited' });
+                        } else if (log.action === 'STOCK_UPDATED') {
+                          actionBadgeClass = 'badge--warning';
+                          actionLabel = t('inventory.audit.stockUpdated', { defaultValue: 'Stock Updated' });
+                        } else if (log.action === 'ITEM_DELETED') {
+                          actionBadgeClass = 'badge--danger';
+                          actionLabel = t('inventory.audit.deleted', { defaultValue: 'Deleted' });
+                        }
+
+                        const hasChanges = Array.isArray(log.changes) && log.changes.length > 0;
+                        const hasStockChange = log.quantityChange !== null && log.quantityChange !== undefined && log.quantityChange !== 0;
+
+                        return (
+                          <div
+                            key={log.id}
+                            style={{
+                              border: '1px solid var(--border)',
+                              borderRadius: '10px',
+                              padding: '0.875rem 1rem',
+                              backgroundColor: 'var(--bg-surface)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '0.5rem',
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                <span className={`badge ${actionBadgeClass}`} style={{ fontWeight: 600 }}>
+                                  {actionLabel}
+                                </span>
+                                {hasStockChange && (
+                                  <span style={{
+                                    fontWeight: 700,
+                                    fontSize: '0.8125rem',
+                                    color: (log.quantityChange || 0) > 0 ? 'var(--success, #10b981)' : 'var(--danger, #ef4444)',
+                                    backgroundColor: (log.quantityChange || 0) > 0 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)',
+                                    padding: '2px 8px',
+                                    borderRadius: '6px',
+                                  }}>
+                                    {(log.quantityChange || 0) > 0 ? `+${log.quantityChange}` : log.quantityChange}
+                                  </span>
+                                )}
+                              </div>
+                              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                                <Clock size={12} />
+                                <span>{formatDateTime(log.createdAt)}</span>
+                              </div>
+                            </div>
+
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.8125rem' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary)' }}>
+                                <UserIcon size={13} style={{ color: 'var(--text-muted)' }} />
+                                <span style={{ fontWeight: 500 }}>{log.userName || 'System'}</span>
+                                {log.userEmail && <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>({log.userEmail})</span>}
+                              </div>
+
+                              {hasChanges && (
+                                <button
+                                  type="button"
+                                  className="btn btn--secondary btn--sm"
+                                  onClick={() => {
+                                    setSelectedAuditLog(log);
+                                    setShowDiffModal(true);
+                                  }}
+                                  style={{ padding: '0.2rem 0.5rem', fontSize: '0.75rem' }}
+                                >
+                                  {t('inventory.audit.viewChanges', {
+                                    count: log.changes?.length || 0,
+                                    defaultValue: `View Changes (${log.changes?.length})`,
+                                  })}
+                                </button>
+                              )}
+                            </div>
+
+                            {log.notes && (
+                              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', backgroundColor: 'var(--bg-light)', padding: '0.4rem 0.6rem', borderRadius: '6px' }}>
+                                {log.notes}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div
@@ -1477,6 +1974,140 @@ export function InventoryPage() {
                   <span>{t('common.edit')}</span>
                 </button>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Audit Log Diff Modal */}
+      {showDiffModal && selectedAuditLog && (
+        <div className="modal-overlay" onClick={() => setShowDiffModal(false)}>
+          <div
+            className="modal"
+            style={{ maxWidth: '650px', width: '90%', maxHeight: '85vh', display: 'flex', flexDirection: 'column' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal__header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <div style={{
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '8px',
+                  backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'var(--accent-primary)',
+                }}>
+                  <History size={20} />
+                </div>
+                <div>
+                  <h2 className="modal__title" style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700 }}>
+                    {t('inventory.audit.diffTitle', { defaultValue: 'Field Changes & Details' })}
+                  </h2>
+                  <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                    {selectedAuditLog.itemName} {selectedAuditLog.itemSku ? `(${selectedAuditLog.itemSku})` : ''}
+                  </div>
+                </div>
+              </div>
+              <button className="modal__close" onClick={() => setShowDiffModal(false)}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="modal__body" style={{ padding: '1.25rem 1.75rem', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+              {/* Event metadata card */}
+              <div style={{
+                padding: '1rem',
+                borderRadius: '10px',
+                backgroundColor: 'var(--bg-light)',
+                border: '1px solid var(--border)',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+                gap: '0.75rem',
+                fontSize: '0.8125rem',
+              }}>
+                <div>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>{t('inventory.audit.action', { defaultValue: 'Action' })}</div>
+                  <div style={{ fontWeight: 600, marginTop: '2px' }}>{selectedAuditLog.action}</div>
+                </div>
+                <div>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>{t('inventory.audit.performedBy', { defaultValue: 'Performed By' })}</div>
+                  <div style={{ fontWeight: 600, marginTop: '2px' }}>{selectedAuditLog.userName || 'System'}</div>
+                </div>
+                <div>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>{t('inventory.audit.date', { defaultValue: 'Date & Time' })}</div>
+                  <div style={{ fontWeight: 600, marginTop: '2px' }}>{formatDateTime(selectedAuditLog.createdAt)}</div>
+                </div>
+                {selectedAuditLog.quantityChange !== null && selectedAuditLog.quantityChange !== undefined && (
+                  <div>
+                    <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>{t('inventory.audit.stockMovement', { defaultValue: 'Stock Movement' })}</div>
+                    <div style={{
+                      fontWeight: 700,
+                      marginTop: '2px',
+                      color: (selectedAuditLog.quantityChange || 0) > 0 ? 'var(--success, #10b981)' : 'var(--danger, #ef4444)',
+                    }}>
+                      {(selectedAuditLog.quantityChange || 0) > 0 ? `+${selectedAuditLog.quantityChange}` : selectedAuditLog.quantityChange}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Changes comparison table */}
+              {Array.isArray(selectedAuditLog.changes) && selectedAuditLog.changes.length > 0 ? (
+                <div>
+                  <h4 style={{ margin: '0 0 0.75rem 0', fontSize: '0.9375rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    {t('inventory.audit.changedFields', { defaultValue: 'Modified Fields' })}
+                  </h4>
+                  <div style={{ border: '1px solid var(--border)', borderRadius: '8px', overflow: 'hidden' }}>
+                    <table className="data-table" style={{ margin: 0 }}>
+                      <thead>
+                        <tr>
+                          <th style={{ width: '30%' }}>{t('inventory.audit.field', { defaultValue: 'Field' })}</th>
+                          <th style={{ width: '35%' }}>{t('inventory.audit.previousValue', { defaultValue: 'Previous Value' })}</th>
+                          <th style={{ width: '35%' }}>{t('inventory.audit.newValue', { defaultValue: 'New Value' })}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {selectedAuditLog.changes.map((change: InventoryAuditLogChange, idx: number) => (
+                          <tr key={idx}>
+                            <td style={{ fontWeight: 600, fontSize: '0.8125rem' }}>
+                              {change.label || change.field}
+                            </td>
+                            <td style={{
+                              backgroundColor: 'rgba(239, 68, 68, 0.05)',
+                              color: 'var(--danger, #ef4444)',
+                              fontSize: '0.8125rem',
+                              wordBreak: 'break-word',
+                            }}>
+                              {change.oldValue !== null && change.oldValue !== undefined ? String(change.oldValue) : <span style={{ color: 'var(--text-muted)' }}>-</span>}
+                            </td>
+                            <td style={{
+                              backgroundColor: 'rgba(16, 185, 129, 0.05)',
+                              color: 'var(--success, #10b981)',
+                              fontSize: '0.8125rem',
+                              fontWeight: 600,
+                              wordBreak: 'break-word',
+                            }}>
+                              {change.newValue !== null && change.newValue !== undefined ? String(change.newValue) : <span style={{ color: 'var(--text-muted)' }}>-</span>}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : (
+                <div style={{ textAlign: 'center', padding: '1.5rem', color: 'var(--text-muted)', fontSize: '0.875rem' }}>
+                  {selectedAuditLog.notes || t('inventory.audit.noFieldDiffs', { defaultValue: 'No specific field diffs recorded for this action.' })}
+                </div>
+              )}
+            </div>
+
+            <div className="modal__footer" style={{ padding: '1rem 1.75rem', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end' }}>
+              <button type="button" className="btn btn--secondary" onClick={() => setShowDiffModal(false)}>
+                {t('common.close', { defaultValue: 'Close' })}
+              </button>
             </div>
           </div>
         </div>

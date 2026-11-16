@@ -65,6 +65,47 @@ export interface UpdateInventoryPayload {
   branchId?: string;
 }
 
+export interface InventoryAuditLogChange {
+  field: string;
+  label: string;
+  oldValue: any;
+  newValue: any;
+}
+
+export interface InventoryAuditLog {
+  id: string;
+  tenantId: string;
+  itemId: string | null;
+  itemName: string;
+  itemSku: string | null;
+  action: 'ITEM_CREATED' | 'ITEM_UPDATED' | 'STOCK_UPDATED' | 'STOCK_INCREASED' | 'ITEM_DELETED' | string;
+  userId: string | null;
+  userName: string | null;
+  userEmail: string | null;
+  changes: InventoryAuditLogChange[] | null;
+  quantityBefore: number | null;
+  quantityAfter: number | null;
+  quantityChange: number | null;
+  notes: string | null;
+  createdAt: string;
+  item?: {
+    id: string;
+    name: string;
+    sku: string;
+    status: string;
+    currentQuantity: number;
+    category?: { id: string; name: string };
+  } | null;
+}
+
+export interface InventoryAuditLogResponse {
+  data: InventoryAuditLog[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
 export const inventoryService = {
   // Categories
   getCategories: async (): Promise<InventoryCategory[]> => {
@@ -123,5 +164,49 @@ export const inventoryService = {
 
   deleteItem: async (id: string): Promise<void> => {
     await api.delete(`/inventory/${id}`);
+  },
+
+  // Audit Logs
+  getAuditLogs: async (filters?: {
+    itemId?: string;
+    action?: string;
+    startDate?: string;
+    endDate?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<InventoryAuditLogResponse> => {
+    const params = {
+      ...(filters?.itemId && filters.itemId !== 'ALL' && { itemId: filters.itemId }),
+      ...(filters?.action && filters.action !== 'ALL' && { action: filters.action }),
+      ...(filters?.startDate && { startDate: filters.startDate }),
+      ...(filters?.endDate && { endDate: filters.endDate }),
+      ...(filters?.search && { search: filters.search }),
+      ...(filters?.page !== undefined && { page: filters.page }),
+      ...(filters?.limit !== undefined && { limit: filters.limit }),
+    };
+    const response = await api.get<InventoryAuditLogResponse>('/inventory/audit-logs', { params });
+    return response.data;
+  },
+
+  getItemAuditLogs: async (
+    itemId: string,
+    filters?: {
+      action?: string;
+      startDate?: string;
+      endDate?: string;
+      page?: number;
+      limit?: number;
+    },
+  ): Promise<InventoryAuditLogResponse> => {
+    const params = {
+      ...(filters?.action && filters.action !== 'ALL' && { action: filters.action }),
+      ...(filters?.startDate && { startDate: filters.startDate }),
+      ...(filters?.endDate && { endDate: filters.endDate }),
+      ...(filters?.page !== undefined && { page: filters.page }),
+      ...(filters?.limit !== undefined && { limit: filters.limit }),
+    };
+    const response = await api.get<InventoryAuditLogResponse>(`/inventory/${itemId}/audit-logs`, { params });
+    return response.data;
   },
 };

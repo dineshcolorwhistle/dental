@@ -130,7 +130,9 @@ model Tenant {
   auditLogs       AuditLog[]
   inventoryItems  InventoryItem[]
   inventoryCategories InventoryCategory[]
+  inventoryAuditLogs InventoryAuditLog[]
   expenseCategories ExpenseCategory[]
+  expenseSubcategories ExpenseSubcategory[]
   expenses          Expense[]
   apiKeys           ApiKey[]
   conversations     Conversation[]
@@ -719,6 +721,7 @@ model InventoryItem {
   tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   branch   Branch?           @relation(fields: [branchId], references: [id], onDelete: SetNull)
   category InventoryCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  auditLogs InventoryAuditLog[]
 
   @@unique([tenantId, branchId, sku])
   @@map("inventory_items")
@@ -735,6 +738,7 @@ model ExpenseCategory {
   // Relations
   tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   expenses Expense[]
+  subcategories ExpenseSubcategory[]
 
   @@unique([tenantId, name])
   @@map("expense_categories")
@@ -745,6 +749,7 @@ model Expense {
   tenantId      String          @map("tenant_id")
   branchId      String?         @map("branch_id")
   categoryId    String          @map("category_id")
+  subcategoryId String?         @map("subcategory_id")
   title         String
   description   String?
   amount        Float
@@ -757,8 +762,54 @@ model Expense {
   tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   branch   Branch?         @relation(fields: [branchId], references: [id], onDelete: SetNull)
   category ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  subcategory ExpenseSubcategory? @relation(fields: [subcategoryId], references: [id], onDelete: SetNull)
 
   @@map("expenses")
+}
+
+model ExpenseSubcategory {
+  id          String          @id @default(uuid())
+  tenantId    String          @map("tenant_id")
+  categoryId  String          @map("category_id")
+  name        String
+  description String?
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  // Relations
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  expenses Expense[]
+
+  @@unique([categoryId, name])
+  @@index([tenantId, categoryId])
+  @@map("expense_subcategories")
+}
+
+model InventoryAuditLog {
+  id             String         @id @default(uuid())
+  tenantId       String         @map("tenant_id")
+  itemId         String?        @map("item_id")
+  itemName       String         @map("item_name")
+  itemSku        String?        @map("item_sku")
+  action         String
+  userId         String?        @map("user_id")
+  userName       String?        @map("user_name")
+  userEmail      String?        @map("user_email")
+  changes        Json?
+  quantityBefore Int?           @map("quantity_before")
+  quantityAfter  Int?           @map("quantity_after")
+  quantityChange Int?           @map("quantity_change")
+  notes          String?
+  createdAt      DateTime       @default(now()) @map("created_at")
+
+  // Relations
+  tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  item   InventoryItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, itemId])
+  @@index([tenantId, createdAt])
+  @@map("inventory_audit_logs")
 }
 
 // ─── API Key (Integration) ──────────────────────────────

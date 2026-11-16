@@ -59,6 +59,15 @@ export class CreateExpenseDto {
   categoryId: string;
 
   @ApiProperty({
+    example: 'uuid-of-subcategory',
+    description: 'Subcategory ID of the expense',
+    required: false,
+  })
+  @IsUUID()
+  @IsOptional()
+  subcategoryId?: string;
+
+  @ApiProperty({
     example: 'uuid-of-branch',
     description: 'Branch ID (optional, resolves from user if ADMIN)',
     required: false,

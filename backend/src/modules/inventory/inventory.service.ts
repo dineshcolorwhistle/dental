@@ -11,7 +11,29 @@ import {
   CreateInventoryDto,
   UpdateInventoryDto,
   CreateCategoryDto,
+  QueryInventoryAuditLogDto,
 } from './dto';
+
+interface AuditUser {
+  id: string | null;
+  name: string;
+  email: string | null;
+}
+
+export function extractAuditUser(currentUser?: any): AuditUser {
+  if (!currentUser) {
+    return { id: null, name: 'System', email: null };
+  }
+  const name = [currentUser.firstName, currentUser.lastName]
+    .filter(Boolean)
+    .join(' ')
+    .trim();
+  return {
+    id: currentUser.id || currentUser.sub || null,
+    name: name || currentUser.name || currentUser.email || 'User',
+    email: currentUser.email || null,
+  };
+}
 
 export function calculateInventoryStatus(
   currentQuantity: number,
@@ -161,6 +183,7 @@ export class InventoryService implements OnModuleInit {
     branchIdContext: string | null,
     userRole: string,
     dto: CreateInventoryDto,
+    currentUser?: any,
   ) {
     const {
       name,
@@ -231,7 +254,7 @@ export class InventoryService implements OnModuleInit {
       status,
     );
 
-    return this.prisma.inventoryItem.create({
+    const item = await this.prisma.inventoryItem.create({
       data: {
         tenantId,
         branchId: finalBranchId || null,
@@ -254,6 +277,43 @@ export class InventoryService implements OnModuleInit {
         },
       },
     });
+
+    try {
+      const auditUser = extractAuditUser(currentUser);
+      await this.prisma.inventoryAuditLog.create({
+        data: {
+          tenantId,
+          itemId: item.id,
+          itemName: item.name,
+          itemSku: item.sku,
+          action: 'ITEM_CREATED',
+          userId: auditUser.id,
+          userName: auditUser.name,
+          userEmail: auditUser.email,
+          quantityBefore: 0,
+          quantityAfter: item.currentQuantity,
+          quantityChange: item.currentQuantity,
+          changes: [
+            { field: 'name', label: 'Item Name', oldValue: null, newValue: item.name },
+            { field: 'sku', label: 'SKU', oldValue: null, newValue: item.sku },
+            { field: 'categoryId', label: 'Category', oldValue: null, newValue: category.name },
+            { field: 'currentQuantity', label: 'Initial Quantity', oldValue: null, newValue: item.currentQuantity },
+            { field: 'minQuantity', label: 'Minimum Quantity', oldValue: null, newValue: item.minQuantity },
+            { field: 'unitPrice', label: 'Unit Price', oldValue: null, newValue: item.unitPrice },
+            { field: 'status', label: 'Status', oldValue: null, newValue: item.status },
+            ...(item.brand ? [{ field: 'brand', label: 'Brand', oldValue: null, newValue: item.brand }] : []),
+            ...(item.supplier ? [{ field: 'supplier', label: 'Supplier', oldValue: null, newValue: item.supplier }] : []),
+            ...(item.expiryDate ? [{ field: 'expiryDate', label: 'Expiry Date', oldValue: null, newValue: item.expiryDate.toISOString().slice(0, 10) }] : []),
+            ...(item.description ? [{ field: 'description', label: 'Description', oldValue: null, newValue: item.description }] : []),
+          ],
+          notes: 'Product created',
+        },
+      });
+    } catch (auditErr: any) {
+      this.logger.warn(`Failed to create inventory audit log: ${auditErr?.message}`);
+    }
+
+    return item;
   }
 
   async findAllItems(
@@ -345,6 +405,7 @@ export class InventoryService implements OnModuleInit {
     branchIdContext: string | null,
     userRole: string,
     dto: UpdateInventoryDto,
+    currentUser?: any,
   ) {
     // Ensure item exists & user has access
     const item = await this.findOneItem(
@@ -385,6 +446,7 @@ export class InventoryService implements OnModuleInit {
     }
 
     // Verify category if changed
+    let newCategoryName: string | null = null;
     if (categoryId) {
       const category = await this.prisma.inventoryCategory.findFirst({
         where: { id: categoryId, tenantId },
@@ -392,9 +454,11 @@ export class InventoryService implements OnModuleInit {
       if (!category) {
         throw new NotFoundException(`Category not found.`);
       }
+      newCategoryName = category.name;
     }
 
     // Verify branch if changed
+    let newBranchName: string | null = null;
     if (finalBranchId && finalBranchId !== item.branchId) {
       const branch = await this.prisma.branch.findFirst({
         where: { id: finalBranchId, tenantId },
@@ -402,6 +466,7 @@ export class InventoryService implements OnModuleInit {
       if (!branch) {
         throw new NotFoundException(`Branch not found.`);
       }
+      newBranchName = branch.name;
     }
 
     // Verify SKU uniqueness if SKU or Branch changed
@@ -422,7 +487,101 @@ export class InventoryService implements OnModuleInit {
       }
     }
 
-    return this.prisma.inventoryItem.update({
+    // Track field differences for audit log
+    const changes: Array<{ field: string; label: string; oldValue: any; newValue: any }> = [];
+
+    if (name && name !== item.name) {
+      changes.push({ field: 'name', label: 'Item Name', oldValue: item.name, newValue: name });
+    }
+    if (sku && sku !== item.sku) {
+      changes.push({ field: 'sku', label: 'SKU', oldValue: item.sku, newValue: sku });
+    }
+    if (categoryId && categoryId !== item.categoryId) {
+      changes.push({
+        field: 'categoryId',
+        label: 'Category',
+        oldValue: item.category?.name || item.categoryId,
+        newValue: newCategoryName || categoryId,
+      });
+    }
+    if (userRole !== 'ADMIN' && branchId !== undefined && finalBranchId !== item.branchId) {
+      changes.push({
+        field: 'branchId',
+        label: 'Branch',
+        oldValue: item.branch?.name || 'All Branches',
+        newValue: newBranchName || (finalBranchId ? 'Branch' : 'All Branches'),
+      });
+    }
+    if (currentQuantity !== undefined && currentQuantity !== item.currentQuantity) {
+      changes.push({
+        field: 'currentQuantity',
+        label: 'Current Quantity',
+        oldValue: item.currentQuantity,
+        newValue: currentQuantity,
+      });
+    }
+    if (minQuantity !== undefined && minQuantity !== item.minQuantity) {
+      changes.push({
+        field: 'minQuantity',
+        label: 'Minimum Quantity',
+        oldValue: item.minQuantity,
+        newValue: minQuantity,
+      });
+    }
+    if (unitPrice !== undefined && unitPrice !== item.unitPrice) {
+      changes.push({
+        field: 'unitPrice',
+        label: 'Unit Price',
+        oldValue: item.unitPrice,
+        newValue: unitPrice,
+      });
+    }
+    if (brand !== undefined && (brand || '') !== (item.brand || '')) {
+      changes.push({
+        field: 'brand',
+        label: 'Brand',
+        oldValue: item.brand || '-',
+        newValue: brand || '-',
+      });
+    }
+    if (supplier !== undefined && (supplier || '') !== (item.supplier || '')) {
+      changes.push({
+        field: 'supplier',
+        label: 'Supplier',
+        oldValue: item.supplier || '-',
+        newValue: supplier || '-',
+      });
+    }
+    if (expiryDate !== undefined) {
+      const oldExp = item.expiryDate ? new Date(item.expiryDate).toISOString().slice(0, 10) : '-';
+      const newExp = expiryDate ? new Date(expiryDate).toISOString().slice(0, 10) : '-';
+      if (oldExp !== newExp) {
+        changes.push({
+          field: 'expiryDate',
+          label: 'Expiry Date',
+          oldValue: oldExp,
+          newValue: newExp,
+        });
+      }
+    }
+    if (description !== undefined && (description || '') !== (item.description || '')) {
+      changes.push({
+        field: 'description',
+        label: 'Description',
+        oldValue: item.description || '-',
+        newValue: description || '-',
+      });
+    }
+    if (finalStatus !== item.status) {
+      changes.push({
+        field: 'status',
+        label: 'Status',
+        oldValue: item.status,
+        newValue: finalStatus,
+      });
+    }
+
+    const updated = await this.prisma.inventoryItem.update({
       where: { id },
       data: {
         ...(name && { name }),
@@ -448,6 +607,38 @@ export class InventoryService implements OnModuleInit {
         },
       },
     });
+
+    if (changes.length > 0) {
+      try {
+        const auditUser = extractAuditUser(currentUser);
+        const qtyChanged = currentQuantity !== undefined && currentQuantity !== item.currentQuantity;
+        const action = qtyChanged && changes.length === 1 ? 'STOCK_UPDATED' : 'ITEM_UPDATED';
+
+        await this.prisma.inventoryAuditLog.create({
+          data: {
+            tenantId,
+            itemId: item.id,
+            itemName: updated.name,
+            itemSku: updated.sku,
+            action,
+            userId: auditUser.id,
+            userName: auditUser.name,
+            userEmail: auditUser.email,
+            quantityBefore: item.currentQuantity,
+            quantityAfter: updated.currentQuantity,
+            quantityChange: updated.currentQuantity - item.currentQuantity,
+            changes,
+            notes: qtyChanged
+              ? `Stock quantity updated from ${item.currentQuantity} to ${updated.currentQuantity}`
+              : `Product details updated (${changes.map((c) => c.label).join(', ')})`,
+          },
+        });
+      } catch (auditErr: any) {
+        this.logger.warn(`Failed to create inventory audit log: ${auditErr?.message}`);
+      }
+    }
+
+    return updated;
   }
 
   async increaseStock(
@@ -456,6 +647,7 @@ export class InventoryService implements OnModuleInit {
     branchIdContext: string | null,
     userRole: string,
     quantityToAdd: number,
+    currentUser?: any,
   ) {
     if (!quantityToAdd || quantityToAdd <= 0) {
       throw new BadRequestException('Quantity to add must be greater than 0.');
@@ -474,7 +666,7 @@ export class InventoryService implements OnModuleInit {
       item.status,
     );
 
-    return this.prisma.inventoryItem.update({
+    const updated = await this.prisma.inventoryItem.update({
       where: { id },
       data: {
         currentQuantity: newQuantity,
@@ -487,16 +679,141 @@ export class InventoryService implements OnModuleInit {
         },
       },
     });
+
+    try {
+      const auditUser = extractAuditUser(currentUser);
+      await this.prisma.inventoryAuditLog.create({
+        data: {
+          tenantId,
+          itemId: item.id,
+          itemName: item.name,
+          itemSku: item.sku,
+          action: 'STOCK_INCREASED',
+          userId: auditUser.id,
+          userName: auditUser.name,
+          userEmail: auditUser.email,
+          quantityBefore: item.currentQuantity,
+          quantityAfter: newQuantity,
+          quantityChange: quantityToAdd,
+          changes: [
+            {
+              field: 'currentQuantity',
+              label: 'Stock Quantity',
+              oldValue: item.currentQuantity,
+              newValue: newQuantity,
+            },
+            ...(item.status !== finalStatus
+              ? [
+                  {
+                    field: 'status',
+                    label: 'Status',
+                    oldValue: item.status,
+                    newValue: finalStatus,
+                  },
+                ]
+              : []),
+          ],
+          notes: `Added ${quantityToAdd} units to stock`,
+        },
+      });
+    } catch (auditErr: any) {
+      this.logger.warn(`Failed to create inventory audit log: ${auditErr?.message}`);
+    }
+
+    return updated;
   }
 
   async removeItem(
     tenantId: string,
     id: string,
     branchIdContext?: string | null,
+    currentUser?: any,
   ) {
     const item = await this.findOneItem(tenantId, id, branchIdContext);
+
+    try {
+      const auditUser = extractAuditUser(currentUser);
+      await this.prisma.inventoryAuditLog.create({
+        data: {
+          tenantId,
+          itemId: item.id,
+          itemName: item.name,
+          itemSku: item.sku,
+          action: 'ITEM_DELETED',
+          userId: auditUser.id,
+          userName: auditUser.name,
+          userEmail: auditUser.email,
+          quantityBefore: item.currentQuantity,
+          quantityAfter: 0,
+          quantityChange: -item.currentQuantity,
+          notes: `Product "${item.name}" deleted`,
+        },
+      });
+    } catch (auditErr: any) {
+      this.logger.warn(`Failed to create inventory audit log: ${auditErr?.message}`);
+    }
+
     return this.prisma.inventoryItem.delete({
       where: { id: item.id },
     });
+  }
+
+  // ─── Inventory Audit Logs ─────────────────────────────────
+
+  async getAuditLogs(tenantId: string, query: QueryInventoryAuditLogDto) {
+    const { itemId, action, startDate, endDate, search, page = 0, limit = 20 } = query;
+    const skip = Math.max(0, page) * limit;
+
+    const where: any = {
+      tenantId,
+      ...(itemId && itemId !== 'ALL' && { itemId }),
+      ...(action && action !== 'ALL' && { action }),
+      ...(startDate &&
+        endDate && {
+          createdAt: {
+            gte: new Date(startDate.length === 10 ? `${startDate}T00:00:00.000Z` : startDate),
+            lte: new Date(endDate.length === 10 ? `${endDate}T23:59:59.999Z` : endDate),
+          },
+        }),
+      ...(search && {
+        OR: [
+          { itemName: { contains: search, mode: 'insensitive' } },
+          { itemSku: { contains: search, mode: 'insensitive' } },
+          { userName: { contains: search, mode: 'insensitive' } },
+          { userEmail: { contains: search, mode: 'insensitive' } },
+          { notes: { contains: search, mode: 'insensitive' } },
+        ],
+      }),
+    };
+
+    const [total, logs] = await Promise.all([
+      this.prisma.inventoryAuditLog.count({ where }),
+      this.prisma.inventoryAuditLog.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+        include: {
+          item: {
+            select: {
+              id: true,
+              name: true,
+              sku: true,
+              status: true,
+              currentQuantity: true,
+              category: { select: { id: true, name: true } },
+            },
+          },
+        },
+      }),
+    ]);
+
+    return {
+      data: logs,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 }

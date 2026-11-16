@@ -1294,7 +1294,36 @@
     "description": "Manage your laboratory items, raw materials, stock quantities, and categories.",
     "tabs": {
       "items": "Inventory Items",
-      "categories": "Categories"
+      "categories": "Categories",
+      "auditLog": "Audit Log"
+    },
+    "audit": {
+      "title": "Inventory Audit Log",
+      "subtitle": "Complete history of product creation, edits, and stock movements",
+      "filterAction": "Filter by Action",
+      "filterItem": "Filter by Item",
+      "allActions": "All Actions",
+      "allItems": "All Items",
+      "timestamp": "Timestamp",
+      "action": "Action",
+      "item": "Item",
+      "user": "Performed By",
+      "stockChange": "Stock Change",
+      "changes": "Changes",
+      "noLogs": "No audit logs found",
+      "viewDiff": "View Changes",
+      "diffModalTitle": "Audit Log Details & Field Changes",
+      "field": "Field",
+      "oldValue": "Previous Value",
+      "newValue": "Updated Value",
+      "system": "System",
+      "activityHistory": "Activity History",
+      "actions": {
+        "CREATE": "Created",
+        "UPDATE": "Updated",
+        "STOCK_INCREASE": "Stock Added",
+        "DELETE": "Deleted"
+      }
     },
     "metrics": {
       "totalItems": "Total Items",
@@ -1389,6 +1418,7 @@
       "date": "Expense Date",
       "title": "Title",
       "category": "Category",
+      "subcategory": "Subcategory",
       "description": "Description",
       "amount": "Amount",
       "paymentMethod": "Payment Method",
@@ -1399,6 +1429,9 @@
     "placeholders": {
       "enterTitle": "Enter expense title",
       "selectCategory": "Select Category",
+      "selectCategoryFirst": "Select category first",
+      "noSubcategories": "No subcategories available",
+      "selectSubcategory": "Select subcategory (optional)",
       "enterDescription": "Enter detailed description of the expense",
       "enterAmount": "Amount",
       "selectPaymentMethod": "Select Payment Method",
@@ -1415,9 +1448,36 @@
       "categoryDeleteError": "This category cannot be deleted because it is in use in the related module.",
       "confirmDelete": "Are you sure you want to delete this expense?",
       "confirmDeleteCategory": "Are you sure you want to delete this expense category?",
+      "createSubcategorySuccess": "Subcategory created successfully!",
+      "updateSubcategorySuccess": "Subcategory updated successfully!",
+      "deleteSubcategorySuccess": "Subcategory deleted successfully!",
       "noExpenses": "No expenses found.",
       "noCategories": "No expense categories found."
     },
+    "breakdown": {
+      "title": "Category & Subcategory Breakdown",
+      "button": "Spend Breakdown",
+      "totalFiltered": "Total Spend",
+      "noSubcategory": "Other / No Subcategory"
+    },
+    "subcategories": {
+      "title": "Subcategories",
+      "singular": "subcategory",
+      "plural": "subcategories",
+      "addSubcategory": "Add Subcategory",
+      "editSubcategory": "Edit Subcategory",
+      "deleteSubcategory": "Delete Subcategory",
+      "subcategoriesOf": "Subcategories of",
+      "noSubcategoriesYet": "No subcategories yet. Click 'Add Subcategory' to create one.",
+      "name": "Subcategory Name",
+      "enterName": "Enter subcategory name",
+      "description": "Description (optional)",
+      "enterDescription": "Enter subcategory description",
+      "parentCategory": "Parent Category",
+      "confirmDelete": "Are you sure you want to delete this subcategory?"
+    },
+    "singleCount": "expense",
+    "multipleCount": "expenses",
     "totalExpenses": "Total Expenses",
     "averageExpense": "Average Expense",
     "expenseCount": "Expense Count",

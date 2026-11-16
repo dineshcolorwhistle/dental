@@ -19,6 +19,7 @@ import {
   UpdateInventoryDto,
   CreateCategoryDto,
   IncreaseQuantityDto,
+  QueryInventoryAuditLogDto,
 } from './dto';
 import { Roles, CurrentUser } from '../../common/decorators';
 
@@ -89,6 +90,7 @@ export class InventoryController {
     @CurrentUser('tenantId') tenantId: string,
     @CurrentUser('branchId') branchIdContext: string | null,
     @CurrentUser('role') userRole: string,
+    @CurrentUser() currentUser: any,
     @Body() dto: CreateInventoryDto,
   ) {
     if (!tenantId) {
@@ -99,6 +101,7 @@ export class InventoryController {
       branchIdContext,
       userRole,
       dto,
+      currentUser,
     );
   }
 
@@ -125,6 +128,18 @@ export class InventoryController {
     );
   }
 
+  @Get('audit-logs')
+  @ApiOperation({ summary: 'Get inventory audit logs' })
+  async getAuditLogs(
+    @CurrentUser('tenantId') tenantId: string,
+    @Query() query: QueryInventoryAuditLogDto,
+  ) {
+    if (!tenantId) {
+      throw new BadRequestException('Organization context is required.');
+    }
+    return this.inventoryService.getAuditLogs(tenantId, query);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get details of a specific inventory item' })
   async findOne(
@@ -140,12 +155,29 @@ export class InventoryController {
     return this.inventoryService.findOneItem(tenantId, id, branchContext);
   }
 
+  @Get(':id/audit-logs')
+  @ApiOperation({ summary: 'Get audit logs for a specific inventory item' })
+  async getItemAuditLogs(
+    @CurrentUser('tenantId') tenantId: string,
+    @Param('id') id: string,
+    @Query() query: QueryInventoryAuditLogDto,
+  ) {
+    if (!tenantId) {
+      throw new BadRequestException('Organization context is required.');
+    }
+    return this.inventoryService.getAuditLogs(tenantId, {
+      ...query,
+      itemId: id,
+    });
+  }
+
   @Patch(':id')
   @ApiOperation({ summary: "Update an inventory item's details" })
   async update(
     @CurrentUser('tenantId') tenantId: string,
     @CurrentUser('branchId') branchIdContext: string | null,
     @CurrentUser('role') userRole: string,
+    @CurrentUser() currentUser: any,
     @Param('id') id: string,
     @Body() dto: UpdateInventoryDto,
   ) {
@@ -158,6 +190,7 @@ export class InventoryController {
       branchIdContext,
       userRole,
       dto,
+      currentUser,
     );
   }
 
@@ -167,6 +200,7 @@ export class InventoryController {
     @CurrentUser('tenantId') tenantId: string,
     @CurrentUser('branchId') branchIdContext: string | null,
     @CurrentUser('role') userRole: string,
+    @CurrentUser() currentUser: any,
     @Param('id') id: string,
     @Body() dto: IncreaseQuantityDto,
   ) {
@@ -179,6 +213,7 @@ export class InventoryController {
       branchIdContext,
       userRole,
       dto.quantityToAdd,
+      currentUser,
     );
   }
 
@@ -190,12 +225,18 @@ export class InventoryController {
     @CurrentUser('tenantId') tenantId: string,
     @CurrentUser('branchId') branchIdContext: string | null,
     @CurrentUser('role') userRole: string,
+    @CurrentUser() currentUser: any,
     @Param('id') id: string,
   ) {
     if (!tenantId) {
       throw new BadRequestException('Organization context is required.');
     }
     const branchContext = userRole === 'ADMIN' ? branchIdContext : null;
-    return this.inventoryService.removeItem(tenantId, id, branchContext);
+    return this.inventoryService.removeItem(
+      tenantId,
+      id,
+      branchContext,
+      currentUser,
+    );
   }
 }
