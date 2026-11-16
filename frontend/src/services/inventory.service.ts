@@ -116,6 +116,11 @@ export const inventoryService = {
     return response.data;
   },
 
+  increaseStock: async (id: string, quantityToAdd: number): Promise<InventoryItem> => {
+    const response = await api.patch<InventoryItem>(`/inventory/${id}/increase-stock`, { quantityToAdd });
+    return response.data;
+  },
+
   deleteItem: async (id: string): Promise<void> => {
     await api.delete(`/inventory/${id}`);
   },

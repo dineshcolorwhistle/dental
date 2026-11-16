@@ -1335,10 +1335,23 @@
     "buttons": {
       "addItem": "Agregar Artículo",
       "editItem": "Editar Artículo",
+      "increaseStock": "Aumentar Stock",
       "addCategory": "Agregar Categoría",
       "createItem": "Crear Artículo",
       "updateItem": "Actualizar Artículo",
       "deleteItem": "Eliminar Artículo"
+    },
+    "increaseModal": {
+      "title": "Aumentar Cantidad del Producto",
+      "subtitle": "Agregue el stock recibido para calcular y actualizar automáticamente la cantidad actual.",
+      "quantityToAdd": "Cantidad a Agregar",
+      "currentQuantity": "Cantidad Actual",
+      "newQuantity": "Nueva Cantidad Total",
+      "minThreshold": "Umbral de Alerta",
+      "projectedStatus": "Estado Proyectado",
+      "discontinuedWarning": "Nota: Este producto está marcado como Descontinuado. Aumentar el stock actualizará su cantidad, pero su estado permanecerá Descontinuado a menos que se cambie manualmente.",
+      "quickAdd": "Agregar Rápido",
+      "submit": "Confirmar y Aumentar"
     },
     "alerts": {
       "lowStock": "Umbral de stock bajo alcanzado",
@@ -1347,6 +1360,7 @@
     "messages": {
       "createSuccess": "¡Artículo de inventario creado con éxito!",
       "updateSuccess": "¡Artículo de inventario actualizado con éxito!",
+      "increaseSuccess": "¡Cantidad del producto actualizada con éxito!",
       "deleteSuccess": "¡Artículo de inventario eliminado con éxito!",
       "categoryCreateSuccess": "¡Categoría creada con éxito!",
       "categoryUpdateSuccess": "¡Categoría actualizada con éxito!",

@@ -149,6 +149,20 @@ export class PrismaService
           CONSTRAINT "reminder_assignees_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE
         );
       `);
+      await this.$executeRawUnsafe(`
+        ALTER TABLE "reminders" ADD COLUMN IF NOT EXISTS "start_date" TIMESTAMP(3);
+        UPDATE "reminders" SET "start_date" = "reminder_date" WHERE "start_date" IS NULL;
+        ALTER TABLE "reminders" ADD COLUMN IF NOT EXISTS "repeat_interval" INTEGER NOT NULL DEFAULT 1;
+        ALTER TABLE "reminders" ADD COLUMN IF NOT EXISTS "end_type" TEXT NOT NULL DEFAULT 'NEVER';
+        ALTER TABLE "reminders" ADD COLUMN IF NOT EXISTS "end_date" TIMESTAMP(3);
+        ALTER TABLE "reminders" ADD COLUMN IF NOT EXISTS "end_after_occurrences" INTEGER;
+        ALTER TABLE "reminders" ADD COLUMN IF NOT EXISTS "completed_occurrences" INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE "reminders" ADD COLUMN IF NOT EXISTS "weekly_days" TEXT;
+        ALTER TABLE "reminders" ADD COLUMN IF NOT EXISTS "monthly_pattern" TEXT;
+        ALTER TABLE "reminders" ADD COLUMN IF NOT EXISTS "monthly_day_of_month" INTEGER;
+        ALTER TABLE "reminders" ADD COLUMN IF NOT EXISTS "monthly_week_position" TEXT;
+        ALTER TABLE "reminders" ADD COLUMN IF NOT EXISTS "monthly_week_day" INTEGER;
+      `);
     } catch (e) {
       console.error('[SchemaSync] Error ensuring schema updates exist:', e);
     }

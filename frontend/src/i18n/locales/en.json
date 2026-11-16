@@ -1335,10 +1335,23 @@
     "buttons": {
       "addItem": "Add Item",
       "editItem": "Edit Item",
+      "increaseStock": "Increase Stock",
       "addCategory": "Add Category",
       "createItem": "Create Item",
       "updateItem": "Update Item",
       "deleteItem": "Delete Item"
+    },
+    "increaseModal": {
+      "title": "Increase Product Quantity",
+      "subtitle": "Add received stock to automatically calculate and update current quantity.",
+      "quantityToAdd": "Quantity to Add",
+      "currentQuantity": "Current Quantity",
+      "newQuantity": "New Total Quantity",
+      "minThreshold": "Alert Threshold",
+      "projectedStatus": "Projected Status",
+      "discontinuedWarning": "Note: This product is marked as Discontinued. Adding stock will update its quantity, but its status will remain Discontinued unless manually changed.",
+      "quickAdd": "Quick Add",
+      "submit": "Confirm & Increase"
     },
     "alerts": {
       "lowStock": "Low Stock alert threshold reached",
@@ -1347,6 +1360,7 @@
     "messages": {
       "createSuccess": "Inventory item created successfully!",
       "updateSuccess": "Inventory item updated successfully!",
+      "increaseSuccess": "Product quantity updated successfully!",
       "deleteSuccess": "Inventory item deleted successfully!",
       "categoryCreateSuccess": "Category created successfully!",
       "categoryUpdateSuccess": "Category updated successfully!",

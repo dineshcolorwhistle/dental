@@ -288,7 +288,7 @@ export class InventoryService implements OnModuleInit {
       orderBy: { createdAt: 'desc' },
     });
 
-    return items.map((item) => ({
+    const mapped = items.map((item) => ({
       ...item,
       status: calculateInventoryStatus(
         item.currentQuantity,
@@ -296,6 +296,14 @@ export class InventoryService implements OnModuleInit {
         item.status,
       ),
     }));
+
+    return mapped.sort((a, b) => {
+      const isDiscA = a.status === 'DISCONTINUED';
+      const isDiscB = b.status === 'DISCONTINUED';
+      if (isDiscA && !isDiscB) return 1;
+      if (!isDiscA && isDiscB) return -1;
+      return 0;
+    });
   }
 
   async findOneItem(
@@ -432,6 +440,45 @@ export class InventoryService implements OnModuleInit {
         ...(description !== undefined && { description }),
         ...(userRole !== 'ADMIN' &&
           branchId !== undefined && { branchId: finalBranchId }),
+      },
+      include: {
+        category: true,
+        branch: {
+          select: { id: true, name: true },
+        },
+      },
+    });
+  }
+
+  async increaseStock(
+    tenantId: string,
+    id: string,
+    branchIdContext: string | null,
+    userRole: string,
+    quantityToAdd: number,
+  ) {
+    if (!quantityToAdd || quantityToAdd <= 0) {
+      throw new BadRequestException('Quantity to add must be greater than 0.');
+    }
+
+    const item = await this.findOneItem(
+      tenantId,
+      id,
+      userRole === 'ADMIN' ? branchIdContext : null,
+    );
+
+    const newQuantity = item.currentQuantity + quantityToAdd;
+    const finalStatus = calculateInventoryStatus(
+      newQuantity,
+      item.minQuantity,
+      item.status,
+    );
+
+    return this.prisma.inventoryItem.update({
+      where: { id },
+      data: {
+        currentQuantity: newQuantity,
+        status: finalStatus,
       },
       include: {
         category: true,

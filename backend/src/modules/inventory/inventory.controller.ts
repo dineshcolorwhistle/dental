@@ -18,6 +18,7 @@ import {
   CreateInventoryDto,
   UpdateInventoryDto,
   CreateCategoryDto,
+  IncreaseQuantityDto,
 } from './dto';
 import { Roles, CurrentUser } from '../../common/decorators';
 
@@ -157,6 +158,27 @@ export class InventoryController {
       branchIdContext,
       userRole,
       dto,
+    );
+  }
+
+  @Patch(':id/increase-stock')
+  @ApiOperation({ summary: 'Increase the stock quantity of an inventory item' })
+  async increaseStock(
+    @CurrentUser('tenantId') tenantId: string,
+    @CurrentUser('branchId') branchIdContext: string | null,
+    @CurrentUser('role') userRole: string,
+    @Param('id') id: string,
+    @Body() dto: IncreaseQuantityDto,
+  ) {
+    if (!tenantId) {
+      throw new BadRequestException('Organization context is required.');
+    }
+    return this.inventoryService.increaseStock(
+      tenantId,
+      id,
+      branchIdContext,
+      userRole,
+      dto.quantityToAdd,
     );
   }
 

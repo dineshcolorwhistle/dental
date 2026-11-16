@@ -11,6 +11,8 @@ import {
   Layers,
   XCircle,
   Eye,
+  PackagePlus,
+  Info,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -83,6 +85,10 @@ export function InventoryPage() {
   const [itemToDelete, setItemToDelete] = useState<InventoryItem | null>(null);
   const [showViewItemModal, setShowViewItemModal] = useState(false);
   const [viewingItem, setViewingItem] = useState<InventoryItem | null>(null);
+  const [showIncreaseModal, setShowIncreaseModal] = useState(false);
+  const [stockItem, setStockItem] = useState<InventoryItem | null>(null);
+  const [quantityToAdd, setQuantityToAdd] = useState<number | ''>(1);
+  const [increasingStock, setIncreasingStock] = useState(false);
 
   // Category Form
   const [showCategoryModal, setShowCategoryModal] = useState(false);
@@ -397,9 +403,9 @@ export function InventoryPage() {
     return { total, low, out };
   }, [items]);
 
-  // Filtered Inventory List
+  // Filtered Inventory List (Discontinued items moved to bottom)
   const filteredItems = useMemo(() => {
-    return items.filter((item) => {
+    const list = items.filter((item) => {
       const eff = computeInventoryStatus(item.currentQuantity, item.minQuantity, item.status);
       // Branch filter (owners only)
       if (!isAdmin && selectedBranchFilter !== 'ALL' && item.branchId !== selectedBranchFilter) return false;
@@ -421,6 +427,16 @@ export function InventoryPage() {
       }
 
       return true;
+    });
+
+    return list.sort((a, b) => {
+      const isDiscontinuedA = a.status === 'DISCONTINUED';
+      const isDiscontinuedB = b.status === 'DISCONTINUED';
+
+      if (isDiscontinuedA && !isDiscontinuedB) return 1;
+      if (!isDiscontinuedA && isDiscontinuedB) return -1;
+
+      return 0;
     });
   }, [items, selectedBranchFilter, selectedCategoryFilter, selectedStatusFilter, searchQuery, isAdmin]);
 
@@ -473,6 +489,39 @@ export function InventoryPage() {
   const handleOpenViewModal = (item: InventoryItem) => {
     setViewingItem(item);
     setShowViewItemModal(true);
+  };
+
+  const handleOpenIncreaseModal = (item: InventoryItem) => {
+    setStockItem(item);
+    setQuantityToAdd(1);
+    setShowIncreaseModal(true);
+  };
+
+  const handleConfirmIncreaseStock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!stockItem) return;
+    const addVal = typeof quantityToAdd === 'number' ? quantityToAdd : Number(quantityToAdd);
+    if (!addVal || addVal <= 0) {
+      toast.error(t('validation.invalidNumber', { defaultValue: 'Please enter a valid positive number' }));
+      return;
+    }
+
+    try {
+      setIncreasingStock(true);
+      await inventoryService.increaseStock(stockItem.id, addVal);
+      toast.success(t('inventory.messages.increaseSuccess'));
+      setShowIncreaseModal(false);
+      setStockItem(null);
+      if (viewingItem && viewingItem.id === stockItem.id) {
+        const updated = await inventoryService.getItemById(stockItem.id);
+        setViewingItem(updated);
+      }
+      fetchData();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || t('common.errorOccurred'));
+    } finally {
+      setIncreasingStock(false);
+    }
   };
 
   return (
@@ -672,7 +721,7 @@ export function InventoryPage() {
                       if (effStatus === 'DISCONTINUED') statusClass = 'badge--neutral';
 
                       return (
-                        <tr key={item.id}>
+                        <tr key={item.id} style={item.status === 'DISCONTINUED' ? { opacity: 0.82, backgroundColor: 'rgba(0, 0, 0, 0.02)' } : undefined}>
                           <td>
                             <div className="cell-primary" style={{ fontWeight: 600 }}>
                               {item.name}
@@ -701,12 +750,22 @@ export function InventoryPage() {
                           <td>
                             <div style={{ display: 'inline-flex', gap: '0.5rem' }}>
                               <button
-
-                                className="btn-action btn-action--primary" onClick={() => handleOpenViewModal(item)}
+                                className="btn-action btn-action--primary"
+                                onClick={() => handleOpenViewModal(item)}
                                 title={t('common.view')}
                               >
                                 <Eye size={16} />
                               </button>
+                              {canEdit && (
+                                <button
+                                  className="btn-action btn-action--success"
+                                  onClick={() => handleOpenIncreaseModal(item)}
+                                  title={t('inventory.buttons.increaseStock')}
+                                  style={{ color: 'var(--success, #10b981)' }}
+                                >
+                                  <PackagePlus size={16} />
+                                </button>
+                              )}
                               {canEdit && (
                                 <button
                                   className="btn-action btn-action--edit"
@@ -1394,6 +1453,19 @@ export function InventoryPage() {
               {canEdit && (
                 <button
                   type="button"
+                  className="btn btn--secondary"
+                  onClick={() => {
+                    handleOpenIncreaseModal(viewingItem);
+                  }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', color: 'var(--success, #10b981)' }}
+                >
+                  <PackagePlus size={16} />
+                  <span>{t('inventory.buttons.increaseStock')}</span>
+                </button>
+              )}
+              {canEdit && (
+                <button
+                  type="button"
                   className="btn btn--primary"
                   onClick={() => {
                     setShowViewItemModal(false);
@@ -1409,6 +1481,289 @@ export function InventoryPage() {
           </div>
         </div>
       )}
+
+      {/* Increase Stock Modal */}
+      {showIncreaseModal && stockItem && (() => {
+        const addNum = typeof quantityToAdd === 'number' ? quantityToAdd : 0;
+        const newTotal = stockItem.currentQuantity + addNum;
+        const isDiscontinued = stockItem.status === 'DISCONTINUED';
+        const projectedStatus = isDiscontinued
+          ? 'DISCONTINUED'
+          : computeInventoryStatus(newTotal, stockItem.minQuantity, stockItem.status);
+
+        let projectedStatusClass = 'badge--success';
+        if (projectedStatus === 'LOW_STOCK') projectedStatusClass = 'badge--warning';
+        if (projectedStatus === 'OUT_OF_STOCK') projectedStatusClass = 'badge--danger';
+        if (projectedStatus === 'DISCONTINUED') projectedStatusClass = 'badge--neutral';
+
+        const quickOptions = [1, 5, 10, 25, 50, 100];
+
+        return (
+          <div className="modal-overlay" onClick={() => !increasingStock && setShowIncreaseModal(false)}>
+            <div
+              className="modal"
+              style={{
+                maxWidth: '540px',
+                width: '90%',
+                maxHeight: '90vh',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="modal__header">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                  <div
+                    style={{
+                      width: '40px',
+                      height: '40px',
+                      borderRadius: '10px',
+                      backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: 'var(--success, #10b981)',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <PackagePlus size={22} />
+                  </div>
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      {t('inventory.increaseModal.title')}
+                    </h3>
+                    <p style={{ margin: '0.2rem 0 0', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+                      {t('inventory.increaseModal.subtitle')}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  className="modal__close"
+                  onClick={() => setShowIncreaseModal(false)}
+                  disabled={increasingStock}
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <form onSubmit={handleConfirmIncreaseStock} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
+                <div
+                  className="modal__body"
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '1.25rem',
+                    padding: '1.25rem 1.75rem',
+                    overflowY: 'auto',
+                    flex: 1,
+                  }}
+                >
+                  {/* Product Summary Header Card */}
+                  <div
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      border: '1px solid var(--border)',
+                      borderRadius: '12px',
+                      padding: '1rem',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '0.75rem',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--text-primary)' }}>
+                        {stockItem.name}
+                      </div>
+                      <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.35rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                        {stockItem.sku && (
+                          <code style={{ backgroundColor: 'var(--bg-light)', padding: '1px 6px', borderRadius: '4px', border: '1px solid var(--border)', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                            {stockItem.sku}
+                          </code>
+                        )}
+                        {stockItem.category?.name && (
+                          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                            • {stockItem.category.name}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div style={{ textAlign: 'right' }}>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', display: 'block' }}>
+                        {t('inventory.increaseModal.currentQuantity')}
+                      </span>
+                      <span style={{ fontSize: '1.25rem', fontWeight: 800, color: stockItem.currentQuantity === 0 ? 'var(--danger)' : 'var(--text-primary)' }}>
+                        {stockItem.currentQuantity}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Informational notice for discontinued product */}
+                  {isDiscontinued && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '0.75rem',
+                        padding: '0.875rem 1rem',
+                        backgroundColor: 'rgba(234, 179, 8, 0.1)',
+                        border: '1px solid rgba(234, 179, 8, 0.3)',
+                        borderRadius: '10px',
+                        color: 'var(--text-primary)',
+                        fontSize: '0.85rem',
+                        lineHeight: 1.45,
+                      }}
+                    >
+                      <Info size={18} style={{ color: '#eab308', flexShrink: 0, marginTop: '2px' }} />
+                      <div>
+                        {t('inventory.increaseModal.discontinuedWarning')}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Quantity to Add Form Input */}
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label" style={{ fontWeight: 600, fontSize: '0.875rem' }}>
+                      {t('inventory.increaseModal.quantityToAdd')} *
+                    </label>
+                    <input
+                      type="number"
+                      className="form-input"
+                      value={quantityToAdd}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === '') {
+                          setQuantityToAdd('');
+                        } else {
+                          const parsed = parseInt(val, 10);
+                          setQuantityToAdd(isNaN(parsed) ? 1 : Math.max(1, parsed));
+                        }
+                      }}
+                      min={1}
+                      step={1}
+                      disabled={increasingStock}
+                      placeholder="e.g. 10"
+                      style={{ fontSize: '1.1rem', fontWeight: 600, padding: '0.65rem 0.85rem' }}
+                      autoFocus
+                    />
+
+                    {/* Quick Add Pills */}
+                    <div style={{ marginTop: '0.6rem' }}>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500, marginRight: '0.5rem' }}>
+                        {t('inventory.increaseModal.quickAdd')}:
+                      </span>
+                      <div style={{ display: 'inline-flex', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.25rem' }}>
+                        {quickOptions.map((opt) => (
+                          <button
+                            key={opt}
+                            type="button"
+                            className="btn btn--ghost"
+                            onClick={() => {
+                              setQuantityToAdd((prev) => (typeof prev === 'number' ? prev + opt : opt));
+                            }}
+                            disabled={increasingStock}
+                            style={{
+                              padding: '2px 8px',
+                              fontSize: '0.75rem',
+                              borderRadius: '6px',
+                              border: '1px solid var(--border)',
+                              backgroundColor: 'var(--bg-light)',
+                              color: 'var(--text-primary)',
+                              fontWeight: 600,
+                            }}
+                          >
+                            +{opt}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Live Calculation Preview Card */}
+                  <div
+                    style={{
+                      background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.05) 0%, rgba(59, 130, 246, 0.05) 100%)',
+                      border: '1px solid rgba(16, 185, 129, 0.25)',
+                      borderRadius: '12px',
+                      padding: '1rem',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.75rem',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                      <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                        {t('inventory.increaseModal.newQuantity')}:
+                      </span>
+                      <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.4rem' }}>
+                        <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
+                          {stockItem.currentQuantity} + {addNum} =
+                        </span>
+                        <span style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--success, #10b981)' }}>
+                          {newTotal}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '0.5rem', borderTop: '1px dashed var(--border)' }}>
+                      <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                        {t('inventory.increaseModal.projectedStatus')}:
+                      </span>
+                      <span className={`badge ${projectedStatusClass}`}>
+                        {t(`enums.inventoryStatus.${projectedStatus}`)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  className="modal__footer"
+                  style={{
+                    padding: '1rem 1.75rem',
+                    borderTop: '1px solid var(--border)',
+                    display: 'flex',
+                    justifyContent: 'flex-end',
+                    gap: '0.75rem',
+                    backgroundColor: 'var(--bg-surface)',
+                    margin: 0,
+                    flexShrink: 0,
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="btn btn--secondary"
+                    onClick={() => setShowIncreaseModal(false)}
+                    disabled={increasingStock}
+                  >
+                    {t('common.cancel')}
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn--primary"
+                    disabled={increasingStock || !quantityToAdd || quantityToAdd <= 0}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
+                  >
+                    {increasingStock ? (
+                      <>
+                        <Loader2 size={16} className="animate-spin" />
+                        <span>{t('common.saving', { defaultValue: 'Saving...' })}</span>
+                      </>
+                    ) : (
+                      <>
+                        <PackagePlus size={16} />
+                        <span>{t('inventory.increaseModal.submit')}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Delete Item Confirm Modal */}
       {showDeleteModal && itemToDelete && (
