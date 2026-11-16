@@ -526,13 +526,19 @@ export function TechnicianWorkOrdersPage() {
     );
     if (activeStep) return activeStep;
 
-    // 2. Try to find a pending step (NOT_STARTED) assigned to the technician
+    // 2. Try to find an active rework step assigned to the technician
+    const reworkStep = wo.processes.find(
+      (p) => p.technicianId === user?.id && p.reworkActive && p.status !== 'COMPLETED'
+    );
+    if (reworkStep) return reworkStep;
+
+    // 3. Try to find a pending step (NOT_STARTED) assigned to the technician
     const pendingStep = wo.processes.find(
       (p) => p.technicianId === user?.id && p.status === 'NOT_STARTED'
     );
     if (pendingStep) return pendingStep;
 
-    // 3. Fallback to the last completed step or any step assigned to the technician
+    // 4. Fallback to the last completed step or any step assigned to the technician
     const mySteps = wo.processes.filter((p) => p.technicianId === user?.id);
     if (mySteps.length > 0) {
       return mySteps[mySteps.length - 1];
@@ -895,14 +901,30 @@ export function TechnicianWorkOrdersPage() {
       </div>
 
       {/* Details Stepper Premium Modal */}
-      {selectedOrder && (
+      {selectedOrder && (() => {
+        const myStep = getMyStep(selectedOrder);
+        const isCompleted = myStep ? myStep.status === 'COMPLETED' : false;
+        const isActive = myStep ? myStep.status === 'IN_PROGRESS' : false;
+        const isPaused = myStep ? myStep.status === 'PAUSED' : false;
+        const isReady = myStep ? myStep.status === 'NOT_STARTED' && isPrecedingStepCompleted(myStep, selectedOrder.processes) : false;
+        const isBlocked = myStep ? myStep.status === 'NOT_STARTED' && !isReady : false;
+
+        const activeRework = myStep ? (selectedOrder.reworkLogs || []).find(
+          (r: any) => r.processName === myStep.processName && (r.status === 'Pending' || r.status === 'In Progress')
+        ) : null;
+
+        const latestRepetition = myStep ? (selectedOrder.repetitionLogs || []).find((r: any) =>
+          r.completedSteps && r.completedSteps.split(', ').map((s: string) => s.trim()).includes(myStep.processName)
+        ) : null;
+
+        return (
         <div className="modal-overlay" onClick={handleCloseDetailModal}>
           <div
             className="modal modal--lg animate-fade-in"
-            style={{ maxHeight: '90vh', width: '95%' }}
+            style={{ maxHeight: '90vh', width: '95%', display: 'flex', flexDirection: 'column' }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="modal__header" style={{ padding: '1.5rem 1.75rem 1rem 1.75rem', borderBottom: '1px solid var(--border)' }}>
+            <div className="modal__header" style={{ padding: '1.5rem 1.75rem 1rem 1.75rem', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
               <div>
                 <h2 className="modal__title" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
                   <span style={{ fontWeight: 800, color: 'var(--text-primary)' }}>
@@ -977,8 +999,397 @@ export function TechnicianWorkOrdersPage() {
               </button>
             </div>
 
+            {/* Persistent Top Action Bar for Current / Next Process */}
+            {myStep && (
+              <div
+                style={{
+                  padding: '0.875rem 1.75rem',
+                  backgroundColor: 'var(--bg-card)',
+                  borderBottom: '1px solid var(--border)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.625rem',
+                  flexShrink: 0
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '0.75rem'
+                  }}
+                >
+                  {/* Process Info */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                    <span
+                      style={{
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.04em',
+                        color: 'var(--accent-primary)',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        padding: '3px 8px',
+                        borderRadius: '4px',
+                        border: '1px solid rgba(59, 130, 246, 0.2)'
+                      }}
+                    >
+                      {t('workOrder.step')} {myStep.sequence + 1} / {selectedOrder.processes.length}
+                    </span>
+                    <span style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-heading)' }}>
+                      {myStep.isVerification
+                        ? myStep.technicianId
+                          ? t('workOrders.internalVerification', { defaultValue: 'Verification (Internal)' })
+                          : t('workOrders.externalVerification', { defaultValue: 'Verification (External)' })
+                        : myStep.processName}
+                    </span>
+
+                    {/* State Badge */}
+                    {myStep.reworkActive && (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          color: '#EF4444',
+                          backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                          padding: '3px 9px',
+                          borderRadius: '12px',
+                          border: '1px solid rgba(239, 68, 68, 0.25)'
+                        }}
+                      >
+                        <AlertTriangle size={12} />
+                        {t('workOrder.reworkActive', { defaultValue: 'Rework Active' })} #{activeRework?.reworkCount || myStep.reworkCount || 1}
+                      </span>
+                    )}
+
+                    {!myStep.reworkActive && latestRepetition && !isCompleted && (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          color: '#8B5CF6',
+                          backgroundColor: 'rgba(139, 92, 246, 0.12)',
+                          padding: '3px 9px',
+                          borderRadius: '12px',
+                          border: '1px solid rgba(139, 92, 246, 0.25)'
+                        }}
+                      >
+                        <History size={12} />
+                        {t('workOrder.repeatedCount', { count: latestRepetition.repetitionCount, defaultValue: `Repeat Cycle #${latestRepetition.repetitionCount}` })}
+                      </span>
+                    )}
+
+                    {isActive && (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          fontSize: '0.75rem',
+                          fontWeight: 600,
+                          color: 'var(--accent-primary)',
+                          backgroundColor: 'rgba(59, 130, 246, 0.12)',
+                          padding: '3px 9px',
+                          borderRadius: '12px'
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: '6px',
+                            height: '6px',
+                            borderRadius: '50%',
+                            backgroundColor: 'var(--accent-primary)'
+                          }}
+                          className="animate-pulse"
+                        />
+                        {t('enums.processStatus.IN_PROGRESS', { defaultValue: 'In Progress' })}
+                      </span>
+                    )}
+
+                    {isPaused && (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          fontSize: '0.75rem',
+                          fontWeight: 600,
+                          color: 'var(--warning)',
+                          backgroundColor: 'rgba(245, 158, 11, 0.12)',
+                          padding: '3px 9px',
+                          borderRadius: '12px'
+                        }}
+                      >
+                        <Pause size={12} />
+                        {t('enums.processStatus.PAUSED', { defaultValue: 'Paused' })}
+                      </span>
+                    )}
+
+                    {isCompleted && (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          fontSize: '0.75rem',
+                          fontWeight: 600,
+                          color: 'var(--success)',
+                          backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                          padding: '3px 9px',
+                          borderRadius: '12px'
+                        }}
+                      >
+                        <CheckCircle2 size={12} />
+                        {t('enums.processStatus.COMPLETED', { defaultValue: 'Completed' })}
+                      </span>
+                    )}
+
+                    {isReady && (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          fontSize: '0.75rem',
+                          fontWeight: 600,
+                          color: '#0284C7',
+                          backgroundColor: 'rgba(2, 132, 199, 0.1)',
+                          padding: '3px 9px',
+                          borderRadius: '12px'
+                        }}
+                      >
+                        <Play size={11} />
+                        {t('enums.processStatus.NOT_STARTED', { defaultValue: 'Ready to Start' })}
+                      </span>
+                    )}
+
+                    {isBlocked && (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          fontSize: '0.75rem',
+                          fontWeight: 600,
+                          color: 'var(--text-muted)',
+                          backgroundColor: 'rgba(148, 163, 184, 0.15)',
+                          padding: '3px 9px',
+                          borderRadius: '12px'
+                        }}
+                      >
+                        <Lock size={12} />
+                        {t('workOrder.blockedSequenceMsg')}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Timer & Action Buttons */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                    {(isActive || isPaused) && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <Clock size={15} style={{ color: 'var(--text-muted)' }} />
+                        <ProcessTimer
+                          startedAt={myStep.startedAt}
+                          lastPausedAt={myStep.lastPausedAt}
+                          totalPauseDuration={myStep.totalPauseDuration}
+                          status={myStep.status}
+                        />
+                      </div>
+                    )}
+
+                    {/* Action buttons */}
+                    {myStep.status === 'NOT_STARTED' && !isBlocked && (
+                      <button
+                        type="button"
+                        className={myStep.reworkActive ? 'btn btn--danger' : 'btn btn--primary'}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          padding: '0.55rem 1.35rem',
+                          fontWeight: 700,
+                          fontSize: '0.875rem',
+                          backgroundColor: myStep.reworkActive ? '#DC2626' : undefined,
+                          borderColor: myStep.reworkActive ? '#DC2626' : undefined,
+                          color: myStep.reworkActive ? '#ffffff' : undefined,
+                          boxShadow: myStep.reworkActive ? '0 2px 8px rgba(220, 38, 38, 0.35)' : '0 2px 8px rgba(59, 130, 246, 0.35)'
+                        }}
+                        onClick={() => handleAction(myStep.id, 'start')}
+                      >
+                        <Play size={16} /> {myStep.reworkActive ? t('workOrder.startRework', { defaultValue: 'Start Rework' }) : t('workOrder.startProcess')}
+                      </button>
+                    )}
+
+                    {isActive && (
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                        <button
+                          type="button"
+                          className="btn btn--warning"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '0.5rem 1rem',
+                            fontWeight: 600,
+                            fontSize: '0.85rem'
+                          }}
+                          onClick={() => handleAction(myStep.id, 'pause')}
+                        >
+                          <Pause size={15} /> {t('workOrder.pauseProcess')}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--primary"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '0.5rem 1rem',
+                            fontWeight: 600,
+                            fontSize: '0.85rem'
+                          }}
+                          onClick={() => handleAction(myStep.id, 'end')}
+                        >
+                          <CheckCircle2 size={15} /> {t('workOrder.endProcess')}
+                        </button>
+                      </div>
+                    )}
+
+                    {isPaused && (
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                        <button
+                          type="button"
+                          className="btn btn--success"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '0.5rem 1rem',
+                            fontWeight: 600,
+                            fontSize: '0.85rem',
+                            color: '#fff'
+                          }}
+                          onClick={() => handleAction(myStep.id, 'resume')}
+                        >
+                          <Play size={15} /> {t('workOrder.resumeProcess')}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--primary"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '0.5rem 1rem',
+                            fontWeight: 600,
+                            fontSize: '0.85rem'
+                          }}
+                          onClick={() => handleAction(myStep.id, 'end')}
+                        >
+                          <CheckCircle2 size={15} /> {t('workOrder.endProcess')}
+                        </button>
+                      </div>
+                    )}
+
+                    {isCompleted && (
+                      <div
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          color: 'var(--success)',
+                          fontWeight: 600,
+                          fontSize: '0.85rem',
+                          backgroundColor: 'rgba(16, 185, 129, 0.08)',
+                          padding: '0.45rem 0.85rem',
+                          borderRadius: '6px',
+                          border: '1px solid rgba(16, 185, 129, 0.2)'
+                        }}
+                      >
+                        <CheckCircle2 size={16} />
+                        <span>
+                          {t('workOrder.completedTotalActiveTime', {
+                            duration: formatDurationString(myStep.totalActiveDuration)
+                          })}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Active rework banner */}
+                {myStep.reworkActive && activeRework && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: '8px',
+                      alignItems: 'flex-start',
+                      backgroundColor: 'rgba(231,76,60,0.06)',
+                      border: '1px solid rgba(231,76,60,0.2)',
+                      borderRadius: '6px',
+                      padding: '0.45rem 0.75rem',
+                      fontSize: '0.78rem',
+                      color: 'var(--text-primary)'
+                    }}
+                  >
+                    <AlertTriangle size={15} style={{ color: 'var(--danger)', flexShrink: 0, marginTop: '2px' }} />
+                    <div style={{ flex: 1 }}>
+                      <strong style={{ color: 'var(--danger)', marginRight: '6px' }}>
+                        ⚠️ {t('workOrder.assignedReworkTitle', { count: activeRework.reworkCount })}:
+                      </strong>
+                      <span>
+                        {t('workOrder.flaggedReworkDesc', {
+                          name: `${activeRework.initiatedBy?.firstName || t('enums.userRole.ADMIN')} ${activeRework.initiatedBy?.lastName || ''}`,
+                          stage: activeRework.verificationStage,
+                          date: formatDateTime(activeRework.initiatedAt, i18n.language, user?.timezone, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+                        })}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Repetition banner */}
+                {!myStep.reworkActive && latestRepetition && !isCompleted && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: '8px',
+                      alignItems: 'center',
+                      backgroundColor: 'rgba(139, 92, 246, 0.06)',
+                      border: '1px solid rgba(139, 92, 246, 0.2)',
+                      borderRadius: '6px',
+                      padding: '0.45rem 0.75rem',
+                      fontSize: '0.78rem',
+                      color: 'var(--text-primary)'
+                    }}
+                  >
+                    <History size={15} style={{ color: '#8B5CF6', flexShrink: 0 }} />
+                    <div>
+                      <strong style={{ color: '#8B5CF6', marginRight: '6px' }}>
+                        🔄 {t('workOrder.partRepetitionTitle', { count: latestRepetition.repetitionCount })}:
+                      </strong>
+                      <span>
+                        {t('workOrder.partRepetitionDesc', {
+                          stage: latestRepetition.verificationStage,
+                          name: `${latestRepetition.initiatedBy?.firstName || t('enums.userRole.ADMIN')} ${latestRepetition.initiatedBy?.lastName || ''}`
+                        })}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Modal Tabs navigation */}
-            <div style={{ padding: '0 1.75rem', marginTop: '1rem', borderBottom: '1px solid var(--border)' }}>
+            <div style={{ padding: '0 1.75rem', marginTop: '0.75rem', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
               <div className="modal-tabs" style={{ display: 'flex', gap: '1.5rem' }}>
                 <button
                   type="button"
@@ -1239,165 +1650,6 @@ export function TechnicianWorkOrdersPage() {
 
               {detailTab === 'process' && (
                 <>
-                  {/* Real-time active job controls (Process Timing Control Panel) */}
-                  {(() => {
-                    const myStep = getMyStep(selectedOrder);
-                    if (!myStep) return null;
-
-                    const isCompleted = myStep.status === 'COMPLETED';
-                    const isActive = myStep.status === 'IN_PROGRESS';
-                    const isPaused = myStep.status === 'PAUSED';
-                    const isReady = myStep.status === 'NOT_STARTED' && isPrecedingStepCompleted(myStep, selectedOrder.processes);
-                    const isBlocked = myStep.status === 'NOT_STARTED' && !isReady;
-
-                    const activeRework = (selectedOrder.reworkLogs || []).find(
-                      (r: any) => r.processName === myStep.processName && (r.status === 'Pending' || r.status === 'In Progress')
-                    );
-
-                    const latestRepetition = (selectedOrder.repetitionLogs || []).find((r: any) =>
-                      r.completedSteps && r.completedSteps.split(', ').map((s: string) => s.trim()).includes(myStep.processName)
-                    );
-
-                    return (
-                      <div style={{
-                        backgroundColor: 'var(--bg-card)',
-                        padding: '1.25rem',
-                        borderRadius: '12px',
-                        border: '1px solid var(--border)',
-                        marginBottom: '1.25rem'
-                      }}>
-                        <h4 style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', margin: '0 0 0.75rem 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <Clock size={14} /> {t('workOrder.processTimingControlPanel')}
-                        </h4>
-
-                        {myStep.reworkActive && activeRework && (
-                          <div style={{
-                            display: 'flex',
-                            gap: '10px',
-                            alignItems: 'flex-start',
-                            backgroundColor: 'rgba(231,76,60,0.06)',
-                            border: '1px solid rgba(231,76,60,0.18)',
-                            borderRadius: '8px',
-                            padding: '0.75rem 1rem',
-                            marginBottom: '1rem',
-                            fontSize: '0.8rem',
-                            color: 'var(--text-primary)'
-                          }}>
-                            <AlertTriangle size={16} style={{ color: 'var(--danger)', flexShrink: 0, marginTop: '2px' }} />
-                            <div>
-                              <strong style={{ color: 'var(--danger)', display: 'block', marginBottom: '2px', fontSize: '0.85rem' }}>
-                                ⚠️ {t('workOrder.assignedReworkTitle', { count: activeRework.reworkCount })}
-                              </strong>
-                              {t('workOrder.flaggedReworkDesc', {
-                                name: `${activeRework.initiatedBy?.firstName || t('enums.userRole.ADMIN')} ${activeRework.initiatedBy?.lastName || ''}`,
-                                stage: activeRework.verificationStage,
-                                date: formatDateTime(activeRework.initiatedAt, i18n.language, user?.timezone, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-                              })}
-                            </div>
-                          </div>
-                        )}
-
-                        {!myStep.reworkActive && latestRepetition && !isCompleted && (
-                          <div style={{
-                            display: 'flex',
-                            gap: '10px',
-                            alignItems: 'flex-start',
-                            backgroundColor: 'rgba(139, 92, 246, 0.06)',
-                            border: '1px solid rgba(139, 92, 246, 0.18)',
-                            borderRadius: '8px',
-                            padding: '0.75rem 1rem',
-                            marginBottom: '1rem',
-                            fontSize: '0.8rem',
-                            color: 'var(--text-primary)'
-                          }}>
-                            <History size={16} style={{ color: '#8B5CF6', flexShrink: 0, marginTop: '2px' }} />
-                            <div>
-                              <strong style={{ color: '#8B5CF6', display: 'block', marginBottom: '2px', fontSize: '0.85rem' }}>
-                                🔄 {t('workOrder.partRepetitionTitle', { count: latestRepetition.repetitionCount })}
-                              </strong>
-                              {t('workOrder.partRepetitionDesc', {
-                                stage: latestRepetition.verificationStage,
-                                name: `${latestRepetition.initiatedBy?.firstName || t('enums.userRole.ADMIN')} ${latestRepetition.initiatedBy?.lastName || ''}`
-                              })}
-                            </div>
-                          </div>
-                        )}
-
-                        {isBlocked && (
-                          <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', color: 'var(--text-secondary)', fontSize: '0.75rem', backgroundColor: 'rgba(231,76,60,0.05)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(231,76,60,0.1)' }}>
-                            <AlertTriangle size={14} style={{ color: 'var(--danger)', flexShrink: 0, marginTop: '1px' }} />
-                            <span>{t('workOrder.blockedSequenceMsg')}</span>
-                          </div>
-                        )}
-
-                        {!isBlocked && !isCompleted && (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                            {(isActive || isPaused) && (
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>{t('workOrder.activeTimeElapsed')}:</span>
-                                <ProcessTimer
-                                  startedAt={myStep.startedAt}
-                                  lastPausedAt={myStep.lastPausedAt}
-                                  totalPauseDuration={myStep.totalPauseDuration}
-                                  status={myStep.status}
-                                />
-                              </div>
-                            )}
-
-                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                              {myStep.status === 'NOT_STARTED' && (
-                                <button
-                                  className="btn btn--primary"
-                                  style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
-                                  onClick={() => handleAction(myStep.id, 'start')}
-                                >
-                                  <Play size={16} /> {t('workOrder.startProcess')}
-                                </button>
-                              )}
-
-                              {isActive && (
-                                <button
-                                  className="btn btn--warning"
-                                  style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
-                                  onClick={() => handleAction(myStep.id, 'pause')}
-                                >
-                                  <Pause size={16} /> {t('workOrder.pauseProcess')}
-                                </button>
-                              )}
-
-                              {isPaused && (
-                                <button
-                                  className="btn btn--success"
-                                  style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', color: '#fff' }}
-                                  onClick={() => handleAction(myStep.id, 'resume')}
-                                >
-                                  <Play size={16} /> {t('workOrder.resumeProcess')}
-                                </button>
-                              )}
-
-                              {(isActive || isPaused) && (
-                                <button
-                                  className="btn btn--primary"
-                                  style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
-                                  onClick={() => handleAction(myStep.id, 'end')}
-                                >
-                                  <CheckCircle2 size={16} /> {t('workOrder.endProcess')}
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        )}
-
-                        {isCompleted && (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--success)', fontWeight: 600, fontSize: '0.85rem' }}>
-                            <CheckCircle2 size={18} />
-                            <span>{t('workOrder.completedTotalActiveTime', { duration: formatDurationString(myStep.totalActiveDuration) })}</span>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
-
                   {/* Stepper Timeline Tracker */}
                   <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: '1.25rem' }}>
                     <h4 style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -1653,7 +1905,8 @@ export function TechnicianWorkOrdersPage() {
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       <QRLabelModal
         isOpen={showQrModal}
