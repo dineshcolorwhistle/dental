@@ -153,6 +153,7 @@ export class FinanceService {
       let totalQuotedAmount = 0;
       let totalPaidAmount = 0;
       let totalOutstandingAmount = 0;
+      let totalCompletedOutstandingAmount = 0;
       let paidWorkOrdersCount = 0;
       let pendingPaymentWorkOrdersCount = 0;
 
@@ -164,6 +165,10 @@ export class FinanceService {
         totalQuotedAmount += quote;
         totalPaidAmount += paid;
         totalOutstandingAmount += balance;
+
+        if (wo.status === WorkOrderStatus.COMPLETED && balance > 0) {
+          totalCompletedOutstandingAmount += balance;
+        }
 
         if (quote > 0 && paid >= quote) {
           paidWorkOrdersCount++;
@@ -351,6 +356,7 @@ export class FinanceService {
           totalQuotedAmount,
           totalPaidAmount,
           totalOutstandingAmount,
+          totalCompletedOutstandingAmount,
           paidWorkOrdersCount,
           pendingPaymentWorkOrdersCount,
           collectionPercentage,
@@ -496,6 +502,7 @@ export class FinanceService {
             totalOutstanding: 0,
             totalQuoted: 0,
             totalPaid: 0,
+            totalCompletedOutstanding: 0,
             totalDoctorsWithPending: 0,
             totalDoctors: 0,
           },
@@ -560,6 +567,7 @@ export class FinanceService {
       let totalTenantQuoted = 0;
       let totalTenantPaid = 0;
       let totalTenantOutstanding = 0;
+      let totalTenantCompletedOutstanding = 0;
       let doctorsWithPendingCount = 0;
 
       const items = doctors.map((doc) => {
@@ -567,6 +575,7 @@ export class FinanceService {
         let totalPaid = 0;
         let paidCount = 0;
         let pendingCount = 0;
+        let completedOutstanding = 0;
 
         const pendingWorkOrders: any[] = [];
         const allWorkOrdersSummary: any[] = [];
@@ -600,6 +609,10 @@ export class FinanceService {
             pendingCount++;
             pendingWorkOrders.push(woSummary);
           }
+
+          if (wo.status === WorkOrderStatus.COMPLETED && bal > 0) {
+            completedOutstanding += bal;
+          }
         }
 
         const pendingBalance = Math.max(0, totalQuoted - totalPaid);
@@ -607,6 +620,7 @@ export class FinanceService {
         totalTenantQuoted += totalQuoted;
         totalTenantPaid += totalPaid;
         totalTenantOutstanding += pendingBalance;
+        totalTenantCompletedOutstanding += completedOutstanding;
         if (pendingBalance > 0) {
           doctorsWithPendingCount++;
         }
@@ -625,6 +639,7 @@ export class FinanceService {
           totalQuoted,
           totalPaid,
           pendingBalance,
+          completedOutstanding,
           paidOrdersCount: paidCount,
           unpaidOrdersCount: pendingCount,
           pendingWorkOrders,
@@ -666,6 +681,7 @@ export class FinanceService {
           totalOutstanding: totalTenantOutstanding,
           totalQuoted: totalTenantQuoted,
           totalPaid: totalTenantPaid,
+          totalCompletedOutstanding: totalTenantCompletedOutstanding,
           totalDoctorsWithPending: doctorsWithPendingCount,
           totalDoctors: totalActiveDoctors,
         },
@@ -681,6 +697,7 @@ export class FinanceService {
           totalOutstanding: 0,
           totalQuoted: 0,
           totalPaid: 0,
+          totalCompletedOutstanding: 0,
           totalDoctorsWithPending: 0,
           totalDoctors: 0,
         },
@@ -695,6 +712,7 @@ export class FinanceService {
         totalQuotedAmount: 0,
         totalPaidAmount: 0,
         totalOutstandingAmount: 0,
+        totalCompletedOutstandingAmount: 0,
         paidWorkOrdersCount: 0,
         pendingPaymentWorkOrdersCount: 0,
         collectionPercentage: 0,

@@ -7,7 +7,6 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
-  TrendingDown,
   Percent,
   X,
   Users,
@@ -103,6 +102,7 @@ export function FinancePage() {
     totalOutstanding: number;
     totalQuoted: number;
     totalPaid: number;
+    totalCompletedOutstanding: number;
     totalDoctorsWithPending: number;
     totalDoctors: number;
   } | null>(null);
@@ -288,8 +288,9 @@ export function FinancePage() {
         totalQuoted: acc.totalQuoted + (doc.totalQuoted || 0),
         totalPaid: acc.totalPaid + (doc.totalPaid || 0),
         totalOutstanding: acc.totalOutstanding + (doc.pendingBalance || 0),
+        totalCompletedOutstanding: acc.totalCompletedOutstanding + (doc.completedOutstanding || 0),
       }),
-      { totalOrders: 0, totalQuoted: 0, totalPaid: 0, totalOutstanding: 0 }
+      { totalOrders: 0, totalQuoted: 0, totalPaid: 0, totalOutstanding: 0, totalCompletedOutstanding: 0 }
     );
   }, [doctorBalances]);
 
@@ -310,6 +311,7 @@ export function FinancePage() {
       let totalQuoted = 0;
       let totalPaid = 0;
       let totalOutstanding = 0;
+      let totalCompletedOutstanding = 0;
       let pendingDoctorsCount = 0;
 
       const memberDetails = (list.members || []).map((m) => {
@@ -318,11 +320,13 @@ export function FinancePage() {
         const quoted = docBal?.totalQuoted || 0;
         const paid = docBal?.totalPaid || 0;
         const balance = docBal?.pendingBalance || 0;
+        const completedOutstanding = docBal?.completedOutstanding || 0;
 
         totalOrders += orders;
         totalQuoted += quoted;
         totalPaid += paid;
         totalOutstanding += balance;
+        totalCompletedOutstanding += completedOutstanding;
         if (balance > 0) pendingDoctorsCount++;
 
         return {
@@ -336,6 +340,7 @@ export function FinancePage() {
           totalQuoted: quoted,
           totalPaid: paid,
           pendingBalance: balance,
+          completedOutstanding,
           rawBalanceItem: docBal || null,
         };
       });
@@ -352,6 +357,7 @@ export function FinancePage() {
         totalQuoted,
         totalPaid,
         totalOutstanding,
+        totalCompletedOutstanding,
         pendingDoctorsCount,
       };
     });
@@ -376,8 +382,9 @@ export function FinancePage() {
         totalQuoted: acc.totalQuoted + l.totalQuoted,
         totalPaid: acc.totalPaid + l.totalPaid,
         totalOutstanding: acc.totalOutstanding + l.totalOutstanding,
+        totalCompletedOutstanding: acc.totalCompletedOutstanding + (l.totalCompletedOutstanding || 0),
       }),
-      { totalMembers: 0, totalOrders: 0, totalQuoted: 0, totalPaid: 0, totalOutstanding: 0 }
+      { totalMembers: 0, totalOrders: 0, totalQuoted: 0, totalPaid: 0, totalOutstanding: 0, totalCompletedOutstanding: 0 }
     );
   }, [filteredDoctorLists]);
 
@@ -390,12 +397,14 @@ export function FinancePage() {
     let totalOutstanding = 0;
     let totalQuoted = 0;
     let totalPaid = 0;
+    let totalCompletedOutstanding = 0;
     let listsWithPending = 0;
 
     for (const l of doctorListsWithFinances) {
       totalOutstanding += l.totalOutstanding;
       totalQuoted += l.totalQuoted;
       totalPaid += l.totalPaid;
+      totalCompletedOutstanding += l.totalCompletedOutstanding || 0;
       if (l.totalOutstanding > 0) listsWithPending++;
     }
 
@@ -403,6 +412,7 @@ export function FinancePage() {
       totalOutstanding,
       totalQuoted,
       totalPaid,
+      totalCompletedOutstanding,
       listsWithPending,
       totalLists: doctorListsWithFinances.length,
     };
@@ -440,10 +450,15 @@ export function FinancePage() {
         const updatedPending = prev.pendingWorkOrders.filter((w) => w.id !== wo.id);
         const newPaid = prev.totalPaid + wo.balance;
         const newPending = Math.max(0, prev.totalQuoted - newPaid);
+        const newCompletedOutstanding = Math.max(
+          0,
+          (prev.completedOutstanding || 0) - (wo.status === 'COMPLETED' ? wo.balance : 0)
+        );
         return {
           ...prev,
           totalPaid: newPaid,
           pendingBalance: newPending,
+          completedOutstanding: newCompletedOutstanding,
           paidOrdersCount: prev.paidOrdersCount + 1,
           unpaidOrdersCount: Math.max(0, prev.unpaidOrdersCount - 1),
           allWorkOrders: updatedAll,
@@ -1052,14 +1067,45 @@ export function FinancePage() {
               <AlertCircle size={24} />
             </div>
             <div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('finance.outstanding', { defaultValue: 'Outstanding' })}</span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('finance.totalOutstanding', { defaultValue: 'Total Outstanding' })}</span>
               <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--text-heading)', margin: '2px 0 0 0' }}>
                 {formatCurrency(stats.summary.totalOutstandingAmount)}
               </h3>
             </div>
           </div>
 
-          {/* Card: Average Monthly Revenue */}
+          {/* Card: Completed WO Outstanding Amount */}
+          <div style={{
+            backgroundColor: 'var(--bg-surface)',
+            border: '1px solid var(--border)',
+            borderRadius: '16px',
+            padding: '1.25rem',
+            boxShadow: 'var(--shadow-sm)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '1rem',
+          }}>
+            <div style={{
+              width: '48px',
+              height: '48px',
+              borderRadius: '12px',
+              backgroundColor: 'rgba(245, 158, 11, 0.1)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#D97706',
+            }}>
+              <CheckCircle2 size={24} />
+            </div>
+            <div>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}</span>
+              <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: (stats.summary.totalCompletedOutstandingAmount || 0) > 0 ? '#D97706' : 'var(--text-heading)', margin: '2px 0 0 0' }}>
+                {formatCurrency(stats.summary.totalCompletedOutstandingAmount || 0)}
+              </h3>
+            </div>
+          </div>
+
+          {/* Card: Collection % (Placed Last) */}
           <div style={{
             backgroundColor: 'var(--bg-surface)',
             border: '1px solid var(--border)',
@@ -1086,39 +1132,6 @@ export function FinancePage() {
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('finance.collectionPercentage', { defaultValue: 'Collection %' })}</span>
               <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--text-heading)', margin: '2px 0 0 0' }}>
                 {stats.summary.collectionPercentage.toFixed(1)}%
-              </h3>
-            </div>
-          </div>
-
-
-
-          {/* Card: Pending Payment Count */}
-          <div style={{
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border)',
-            borderRadius: '16px',
-            padding: '1.25rem',
-            boxShadow: 'var(--shadow-sm)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '1rem',
-          }}>
-            <div style={{
-              width: '48px',
-              height: '48px',
-              borderRadius: '12px',
-              backgroundColor: 'rgba(239, 68, 68, 0.1)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--danger)',
-            }}>
-              <TrendingDown size={24} />
-            </div>
-            <div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('finance.pendingPayments', { defaultValue: 'Pending Payments' })}</span>
-              <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--text-heading)', margin: '2px 0 0 0' }}>
-                {stats.summary.pendingPaymentCount}
               </h3>
             </div>
           </div>
@@ -2064,73 +2077,7 @@ export function FinancePage() {
           
           {/* Doctor Balances KPI Summary Grid */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '1.25rem' }}>
-            {/* Card 1: Total Outstanding */}
-            <div style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '16px',
-              padding: '1.25rem',
-              boxShadow: 'var(--shadow-sm)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '1rem',
-            }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--danger)',
-              }}>
-                <AlertCircle size={24} />
-              </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  {t('finance.totalOutstandingBal', { defaultValue: 'Total Outstanding Balance' })}
-                </span>
-                <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--danger)', margin: '2px 0 0 0' }}>
-                  {formatCurrency(doctorBalancesSummary?.totalOutstanding || 0)}
-                </h3>
-              </div>
-            </div>
-
-            {/* Card 2: Doctors with Pending Balance */}
-            <div style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '16px',
-              padding: '1.25rem',
-              boxShadow: 'var(--shadow-sm)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '1rem',
-            }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                backgroundColor: 'rgba(245, 158, 11, 0.1)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#D97706',
-              }}>
-                <Users size={24} />
-              </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  {t('finance.debtorDoctors', { defaultValue: 'Doctors with Pending Balance' })}
-                </span>
-                <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--text-heading)', margin: '2px 0 0 0' }}>
-                  {doctorBalancesSummary?.totalDoctorsWithPending || 0} <span style={{ fontSize: '0.875rem', fontWeight: 500, color: 'var(--text-muted)' }}>/ {doctorBalancesSummary?.totalDoctors || 0}</span>
-                </h3>
-              </div>
-            </div>
-
-            {/* Card 3: Total Quoted */}
+            {/* Card 1: Total Quoted */}
             <div style={{
               backgroundColor: 'var(--bg-surface)',
               border: '1px solid var(--border)',
@@ -2163,7 +2110,7 @@ export function FinancePage() {
               </div>
             </div>
 
-            {/* Card 4: Total Collected */}
+            {/* Card 2: Total Collected */}
             <div style={{
               backgroundColor: 'var(--bg-surface)',
               border: '1px solid var(--border)',
@@ -2192,6 +2139,72 @@ export function FinancePage() {
                 </span>
                 <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--text-heading)', margin: '2px 0 0 0' }}>
                   {formatCurrency(doctorBalancesSummary?.totalPaid || 0)}
+                </h3>
+              </div>
+            </div>
+
+            {/* Card 3: Total Outstanding */}
+            <div style={{
+              backgroundColor: 'var(--bg-surface)',
+              border: '1px solid var(--border)',
+              borderRadius: '16px',
+              padding: '1.25rem',
+              boxShadow: 'var(--shadow-sm)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '1rem',
+            }}>
+              <div style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '12px',
+                backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--danger)',
+              }}>
+                <AlertCircle size={24} />
+              </div>
+              <div>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  {t('finance.totalOutstandingBal', { defaultValue: 'Total Outstanding Balance' })}
+                </span>
+                <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--danger)', margin: '2px 0 0 0' }}>
+                  {formatCurrency(doctorBalancesSummary?.totalOutstanding || 0)}
+                </h3>
+              </div>
+            </div>
+
+            {/* Card 4: Completed WO Outstanding Amount */}
+            <div style={{
+              backgroundColor: 'var(--bg-surface)',
+              border: '1px solid var(--border)',
+              borderRadius: '16px',
+              padding: '1.25rem',
+              boxShadow: 'var(--shadow-sm)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '1rem',
+            }}>
+              <div style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '12px',
+                backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#D97706',
+              }}>
+                <CheckCircle2 size={24} />
+              </div>
+              <div>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  {t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}
+                </span>
+                <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: (doctorBalancesSummary?.totalCompletedOutstanding || 0) > 0 ? '#D97706' : 'var(--text-heading)', margin: '2px 0 0 0' }}>
+                  {formatCurrency(doctorBalancesSummary?.totalCompletedOutstanding || 0)}
                 </h3>
               </div>
             </div>
@@ -2278,7 +2291,8 @@ export function FinancePage() {
                       <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'center' }}>{t('finance.totalOrders', { defaultValue: 'Total Orders' })}</th>
                       <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.quoted')}</th>
                       <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.collected')}</th>
-                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.outstanding')}</th>
+                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.totalOutstanding', { defaultValue: 'Total Outstanding' })}</th>
+                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}</th>
                       <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'center' }}>{t('common.status')}</th>
                       <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right' }}>{t('common.actions')}</th>
                     </tr>
@@ -2327,6 +2341,9 @@ export function FinancePage() {
                           </td>
                           <td style={{ padding: '0.875rem 1rem', fontWeight: 800, fontSize: '0.9375rem', color: hasBalance ? 'var(--danger)' : 'var(--success)' }}>
                             {hasBalance ? formatCurrency(doc.pendingBalance) : formatCurrency(0)}
+                          </td>
+                          <td style={{ padding: '0.875rem 1rem', fontWeight: 700, fontSize: '0.9375rem', color: (doc.completedOutstanding || 0) > 0 ? '#D97706' : 'var(--text-muted)' }}>
+                            {formatCurrency(doc.completedOutstanding || 0)}
                           </td>
                           <td style={{ padding: '0.875rem 1rem', textAlign: 'center' }}>
                             {hasBalance ? (
@@ -2410,6 +2427,9 @@ export function FinancePage() {
                       <td style={{ padding: '0.875rem 1rem', color: doctorBalancesSubtotal.totalOutstanding > 0 ? 'var(--danger)' : 'var(--success)', fontWeight: 800, fontSize: '0.9375rem' }}>
                         {formatCurrency(doctorBalancesSubtotal.totalOutstanding)}
                       </td>
+                      <td style={{ padding: '0.875rem 1rem', color: doctorBalancesSubtotal.totalCompletedOutstanding > 0 ? '#D97706' : 'var(--text-muted)', fontWeight: 800, fontSize: '0.9375rem' }}>
+                        {formatCurrency(doctorBalancesSubtotal.totalCompletedOutstanding)}
+                      </td>
                       <td style={{ padding: '0.875rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }}>—</td>
                       <td style={{ padding: '0.875rem 1rem', textAlign: 'right', color: 'var(--text-muted)' }}>—</td>
                     </tr>
@@ -2437,73 +2457,7 @@ export function FinancePage() {
           
           {/* Doctor Lists KPI Summary Grid */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.25rem' }}>
-            {/* Card 1: Total Outstanding */}
-            <div style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '16px',
-              padding: '1.25rem',
-              boxShadow: 'var(--shadow-sm)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '1rem',
-            }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--danger)',
-              }}>
-                <AlertCircle size={24} />
-              </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  {t('finance.totalOutstandingBal', { defaultValue: 'Total Outstanding Balance' })}
-                </span>
-                <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--danger)', margin: '2px 0 0 0' }}>
-                  {formatCurrency(doctorListsSummary.totalOutstanding)}
-                </h3>
-              </div>
-            </div>
-
-            {/* Card 2: Lists with Pending Balance */}
-            <div style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '16px',
-              padding: '1.25rem',
-              boxShadow: 'var(--shadow-sm)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '1rem',
-            }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                backgroundColor: 'rgba(245, 158, 11, 0.1)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#D97706',
-              }}>
-                <ListFilter size={24} />
-              </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  {t('finance.debtorDoctors', { defaultValue: 'Lists with Pending Balance' })}
-                </span>
-                <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--text-heading)', margin: '2px 0 0 0' }}>
-                  {doctorListsSummary.listsWithPending} <span style={{ fontSize: '0.875rem', fontWeight: 500, color: 'var(--text-muted)' }}>/ {doctorListsSummary.totalLists}</span>
-                </h3>
-              </div>
-            </div>
-
-            {/* Card 3: Total Quoted */}
+            {/* Card 1: Total Quoted */}
             <div style={{
               backgroundColor: 'var(--bg-surface)',
               border: '1px solid var(--border)',
@@ -2536,7 +2490,7 @@ export function FinancePage() {
               </div>
             </div>
 
-            {/* Card 4: Total Collected */}
+            {/* Card 2: Total Collected */}
             <div style={{
               backgroundColor: 'var(--bg-surface)',
               border: '1px solid var(--border)',
@@ -2565,6 +2519,72 @@ export function FinancePage() {
                 </span>
                 <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--text-heading)', margin: '2px 0 0 0' }}>
                   {formatCurrency(doctorListsSummary.totalPaid)}
+                </h3>
+              </div>
+            </div>
+
+            {/* Card 3: Total Outstanding */}
+            <div style={{
+              backgroundColor: 'var(--bg-surface)',
+              border: '1px solid var(--border)',
+              borderRadius: '16px',
+              padding: '1.25rem',
+              boxShadow: 'var(--shadow-sm)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '1rem',
+            }}>
+              <div style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '12px',
+                backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--danger)',
+              }}>
+                <AlertCircle size={24} />
+              </div>
+              <div>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  {t('finance.totalOutstandingBal', { defaultValue: 'Total Outstanding Balance' })}
+                </span>
+                <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--danger)', margin: '2px 0 0 0' }}>
+                  {formatCurrency(doctorListsSummary.totalOutstanding)}
+                </h3>
+              </div>
+            </div>
+
+            {/* Card 4: Completed WO Outstanding Amount */}
+            <div style={{
+              backgroundColor: 'var(--bg-surface)',
+              border: '1px solid var(--border)',
+              borderRadius: '16px',
+              padding: '1.25rem',
+              boxShadow: 'var(--shadow-sm)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '1rem',
+            }}>
+              <div style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '12px',
+                backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#D97706',
+              }}>
+                <CheckCircle2 size={24} />
+              </div>
+              <div>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  {t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}
+                </span>
+                <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: (doctorListsSummary.totalCompletedOutstanding || 0) > 0 ? '#D97706' : 'var(--text-heading)', margin: '2px 0 0 0' }}>
+                  {formatCurrency(doctorListsSummary.totalCompletedOutstanding || 0)}
                 </h3>
               </div>
             </div>
@@ -2639,7 +2659,8 @@ export function FinancePage() {
                       <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'center' }}>{t('finance.totalOrders', { defaultValue: 'Total Orders' })}</th>
                       <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.quoted')}</th>
                       <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.collected')}</th>
-                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.outstanding')}</th>
+                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.totalOutstanding', { defaultValue: 'Total Outstanding' })}</th>
+                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}</th>
                       <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'center' }}>{t('common.status')}</th>
                       <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right' }}>{t('common.actions')}</th>
                     </tr>
@@ -2698,6 +2719,9 @@ export function FinancePage() {
                           </td>
                           <td style={{ padding: '0.875rem 1rem', fontWeight: 800, fontSize: '0.9375rem', color: hasBalance ? 'var(--danger)' : 'var(--success)' }}>
                             {hasBalance ? formatCurrency(list.totalOutstanding) : formatCurrency(0)}
+                          </td>
+                          <td style={{ padding: '0.875rem 1rem', fontWeight: 700, fontSize: '0.9375rem', color: (list.totalCompletedOutstanding || 0) > 0 ? '#D97706' : 'var(--text-muted)' }}>
+                            {formatCurrency(list.totalCompletedOutstanding || 0)}
                           </td>
                           <td style={{ padding: '0.875rem 1rem', textAlign: 'center' }}>
                             {hasBalance ? (
@@ -2789,6 +2813,9 @@ export function FinancePage() {
                       <td style={{ padding: '0.875rem 1rem', color: doctorListsSubtotal.totalOutstanding > 0 ? 'var(--danger)' : 'var(--success)', fontWeight: 800, fontSize: '0.9375rem' }}>
                         {formatCurrency(doctorListsSubtotal.totalOutstanding)}
                       </td>
+                      <td style={{ padding: '0.875rem 1rem', color: doctorListsSubtotal.totalCompletedOutstanding > 0 ? '#D97706' : 'var(--text-muted)', fontWeight: 800, fontSize: '0.9375rem' }}>
+                        {formatCurrency(doctorListsSubtotal.totalCompletedOutstanding)}
+                      </td>
                       <td style={{ padding: '0.875rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }}>—</td>
                       <td style={{ padding: '0.875rem 1rem', textAlign: 'right', color: 'var(--text-muted)' }}>—</td>
                     </tr>
@@ -2859,6 +2886,12 @@ export function FinancePage() {
                     {formatCurrency(selectedDoctorListBreakdown.totalOutstanding)}
                   </div>
                 </div>
+                <div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}</div>
+                  <div style={{ fontSize: '1.375rem', fontWeight: 900, color: (selectedDoctorListBreakdown.totalCompletedOutstanding || 0) > 0 ? '#D97706' : 'var(--text-muted)' }}>
+                    {formatCurrency(selectedDoctorListBreakdown.totalCompletedOutstanding || 0)}
+                  </div>
+                </div>
               </div>
 
               {/* Members Table */}
@@ -2881,7 +2914,8 @@ export function FinancePage() {
                           <th style={{ padding: '0.75rem 0.875rem', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'center' }}>{t('finance.totalOrders', { defaultValue: 'Orders' })}</th>
                           <th style={{ padding: '0.75rem 0.875rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.quoted')}</th>
                           <th style={{ padding: '0.75rem 0.875rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.collected')}</th>
-                          <th style={{ padding: '0.75rem 0.875rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.outstanding')}</th>
+                          <th style={{ padding: '0.75rem 0.875rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.totalOutstanding', { defaultValue: 'Total Outstanding' })}</th>
+                          <th style={{ padding: '0.75rem 0.875rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}</th>
                           <th style={{ padding: '0.75rem 0.875rem', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right' }}>{t('common.actions')}</th>
                         </tr>
                       </thead>
@@ -2916,6 +2950,9 @@ export function FinancePage() {
                               </td>
                               <td style={{ padding: '0.75rem 0.875rem', fontWeight: 800, color: hasBal ? 'var(--danger)' : 'var(--success)' }}>
                                 {formatCurrency(m.pendingBalance)}
+                              </td>
+                              <td style={{ padding: '0.75rem 0.875rem', fontWeight: 700, color: (m.completedOutstanding || 0) > 0 ? '#D97706' : 'var(--text-muted)' }}>
+                                {formatCurrency(m.completedOutstanding || 0)}
                               </td>
                               <td style={{ padding: '0.75rem 0.875rem', textAlign: 'right' }}>
                                 {m.rawBalanceItem ? (
@@ -2997,6 +3034,12 @@ export function FinancePage() {
                     {formatCurrency(selectedDoctorStatement.pendingBalance)}
                   </div>
                 </div>
+                <div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}</div>
+                  <div style={{ fontSize: '1.375rem', fontWeight: 900, color: (selectedDoctorStatement.completedOutstanding || 0) > 0 ? '#D97706' : 'var(--text-muted)' }}>
+                    {formatCurrency(selectedDoctorStatement.completedOutstanding || 0)}
+                  </div>
+                </div>
               </div>
 
               {/* Tabs inside modal */}
@@ -3030,6 +3073,18 @@ export function FinancePage() {
                     </div>
                   );
                 }
+
+                const statusLabels: Record<string, string> = {
+                  CREATED: t('enums.workOrderStatus.CREATED', { defaultValue: 'Created' }),
+                  ASSIGNED: t('enums.workOrderStatus.ASSIGNED', { defaultValue: 'Assigned' }),
+                  IN_PROGRESS: t('enums.workOrderStatus.IN_PROGRESS', { defaultValue: 'In Progress' }),
+                  INTERNAL_VERIFICATION: t('enums.workOrderStatus.INTERNAL_VERIFICATION', { defaultValue: 'Internal Verification' }),
+                  EXTERNAL_VERIFICATION: t('enums.workOrderStatus.EXTERNAL_VERIFICATION', { defaultValue: 'External Verification' }),
+                  COMPLETED: t('enums.workOrderStatus.COMPLETED', { defaultValue: 'Completed' }),
+                  FAILED: t('enums.workOrderStatus.FAILED', { defaultValue: 'Failed' }),
+                  CANCELLED: t('enums.workOrderStatus.CANCELLED', { defaultValue: 'Cancelled' }),
+                };
+
                 return (
                   <div style={{ maxHeight: '380px', overflowY: 'auto', borderRadius: '10px', border: '1px solid var(--border)' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8125rem' }}>
@@ -3037,6 +3092,7 @@ export function FinancePage() {
                         <tr style={{ borderBottom: '1px solid var(--border)' }}>
                           <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)' }}>{t('workOrders.folio')}</th>
                           <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)' }}>{t('workOrders.patient')}</th>
+                          <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)' }}>{t('workOrders.status', { defaultValue: 'WO Status' })}</th>
                           <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)' }}>{t('finance.quoted')}</th>
                           <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)' }}>{t('finance.collected')}</th>
                           <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.outstanding')}</th>
@@ -3044,46 +3100,79 @@ export function FinancePage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {listToDisplay.map((wo, i) => (
-                          <tr key={wo.id} style={{ borderBottom: i < listToDisplay.length - 1 ? '1px solid var(--border)' : 'none' }}>
-                            <td style={{ padding: '0.75rem 1rem', fontFamily: 'monospace', fontWeight: 700 }}>{wo.folioNumber}</td>
-                            <td style={{ padding: '0.75rem 1rem', color: 'var(--text-primary)' }}>{wo.patient || '—'}</td>
-                            <td style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>{formatCurrency(wo.totalQuote)}</td>
-                            <td style={{ padding: '0.75rem 1rem', color: 'var(--success)', fontWeight: 600 }}>{formatCurrency(wo.initialPayment)}</td>
-                            <td style={{ padding: '0.75rem 1rem', fontWeight: 800, color: wo.balance > 0 ? 'var(--danger)' : 'var(--success)' }}>
-                              {formatCurrency(wo.balance)}
-                            </td>
-                            <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
-                              {wo.balance > 0 ? (
-                                <button
-                                  className="btn btn--sm"
-                                  style={{
-                                    backgroundColor: 'var(--success, #10B981)',
-                                    color: '#ffffff',
-                                    fontSize: '0.75rem',
-                                    padding: '3px 10px',
-                                    borderRadius: '6px',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '4px',
-                                  }}
-                                  onClick={() => handleStatementMarkAsPaid(wo)}
-                                  disabled={statementProcessingId === wo.id}
-                                >
-                                  {statementProcessingId === wo.id ? (
-                                    <><Loader2 size={12} className="spinner" /><span>{t('common.saving')}</span></>
-                                  ) : (
-                                    <><CreditCard size={12} /><span>{t('workOrders.markAsPaid')}</span></>
-                                  )}
-                                </button>
-                              ) : (
-                                <span style={{ color: 'var(--success)', fontWeight: 700, fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                                  <Check size={12} strokeWidth={2.5} /> {t('financePage.settled', { defaultValue: 'Settled' })}
+                        {listToDisplay.map((wo, i) => {
+                          let badgeColor = 'var(--text-muted)';
+                          let badgeBg = 'rgba(148, 163, 184, 0.08)';
+
+                          if (wo.status === 'COMPLETED') {
+                            badgeColor = 'var(--success)';
+                            badgeBg = 'var(--success-bg)';
+                          } else if (['IN_PROGRESS', 'ASSIGNED', 'CREATED'].includes(wo.status)) {
+                            badgeColor = 'var(--accent-primary)';
+                            badgeBg = 'rgba(111, 174, 217, 0.12)';
+                          } else if (['INTERNAL_VERIFICATION', 'EXTERNAL_VERIFICATION'].includes(wo.status)) {
+                            badgeColor = 'var(--warning)';
+                            badgeBg = 'var(--warning-bg)';
+                          } else if (wo.status === 'FAILED' || wo.status === 'CANCELLED') {
+                            badgeColor = 'var(--danger)';
+                            badgeBg = 'var(--danger-bg)';
+                          }
+
+                          return (
+                            <tr key={wo.id} style={{ borderBottom: i < listToDisplay.length - 1 ? '1px solid var(--border)' : 'none' }}>
+                              <td style={{ padding: '0.75rem 1rem', fontFamily: 'monospace', fontWeight: 700 }}>{wo.folioNumber}</td>
+                              <td style={{ padding: '0.75rem 1rem', color: 'var(--text-primary)' }}>{wo.patient || '—'}</td>
+                              <td style={{ padding: '0.75rem 1rem' }}>
+                                <span style={{
+                                  padding: '2px 8px',
+                                  borderRadius: '100px',
+                                  backgroundColor: badgeBg,
+                                  color: badgeColor,
+                                  fontSize: '0.75rem',
+                                  fontWeight: 700,
+                                  display: 'inline-block',
+                                  whiteSpace: 'nowrap',
+                                }}>
+                                  {statusLabels[wo.status] || wo.status}
                                 </span>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
+                              </td>
+                              <td style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>{formatCurrency(wo.totalQuote)}</td>
+                              <td style={{ padding: '0.75rem 1rem', color: 'var(--success)', fontWeight: 600 }}>{formatCurrency(wo.initialPayment)}</td>
+                              <td style={{ padding: '0.75rem 1rem', fontWeight: 800, color: wo.balance > 0 ? 'var(--danger)' : 'var(--success)' }}>
+                                {formatCurrency(wo.balance)}
+                              </td>
+                              <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                                {wo.balance > 0 ? (
+                                  <button
+                                    className="btn btn--sm"
+                                    style={{
+                                      backgroundColor: 'var(--success, #10B981)',
+                                      color: '#ffffff',
+                                      fontSize: '0.75rem',
+                                      padding: '3px 10px',
+                                      borderRadius: '6px',
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '4px',
+                                    }}
+                                    onClick={() => handleStatementMarkAsPaid(wo)}
+                                    disabled={statementProcessingId === wo.id}
+                                  >
+                                    {statementProcessingId === wo.id ? (
+                                      <><Loader2 size={12} className="spinner" /><span>{t('common.saving')}</span></>
+                                    ) : (
+                                      <><CreditCard size={12} /><span>{t('workOrders.markAsPaid')}</span></>
+                                    )}
+                                  </button>
+                                ) : (
+                                  <span style={{ color: 'var(--success)', fontWeight: 700, fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                                    <Check size={12} strokeWidth={2.5} /> {t('financePage.settled', { defaultValue: 'Settled' })}
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>

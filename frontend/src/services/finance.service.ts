@@ -7,6 +7,7 @@ export interface FinanceStats {
     totalQuotedAmount: number;
     totalPaidAmount: number;
     totalOutstandingAmount: number;
+    totalCompletedOutstandingAmount: number;
     paidWorkOrdersCount: number;
     pendingPaymentWorkOrdersCount: number;
     collectionPercentage: number;
@@ -105,6 +106,7 @@ export interface DoctorBalanceItem {
   totalQuoted: number;
   totalPaid: number;
   pendingBalance: number;
+  completedOutstanding: number;
   paidOrdersCount: number;
   unpaidOrdersCount: number;
   pendingWorkOrders: DoctorBalanceWorkOrder[];
@@ -116,6 +118,7 @@ export interface DoctorBalancesResponse {
     totalOutstanding: number;
     totalQuoted: number;
     totalPaid: number;
+    totalCompletedOutstanding: number;
     totalDoctorsWithPending: number;
     totalDoctors: number;
   };
