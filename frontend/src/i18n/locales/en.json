@@ -2427,5 +2427,16 @@
     "viewRightArch": "Right (18-11)",
     "viewCenterArch": "Center (11, 21)",
     "viewLeftArch": "Left (21-28)"
+  },
+  "sidebar": {
+    "dentalLabCore": "Dental Lab Core",
+    "platformAdmin": "Platform Core",
+    "activeBranch": "Active Branch",
+    "operations": "Operations",
+    "systemConfig": "System Config",
+    "odontogram": "Odontogram",
+    "cloudSync": "Cloud Sync",
+    "syncLive": "Live",
+    "syncOffline": "Offline"
   }
 }

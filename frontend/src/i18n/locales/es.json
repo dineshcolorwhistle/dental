@@ -2427,5 +2427,16 @@
     "viewRightArch": "Derecha (18-11)",
     "viewCenterArch": "Centro (11, 21)",
     "viewLeftArch": "Izquierda (21-28)"
+  },
+  "sidebar": {
+    "dentalLabCore": "Núcleo Lab Dental",
+    "platformAdmin": "Núcleo Plataforma",
+    "activeBranch": "Sucursal Activa",
+    "operations": "Operaciones",
+    "systemConfig": "Configuración",
+    "odontogram": "Odontograma",
+    "cloudSync": "Sincronización",
+    "syncLive": "En Línea",
+    "syncOffline": "Sin Red"
   }
 }

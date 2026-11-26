@@ -15,7 +15,6 @@ import {
   Moon,
   Sun,
   Bell,
-  Clock,
   Building2,
   GitBranch,
   Users,
@@ -40,10 +39,20 @@ import {
   VolumeX,
   Rocket,
   CreditCard,
+  Receipt,
+  ChevronsUpDown,
 } from 'lucide-react';
 import { ToothIcon } from '../components/ToothIcon';
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { notificationService, tenantService, type NotificationItem } from '../services';
+import {
+  notificationService,
+  tenantService,
+  workOrderService,
+  financeService,
+  reminderService,
+  technicianPortalService,
+  type NotificationItem,
+} from '../services';
 import { usePushNotifications } from '../hooks/usePushNotifications';
 import { playNotificationSound, isNotificationSoundEnabled, setNotificationSoundEnabled } from '../utils/notificationSound';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
@@ -84,7 +93,7 @@ export function DashboardLayout() {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [notifOpen, setNotifOpen] = useState(false);
 
-  const { formatDate, formatTime, timezone } = useAppDate();
+  const { formatDate, formatTime, getTodayKey, timezone } = useAppDate();
   const [currentDateTime, setCurrentDateTime] = useState<Date>(() => new Date());
 
   useEffect(() => {
@@ -96,9 +105,9 @@ export function DashboardLayout() {
 
   const [settingsExpanded, setSettingsExpanded] = useState(false);
   const [usersExpanded, setUsersExpanded] = useState(false);
-  const [collapsedFlyoutOpen, setCollapsedFlyoutOpen] = useState(false);
+  const [activeFlyout, setActiveFlyout] = useState<'users' | 'settings' | null>(null);
   const [flyoutPosition, setFlyoutPosition] = useState<{ top: number; left: number }>({ top: 0, left: 76 });
-  const [flyoutUsersExpanded, setFlyoutUsersExpanded] = useState(false);
+  const usersTriggerRef = useRef<HTMLDivElement>(null);
   const settingsTriggerRef = useRef<HTMLDivElement>(null);
   const flyoutRef = useRef<HTMLDivElement>(null);
   const flyoutCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -106,7 +115,7 @@ export function DashboardLayout() {
 
   // Close flyout when sidebar collapse state changes
   useEffect(() => {
-    setCollapsedFlyoutOpen(false);
+    setActiveFlyout(null);
     if (flyoutCloseTimerRef.current) {
       clearTimeout(flyoutCloseTimerRef.current);
       flyoutCloseTimerRef.current = null;
@@ -115,10 +124,21 @@ export function DashboardLayout() {
 
   // Close flyout when route changes
   useEffect(() => {
-    setCollapsedFlyoutOpen(false);
+    setActiveFlyout(null);
   }, [location.pathname]);
 
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [navCounts, setNavCounts] = useState<{
+    workOrders: number | null;
+    reminders: number | null;
+    financeOutstanding: number | null;
+    techOrders: number | null;
+  }>({
+    workOrders: null,
+    reminders: null,
+    financeOutstanding: null,
+    techOrders: null,
+  });
 
   useEffect(() => {
     if (user && user.role !== 'SUPER_ADMIN') {
@@ -143,13 +163,6 @@ export function DashboardLayout() {
   }, []);
 
   const isSettingsRoute = [
-    '/branches',
-    '/admins',
-    '/technicians',
-    '/doctors',
-    '/prosthesis-types',
-    '/processes',
-    '/process-areas',
     '/api-keys',
     '/settings/general',
     '/settings/delivery',
@@ -171,23 +184,23 @@ export function DashboardLayout() {
   useEffect(() => {
     if (isUsersRoute) {
       setUsersExpanded(true);
-      setFlyoutUsersExpanded(true);
     }
   }, [location.pathname, isUsersRoute]);
 
-  const openCollapsedFlyout = useCallback(() => {
+  const openCollapsedFlyout = useCallback((type: 'users' | 'settings') => {
     if (!isCollapsed) return;
     if (flyoutCloseTimerRef.current) {
       clearTimeout(flyoutCloseTimerRef.current);
       flyoutCloseTimerRef.current = null;
     }
-    if (settingsTriggerRef.current) {
-      const rect = settingsTriggerRef.current.getBoundingClientRect();
-      const flyoutEstimatedHeight = 440;
+    const triggerEl = type === 'users' ? usersTriggerRef.current : settingsTriggerRef.current;
+    if (triggerEl) {
+      const rect = triggerEl.getBoundingClientRect();
+      const flyoutEstimatedHeight = type === 'users' ? 140 : 280;
       const top = Math.max(12, Math.min(rect.top, window.innerHeight - flyoutEstimatedHeight - 12));
       setFlyoutPosition({ top, left: rect.right + 6 });
     }
-    setCollapsedFlyoutOpen(true);
+    setActiveFlyout(type);
   }, [isCollapsed]);
 
   const scheduleCloseCollapsedFlyout = useCallback(() => {
@@ -196,7 +209,7 @@ export function DashboardLayout() {
       clearTimeout(flyoutCloseTimerRef.current);
     }
     flyoutCloseTimerRef.current = setTimeout(() => {
-      setCollapsedFlyoutOpen(false);
+      setActiveFlyout(null);
     }, 180);
   }, [isCollapsed]);
 
@@ -207,12 +220,24 @@ export function DashboardLayout() {
     }
   }, []);
 
+  const handleUsersClick = () => {
+    if (isCollapsed) {
+      if (activeFlyout === 'users') {
+        setActiveFlyout(null);
+      } else {
+        openCollapsedFlyout('users');
+      }
+    } else {
+      setUsersExpanded((prev) => !prev);
+    }
+  };
+
   const handleSettingsClick = () => {
     if (isCollapsed) {
-      if (collapsedFlyoutOpen) {
-        setCollapsedFlyoutOpen(false);
+      if (activeFlyout === 'settings') {
+        setActiveFlyout(null);
       } else {
-        openCollapsedFlyout();
+        openCollapsedFlyout('settings');
       }
     } else {
       setSettingsExpanded((prev) => !prev);
@@ -221,27 +246,25 @@ export function DashboardLayout() {
 
   // Close flyout on click outside
   useEffect(() => {
-    if (!collapsedFlyoutOpen) return;
+    if (!activeFlyout) return;
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node;
-      if (
-        settingsTriggerRef.current &&
-        !settingsTriggerRef.current.contains(target) &&
-        flyoutRef.current &&
-        !flyoutRef.current.contains(target)
-      ) {
-        setCollapsedFlyoutOpen(false);
+      const insideUsers = usersTriggerRef.current?.contains(target);
+      const insideSettings = settingsTriggerRef.current?.contains(target);
+      const insideFlyout = flyoutRef.current?.contains(target);
+      if (!insideUsers && !insideSettings && !insideFlyout) {
+        setActiveFlyout(null);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [collapsedFlyoutOpen]);
+  }, [activeFlyout]);
 
   // Close flyout on window scroll or resize
   useEffect(() => {
-    if (!collapsedFlyoutOpen) return;
+    if (!activeFlyout) return;
     const handleScrollOrResize = () => {
-      setCollapsedFlyoutOpen(false);
+      setActiveFlyout(null);
     };
     window.addEventListener('resize', handleScrollOrResize);
     window.addEventListener('scroll', handleScrollOrResize, true);
@@ -249,7 +272,7 @@ export function DashboardLayout() {
       window.removeEventListener('resize', handleScrollOrResize);
       window.removeEventListener('scroll', handleScrollOrResize, true);
     };
-  }, [collapsedFlyoutOpen]);
+  }, [activeFlyout]);
 
   // Push notifications hook integration
   const {
@@ -317,10 +340,48 @@ export function DashboardLayout() {
     }
   }, [user]);
 
+  const fetchNavCounts = useCallback(async () => {
+    if (!user) return;
+    if (user.role === 'OWNER' || user.role === 'ADMIN') {
+      const todayKey = getTodayKey();
+      const [dashRes, remRes, finRes] = await Promise.allSettled([
+        workOrderService.getDashboardStats(),
+        reminderService.getAll({ status: 'PENDING' }),
+        financeService.getStats({ startDate: '2000-01-01', endDate: todayKey }),
+      ]);
+
+      setNavCounts((prev) => {
+        const next = { ...prev };
+        if (dashRes.status === 'fulfilled' && dashRes.value?.woStatusSummary) {
+          const summary = dashRes.value.woStatusSummary as Record<string, number>;
+          next.workOrders = Object.values(summary).reduce((sum, val) => sum + Number(val || 0), 0);
+        }
+        if (remRes.status === 'fulfilled' && Array.isArray(remRes.value)) {
+          next.reminders = remRes.value.length;
+        }
+        if (finRes.status === 'fulfilled' && finRes.value?.summary) {
+          next.financeOutstanding = Number(finRes.value.summary.totalOutstandingAmount ?? 0);
+        }
+        return next;
+      });
+    } else if (user.role === 'TECHNICIAN') {
+      try {
+        const stats = await technicianPortalService.getDashboardStats();
+        setNavCounts((prev) => ({
+          ...prev,
+          techOrders: (stats.pendingCount || 0) + (stats.activeCount || 0) + (stats.pausedCount || 0),
+        }));
+      } catch {
+        // Silently fail — non-critical
+      }
+    }
+  }, [user, getTodayKey]);
+
   const { socket, isConnected } = useSocket();
 
   useEffect(() => {
     fetchNotifications();
+    fetchNavCounts();
 
     if (!socket) return;
 
@@ -333,21 +394,36 @@ export function DashboardLayout() {
       });
       setUnreadCount((prev) => prev + 1);
       playNotificationSound();
+      fetchNavCounts();
+    };
+
+    const handleWorkOrderSync = () => {
+      fetchNavCounts();
     };
 
     socket.on('notification_created', handleNotificationCreated);
+    socket.on('work_order_created', handleWorkOrderSync);
+    socket.on('work_order_updated', handleWorkOrderSync);
 
     return () => {
       socket.off('notification_created', handleNotificationCreated);
+      socket.off('work_order_created', handleWorkOrderSync);
+      socket.off('work_order_updated', handleWorkOrderSync);
     };
-  }, [socket, fetchNotifications]);
+  }, [socket, fetchNotifications, fetchNavCounts]);
 
   // Refetch when socket connection is established or restored
   useEffect(() => {
     if (isConnected) {
       fetchNotifications();
+      fetchNavCounts();
     }
-  }, [isConnected, fetchNotifications]);
+  }, [isConnected, fetchNotifications, fetchNavCounts]);
+
+  // Refresh badge counts on route navigation (keeps reminder/work-order badges current after inline updates)
+  useEffect(() => {
+    fetchNavCounts();
+  }, [location.pathname, fetchNavCounts]);
 
   const handleMarkAllRead = async () => {
     try {
@@ -432,6 +508,31 @@ export function DashboardLayout() {
     navigate('/login');
   };
 
+  const formatCompactOutstanding = (amount: number | null): string | null => {
+    if (amount === null || amount <= 0) return null;
+    const currency = user?.currency || 'MXN';
+    const symbol = currency === 'EUR' ? '€' : '$';
+    if (amount >= 1000000) {
+      return `${symbol}${(amount / 1000000).toFixed(1)}M`;
+    }
+    if (amount >= 1000) {
+      return `${symbol}${Math.round(amount / 1000)}k`;
+    }
+    return `${symbol}${Math.round(amount)}`;
+  };
+
+  const financeBadgeLabel = formatCompactOutstanding(navCounts.financeOutstanding);
+  const brandTitle = user?.role === 'SUPER_ADMIN' ? 'CRIMA' : (user?.tenantName || 'CRIMA');
+  const brandSubtitle =
+    user?.role === 'SUPER_ADMIN'
+      ? t('sidebar.platformAdmin', { defaultValue: 'Platform Core' })
+      : t('sidebar.dentalLabCore', { defaultValue: 'Dental Lab Core' });
+  const activeBranchDisplay =
+    user?.branchName ||
+    (user?.role === 'OWNER'
+      ? t('common.allBranches', { defaultValue: 'All Branches' })
+      : user?.tenantName || 'Main Lab');
+
   return (
     <div className={`dashboard-layout ${isCollapsed ? 'layout--collapsed' : ''}`}>
       {/* Sidebar */}
@@ -441,53 +542,31 @@ export function DashboardLayout() {
             {logoUrl ? (
               <img
                 src={logoUrl}
-                alt="Logo"
-                style={{
-                  width: '32px',
-                  height: '32px',
-                  objectFit: 'contain',
-                  borderRadius: 'var(--radius-sm)'
-                }}
+                alt={brandTitle}
+                className="sidebar__brand-logo"
               />
             ) : (
-              <svg width="32" height="32" viewBox="0 0 48 48" fill="none">
-                <path d="M24 4C18 4 14 8 12 14C10 20 10 28 14 34C17 38 20 42 24 44C28 42 31 38 34 34C38 28 38 20 36 14C34 8 30 4 24 4Z" fill="url(#sidebar-tooth)" stroke="rgba(255,255,255,0.2)" strokeWidth="1.5" />
-                <defs>
-                  <linearGradient id="sidebar-tooth" x1="12" y1="4" x2="36" y2="44">
-                    <stop stopColor="#6FAED9" />
-                    <stop offset="1" stopColor="#A9CFE8" />
-                  </linearGradient>
-                </defs>
-              </svg>
+              <div className="sidebar__brand-icon" aria-hidden="true">
+                <ToothIcon size={18} strokeWidth={2.2} />
+              </div>
             )}
             {!isCollapsed && (
-              <span className="sidebar__brand-text" style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
-                <span>
-                  {user?.role === 'SUPER_ADMIN' ? 'DentalLab' : (user?.tenantName || 'DentalLab')}
-                </span>
-                {(user?.role === 'ADMIN' || user?.role === 'TECHNICIAN') && user?.branchName && (
-                  <span style={{
-                    fontSize: '0.6875rem',
-                    fontWeight: 500,
-                    color: 'var(--accent-primary)',
-                    letterSpacing: '0.02em',
-                    marginTop: '2px'
-                  }}>
-                    {user.branchName}
-                  </span>
-                )}
-              </span>
+              <div className="sidebar__brand-text">
+                <span className="sidebar__brand-title">{brandTitle}</span>
+                <span className="sidebar__brand-subtitle">{brandSubtitle}</span>
+              </div>
             )}
           </div>
           <button
             type="button"
             className="sidebar__toggle"
             onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-            aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            {isCollapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
+            {isCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
           </button>
           <button
+            type="button"
             className="sidebar__close"
             onClick={() => setSidebarOpen(false)}
             aria-label="Close sidebar"
@@ -496,7 +575,48 @@ export function DashboardLayout() {
           </button>
         </div>
 
+        {/* Active Branch Scope Card */}
+        {!isCollapsed && user && user.role !== 'SUPER_ADMIN' && (
+          user.role === 'OWNER' ? (
+            <NavLink
+              to="/branches"
+              className="sidebar__branch-card sidebar__branch-card--clickable"
+              onClick={() => setSidebarOpen(false)}
+            >
+              <div className="sidebar__branch-icon">
+                <Building2 size={14} />
+              </div>
+              <div className="sidebar__branch-info">
+                <span className="sidebar__branch-label">
+                  {t('sidebar.activeBranch', { defaultValue: 'Active Branch' })}
+                </span>
+                <span className="sidebar__branch-name">{activeBranchDisplay}</span>
+              </div>
+              <ChevronsUpDown size={13} className="sidebar__branch-chevron" />
+            </NavLink>
+          ) : (
+            <div className="sidebar__branch-card">
+              <div className="sidebar__branch-icon">
+                <Building2 size={14} />
+              </div>
+              <div className="sidebar__branch-info">
+                <span className="sidebar__branch-label">
+                  {t('sidebar.activeBranch', { defaultValue: 'Active Branch' })}
+                </span>
+                <span className="sidebar__branch-name">{activeBranchDisplay}</span>
+              </div>
+            </div>
+          )
+        )}
+
         <nav className="sidebar__nav">
+          {/* Operations Section Header */}
+          {(user?.role === 'OWNER' || user?.role === 'ADMIN' || user?.role === 'TECHNICIAN' || user?.role === 'DELIVERY' || user?.role === 'SUPER_ADMIN') && (
+            <div className="sidebar__section-label sidebar__section-label--first">
+              {t('sidebar.operations', { defaultValue: 'Operations' })}
+            </div>
+          )}
+
           {/* Dashboard menu item visible to SUPER_ADMIN, OWNER, ADMIN, and TECHNICIAN */}
           {(user?.role === 'SUPER_ADMIN' || user?.role === 'OWNER' || user?.role === 'ADMIN' || user?.role === 'TECHNICIAN') && (
             <NavLink
@@ -508,15 +628,19 @@ export function DashboardLayout() {
               onClick={() => setSidebarOpen(false)}
               data-tooltip={t('navigation.dashboard')}
             >
-              <LayoutDashboard size={20} />
-              <span>{t('navigation.dashboard')}</span>
+              {({ isActive }) => (
+                <>
+                  <LayoutDashboard size={18} />
+                  <span className="sidebar__link-text">{t('navigation.dashboard')}</span>
+                  {isActive && <span className="sidebar__active-dot" aria-hidden="true" />}
+                </>
+              )}
             </NavLink>
           )}
 
           {/* OWNER & ADMIN navigation */}
           {(user?.role === 'OWNER' || user?.role === 'ADMIN') && (
             <>
-
               <NavLink
                 to="/work-orders"
                 className={({ isActive }) =>
@@ -525,8 +649,13 @@ export function DashboardLayout() {
                 onClick={() => setSidebarOpen(false)}
                 data-tooltip={t('navigation.workOrders')}
               >
-                <ClipboardList size={20} />
-                <span>{t('navigation.workOrders')}</span>
+                <ClipboardList size={18} />
+                <span className="sidebar__link-text">{t('navigation.workOrders')}</span>
+                {navCounts.workOrders !== null && navCounts.workOrders > 0 && (
+                  <span className="sidebar__link-badge sidebar__link-badge--count">
+                    {navCounts.workOrders}
+                  </span>
+                )}
               </NavLink>
 
               <NavLink
@@ -537,8 +666,13 @@ export function DashboardLayout() {
                 onClick={() => setSidebarOpen(false)}
                 data-tooltip={t('navigation.reminders')}
               >
-                <Bell size={20} />
-                <span>{t('navigation.reminders')}</span>
+                <Bell size={18} />
+                <span className="sidebar__link-text">{t('navigation.reminders')}</span>
+                {navCounts.reminders !== null && navCounts.reminders > 0 && (
+                  <span className="sidebar__link-badge sidebar__link-badge--danger">
+                    {navCounts.reminders}
+                  </span>
+                )}
               </NavLink>
 
               <NavLink
@@ -549,8 +683,13 @@ export function DashboardLayout() {
                 onClick={() => setSidebarOpen(false)}
                 data-tooltip={t('navigation.finance')}
               >
-                <DollarSign size={20} />
-                <span>{t('navigation.finance')}</span>
+                <DollarSign size={18} />
+                <span className="sidebar__link-text">{t('navigation.finance')}</span>
+                {financeBadgeLabel && (
+                  <span className="sidebar__link-badge sidebar__link-badge--amount">
+                    {financeBadgeLabel}
+                  </span>
+                )}
               </NavLink>
 
               <NavLink
@@ -561,8 +700,8 @@ export function DashboardLayout() {
                 onClick={() => setSidebarOpen(false)}
                 data-tooltip={t('navigation.inventory')}
               >
-                <Package size={20} />
-                <span>{t('navigation.inventory')}</span>
+                <Package size={18} />
+                <span className="sidebar__link-text">{t('navigation.inventory')}</span>
               </NavLink>
 
               <NavLink
@@ -573,8 +712,8 @@ export function DashboardLayout() {
                 onClick={() => setSidebarOpen(false)}
                 data-tooltip={t('navigation.expenses')}
               >
-                <DollarSign size={20} />
-                <span>{t('navigation.expenses')}</span>
+                <Receipt size={18} />
+                <span className="sidebar__link-text">{t('navigation.expenses')}</span>
               </NavLink>
 
               <NavLink
@@ -585,11 +724,10 @@ export function DashboardLayout() {
                 onClick={() => setSidebarOpen(false)}
                 data-tooltip={t('navigation.connectedClinics')}
               >
-                <Building2 size={20} />
-                <span>{t('navigation.connectedClinics')}</span>
+                <Building2 size={18} />
+                <span className="sidebar__link-text">{t('navigation.connectedClinics')}</span>
               </NavLink>
 
-              {/* Odontogram Settings */}
               <NavLink
                 to="/odontogram-settings"
                 className={({ isActive }) =>
@@ -598,153 +736,161 @@ export function DashboardLayout() {
                 onClick={() => setSidebarOpen(false)}
                 data-tooltip={t('navigation.odontogramSettings', { defaultValue: 'Odontogram Settings' })}
               >
-                <ToothIcon size={20} />
-                <span>{t('navigation.odontogramSettings', { defaultValue: 'Odontogram Settings' })}</span>
+                <ToothIcon size={18} />
+                <span className="sidebar__link-text">
+                  {t('sidebar.odontogram', { defaultValue: 'Odontogram' })}
+                </span>
               </NavLink>
+
+              {/* System Config Section Header */}
+              <div className="sidebar__section-label">
+                {t('sidebar.systemConfig', { defaultValue: 'System Config' })}
+              </div>
+
+              {/* Users expandable group */}
+              <div className="sidebar__submenu-container">
+                <div
+                  ref={usersTriggerRef}
+                  className={`sidebar__link sidebar__settings-toggle ${isUsersRoute ? 'sidebar__link--active-parent' : ''} ${activeFlyout === 'users' && isCollapsed ? 'sidebar__link--flyout-open' : ''}`}
+                  onClick={handleUsersClick}
+                  onMouseEnter={() => openCollapsedFlyout('users')}
+                  onMouseLeave={scheduleCloseCollapsedFlyout}
+                  style={{ cursor: 'pointer', position: 'relative' }}
+                  data-tooltip={isCollapsed && activeFlyout !== 'users' ? t('navigation.users') : undefined}
+                >
+                  <Users size={18} />
+                  {!isCollapsed && <span className="sidebar__link-text">{t('navigation.users')}</span>}
+                  {!isCollapsed && (
+                    <span className={`sidebar__arrow-indicator ${usersExpanded ? 'sidebar__arrow-indicator--open' : ''}`}>
+                      <ChevronRight size={15} strokeWidth={2} />
+                    </span>
+                  )}
+                  {isCollapsed && (
+                    <span className={`sidebar__arrow-indicator-collapsed ${activeFlyout === 'users' ? 'sidebar__arrow-indicator-collapsed--open' : ''}`} aria-hidden="true">
+                      <ChevronRight size={11} strokeWidth={2.5} />
+                    </span>
+                  )}
+                </div>
+
+                {!isCollapsed && usersExpanded && (
+                  <div className="sidebar__submenu">
+                    {user?.role === 'OWNER' && (
+                      <NavLink
+                        to="/admins"
+                        className={({ isActive }) =>
+                          `sidebar__submenu-link ${isActive ? 'sidebar__submenu-link--active' : ''}`
+                        }
+                        onClick={() => setSidebarOpen(false)}
+                      >
+                        <User size={15} />
+                        <span>{t('navigation.labAdmins')}</span>
+                      </NavLink>
+                    )}
+                    <NavLink
+                      to="/technicians"
+                      className={({ isActive }) =>
+                        `sidebar__submenu-link ${isActive ? 'sidebar__submenu-link--active' : ''}`
+                      }
+                      onClick={() => setSidebarOpen(false)}
+                    >
+                      <User size={15} />
+                      <span>{t('navigation.technicians')}</span>
+                    </NavLink>
+                  </div>
+                )}
+              </div>
+
+              <NavLink
+                to="/doctors"
+                className={({ isActive }) =>
+                  `sidebar__link ${isActive ? 'sidebar__link--active' : ''}`
+                }
+                onClick={() => setSidebarOpen(false)}
+                data-tooltip={t('navigation.doctors')}
+              >
+                <Stethoscope size={18} />
+                <span className="sidebar__link-text">{t('navigation.doctors')}</span>
+              </NavLink>
+
+              <NavLink
+                to="/prosthesis-types"
+                className={({ isActive }) =>
+                  `sidebar__link ${isActive ? 'sidebar__link--active' : ''}`
+                }
+                onClick={() => setSidebarOpen(false)}
+                data-tooltip={t('navigation.prosthesisTypes')}
+              >
+                <Sparkles size={18} />
+                <span className="sidebar__link-text">{t('navigation.prosthesisTypes')}</span>
+              </NavLink>
+
+              <NavLink
+                to="/processes"
+                className={({ isActive }) =>
+                  `sidebar__link ${isActive ? 'sidebar__link--active' : ''}`
+                }
+                onClick={() => setSidebarOpen(false)}
+                data-tooltip={t('navigation.processes')}
+              >
+                <GitMerge size={18} />
+                <span className="sidebar__link-text">{t('navigation.processes')}</span>
+              </NavLink>
+
+              <NavLink
+                to="/process-areas"
+                className={({ isActive }) =>
+                  `sidebar__link ${isActive ? 'sidebar__link--active' : ''}`
+                }
+                onClick={() => setSidebarOpen(false)}
+                data-tooltip={t('navigation.processAreas')}
+              >
+                <Layers size={18} />
+                <span className="sidebar__link-text">{t('navigation.processAreas')}</span>
+              </NavLink>
+
+              {user?.role === 'OWNER' && (
+                <NavLink
+                  to="/branches"
+                  className={({ isActive }) =>
+                    `sidebar__link ${isActive ? 'sidebar__link--active' : ''}`
+                  }
+                  onClick={() => setSidebarOpen(false)}
+                  data-tooltip={t('navigation.branches')}
+                >
+                  <GitBranch size={18} />
+                  <span className="sidebar__link-text">{t('navigation.branches')}</span>
+                </NavLink>
+              )}
 
               {/* Settings Submenu */}
               <div className="sidebar__submenu-container">
                 <div
                   ref={settingsTriggerRef}
-                  className={`sidebar__link sidebar__settings-toggle ${isSettingsRoute ? 'sidebar__link--active-parent' : ''} ${collapsedFlyoutOpen && isCollapsed ? 'sidebar__link--flyout-open' : ''}`}
+                  className={`sidebar__link sidebar__settings-toggle ${isSettingsRoute ? 'sidebar__link--active-parent' : ''} ${activeFlyout === 'settings' && isCollapsed ? 'sidebar__link--flyout-open' : ''}`}
                   onClick={handleSettingsClick}
-                  onMouseEnter={openCollapsedFlyout}
+                  onMouseEnter={() => openCollapsedFlyout('settings')}
                   onMouseLeave={scheduleCloseCollapsedFlyout}
                   style={{ cursor: 'pointer', position: 'relative' }}
-                  data-tooltip={isCollapsed && !collapsedFlyoutOpen ? t('navigation.settings') : undefined}
+                  data-tooltip={isCollapsed && activeFlyout !== 'settings' ? t('navigation.settings') : undefined}
                 >
-                  <SettingsIcon size={isCollapsed ? 18 : 20} className="sidebar__settings-icon" />
+                  <SettingsIcon size={18} className="sidebar__settings-icon" />
                   {!isCollapsed && <span className="sidebar__link-text">{t('navigation.settings')}</span>}
 
-                  {/* Arrow indicator in expanded state */}
                   {!isCollapsed && (
                     <span className={`sidebar__arrow-indicator ${settingsExpanded ? 'sidebar__arrow-indicator--open' : ''}`}>
-                      <ChevronRight size={16} strokeWidth={2} />
+                      <ChevronRight size={15} strokeWidth={2} />
                     </span>
                   )}
 
-                  {/* Arrow indicator in collapsed state */}
                   {isCollapsed && (
-                    <span className={`sidebar__arrow-indicator-collapsed ${collapsedFlyoutOpen ? 'sidebar__arrow-indicator-collapsed--open' : ''}`} aria-hidden="true">
-                      <ChevronRight size={12} strokeWidth={2.5} />
+                    <span className={`sidebar__arrow-indicator-collapsed ${activeFlyout === 'settings' ? 'sidebar__arrow-indicator-collapsed--open' : ''}`} aria-hidden="true">
+                      <ChevronRight size={11} strokeWidth={2.5} />
                     </span>
                   )}
                 </div>
 
                 {!isCollapsed && settingsExpanded && (
                   <div className="sidebar__submenu">
-                    {/* Branches - Owner only */}
-                    {user?.role === 'OWNER' && (
-                      <NavLink
-                        to="/branches"
-                        className={({ isActive }) =>
-                          `sidebar__submenu-link ${isActive ? 'sidebar__submenu-link--active' : ''}`
-                        }
-                        onClick={() => setSidebarOpen(false)}
-                        data-tooltip={t('navigation.branches')}
-                      >
-                        <GitBranch size={16} />
-                        <span>{t('navigation.branches')}</span>
-                      </NavLink>
-                    )}
-
-                    {/* Users submenu */}
-                    <div className="sidebar__sub-submenu-container">
-                      <div
-                        className={`sidebar__submenu-link sidebar__users-toggle ${isUsersRoute ? 'sidebar__submenu-link--active-parent' : ''}`}
-                        onClick={() => setUsersExpanded(!usersExpanded)}
-                        style={{ cursor: 'pointer' }}
-                        data-tooltip={t('navigation.users')}
-                      >
-                        <Users size={16} />
-                        <span>{t('navigation.users')}</span>
-                        <span className={`sidebar__arrow-indicator ${usersExpanded ? 'sidebar__arrow-indicator--open' : ''}`}>
-                          <ChevronRight size={14} />
-                        </span>
-                      </div>
-
-                      {usersExpanded && (
-                        <div className="sidebar__sub-submenu" style={{ paddingLeft: '1rem', display: 'flex', flexDirection: 'column', gap: '2px', borderLeft: '1px solid var(--border)', marginLeft: '1.25rem', marginTop: '2px' }}>
-                          {/* Lab Admins - Owner only */}
-                          {user?.role === 'OWNER' && (
-                            <NavLink
-                              to="/admins"
-                              className={({ isActive }) =>
-                                `sidebar__submenu-link ${isActive ? 'sidebar__submenu-link--active' : ''}`
-                              }
-                              onClick={() => setSidebarOpen(false)}
-                              data-tooltip={t('navigation.labAdmins')}
-                              style={{ fontSize: '0.75rem', padding: '4px 8px' }}
-                            >
-                              <User size={14} />
-                              <span>{t('navigation.labAdmins')}</span>
-                            </NavLink>
-                          )}
-                          <NavLink
-                            to="/technicians"
-                            className={({ isActive }) =>
-                              `sidebar__submenu-link ${isActive ? 'sidebar__submenu-link--active' : ''}`
-                            }
-                            onClick={() => setSidebarOpen(false)}
-                            data-tooltip={t('navigation.technicians')}
-                            style={{ fontSize: '0.75rem', padding: '4px 8px' }}
-                          >
-                            <User size={14} />
-                            <span>{t('navigation.technicians')}</span>
-                          </NavLink>
-                        </div>
-                      )}
-                    </div>
-
-                    <NavLink
-                      to="/doctors"
-                      className={({ isActive }) =>
-                        `sidebar__submenu-link ${isActive ? 'sidebar__submenu-link--active' : ''}`
-                      }
-                      onClick={() => setSidebarOpen(false)}
-                      data-tooltip={t('navigation.doctors')}
-                    >
-                      <Stethoscope size={16} />
-                      <span>{t('navigation.doctors')}</span>
-                    </NavLink>
-
-                    <NavLink
-                      to="/prosthesis-types"
-                      className={({ isActive }) =>
-                        `sidebar__submenu-link ${isActive ? 'sidebar__submenu-link--active' : ''}`
-                      }
-                      onClick={() => setSidebarOpen(false)}
-                      data-tooltip={t('navigation.prosthesisTypes')}
-                    >
-                      <Sparkles size={16} />
-                      <span>{t('navigation.prosthesisTypes')}</span>
-                    </NavLink>
-
-                    <NavLink
-                      to="/processes"
-                      className={({ isActive }) =>
-                        `sidebar__submenu-link ${isActive ? 'sidebar__submenu-link--active' : ''}`
-                      }
-                      onClick={() => setSidebarOpen(false)}
-                      data-tooltip={t('navigation.processes')}
-                    >
-                      <GitMerge size={16} />
-                      <span>{t('navigation.processes')}</span>
-                    </NavLink>
-
-                    <NavLink
-                      to="/process-areas"
-                      className={({ isActive }) =>
-                        `sidebar__submenu-link ${isActive ? 'sidebar__submenu-link--active' : ''}`
-                      }
-                      onClick={() => setSidebarOpen(false)}
-                      data-tooltip={t('navigation.processAreas')}
-                    >
-                      <Layers size={16} />
-                      <span>{t('navigation.processAreas')}</span>
-                    </NavLink>
-
-                    {/* Delivery Management */}
                     <NavLink
                       to="/settings/delivery"
                       className={({ isActive }) =>
@@ -754,56 +900,44 @@ export function DashboardLayout() {
                         e.preventDefault();
                         toast(t('common.comingSoon', { defaultValue: 'Feature coming soon!' }));
                       }}
-                      data-tooltip={t('navigation.deliveryManagement')}
                     >
-                      <Truck size={16} />
+                      <Truck size={15} />
                       <span>{t('navigation.deliveryManagement')}</span>
                     </NavLink>
 
-                    {/* Other Configurations */}
                     <NavLink
                       to="/settings/general"
                       className={({ isActive }) =>
                         `sidebar__submenu-link ${isActive ? 'sidebar__submenu-link--active' : ''}`
                       }
                       onClick={() => setSidebarOpen(false)}
-                      data-tooltip={t('navigation.otherConfigurations')}
                     >
-                      <Sliders size={16} />
+                      <Sliders size={15} />
                       <span>{t('navigation.otherConfigurations')}</span>
                     </NavLink>
 
-                    {/* WhatsApp Templates — Lab Admin only */}
-                    {(user?.role === 'OWNER' || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') && (
-                      <NavLink
-                        to="/settings/whatsapp-templates"
-                        className={({ isActive }) =>
-                          `sidebar__submenu-link ${isActive ? 'sidebar__submenu-link--active' : ''}`
-                        }
-                        onClick={() => setSidebarOpen(false)}
-                        data-tooltip={t('navigation.whatsappTemplates')}
-                      >
-                        <MessageSquare size={16} />
-                        <span>{t('navigation.whatsappTemplates')}</span>
-                      </NavLink>
-                    )}
+                    <NavLink
+                      to="/settings/whatsapp-templates"
+                      className={({ isActive }) =>
+                        `sidebar__submenu-link ${isActive ? 'sidebar__submenu-link--active' : ''}`
+                      }
+                      onClick={() => setSidebarOpen(false)}
+                    >
+                      <MessageSquare size={15} />
+                      <span>{t('navigation.whatsappTemplates')}</span>
+                    </NavLink>
 
-                    {/* Payment Methods — Lab Admin only */}
-                    {(user?.role === 'OWNER' || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') && (
-                      <NavLink
-                        to="/settings/payment-methods"
-                        className={({ isActive }) =>
-                          `sidebar__submenu-link ${isActive ? 'sidebar__submenu-link--active' : ''}`
-                        }
-                        onClick={() => setSidebarOpen(false)}
-                        data-tooltip={t('navigation.paymentMethods', { defaultValue: 'Payment Methods' })}
-                      >
-                        <CreditCard size={16} />
-                        <span>{t('navigation.paymentMethods', { defaultValue: 'Payment Methods' })}</span>
-                      </NavLink>
-                    )}
+                    <NavLink
+                      to="/settings/payment-methods"
+                      className={({ isActive }) =>
+                        `sidebar__submenu-link ${isActive ? 'sidebar__submenu-link--active' : ''}`
+                      }
+                      onClick={() => setSidebarOpen(false)}
+                    >
+                      <CreditCard size={15} />
+                      <span>{t('navigation.paymentMethods', { defaultValue: 'Payment Methods' })}</span>
+                    </NavLink>
 
-                    {/* API Keys — Admin only */}
                     {user?.role === 'ADMIN' && (
                       <NavLink
                         to="/api-keys"
@@ -811,9 +945,8 @@ export function DashboardLayout() {
                           `sidebar__submenu-link ${isActive ? 'sidebar__submenu-link--active' : ''}`
                         }
                         onClick={() => setSidebarOpen(false)}
-                        data-tooltip={t('navigation.apiKeys')}
                       >
-                        <Key size={16} />
+                        <Key size={15} />
                         <span>{t('navigation.apiKeys')}</span>
                       </NavLink>
                     )}
@@ -833,8 +966,13 @@ export function DashboardLayout() {
                 onClick={() => setSidebarOpen(false)}
                 data-tooltip={t('navigation.myWorkOrders')}
               >
-                <ClipboardList size={20} />
-                <span>{t('navigation.myWorkOrders')}</span>
+                <ClipboardList size={18} />
+                <span className="sidebar__link-text">{t('navigation.myWorkOrders')}</span>
+                {navCounts.techOrders !== null && navCounts.techOrders > 0 && (
+                  <span className="sidebar__link-badge sidebar__link-badge--count">
+                    {navCounts.techOrders}
+                  </span>
+                )}
               </NavLink>
               <NavLink
                 to="/tech/requested-work-orders"
@@ -844,10 +982,24 @@ export function DashboardLayout() {
                 onClick={() => setSidebarOpen(false)}
                 data-tooltip={t('navigation.requestedWorkOrders')}
               >
-                <PlusCircle size={20} />
-                <span>{t('navigation.requestedWorkOrders')}</span>
+                <PlusCircle size={18} />
+                <span className="sidebar__link-text">{t('navigation.requestedWorkOrders')}</span>
               </NavLink>
             </>
+          )}
+
+          {user?.role === 'DELIVERY' && (
+            <NavLink
+              to="/work-orders"
+              className={({ isActive }) =>
+                `sidebar__link ${isActive ? 'sidebar__link--active' : ''}`
+              }
+              onClick={() => setSidebarOpen(false)}
+              data-tooltip={t('navigation.workOrders')}
+            >
+              <ClipboardList size={18} />
+              <span className="sidebar__link-text">{t('navigation.workOrders')}</span>
+            </NavLink>
           )}
 
           {user?.role === 'SUPER_ADMIN' && (
@@ -860,8 +1012,8 @@ export function DashboardLayout() {
                 onClick={() => setSidebarOpen(false)}
                 data-tooltip={t('navigation.tenants')}
               >
-                <Building2 size={20} />
-                <span>{t('navigation.tenants')}</span>
+                <Building2 size={18} />
+                <span className="sidebar__link-text">{t('navigation.tenants')}</span>
               </NavLink>
               <NavLink
                 to="/interest-requests"
@@ -871,8 +1023,10 @@ export function DashboardLayout() {
                 onClick={() => setSidebarOpen(false)}
                 data-tooltip={t('navigation.interestRequests', { defaultValue: 'Interest Requests' })}
               >
-                <Heart size={20} />
-                <span>{t('navigation.interestRequests', { defaultValue: 'Interest Requests' })}</span>
+                <Heart size={18} />
+                <span className="sidebar__link-text">
+                  {t('navigation.interestRequests', { defaultValue: 'Interest Requests' })}
+                </span>
               </NavLink>
               <NavLink
                 to="/tenant-onboarding"
@@ -882,45 +1036,37 @@ export function DashboardLayout() {
                 onClick={() => setSidebarOpen(false)}
                 data-tooltip={t('navigation.onboardingTenants', { defaultValue: 'Onboarding Tenants' })}
               >
-                <Rocket size={20} />
-                <span>{t('navigation.onboardingTenants', { defaultValue: 'Onboarding Tenants' })}</span>
+                <Rocket size={18} />
+                <span className="sidebar__link-text">
+                  {t('navigation.onboardingTenants', { defaultValue: 'Onboarding Tenants' })}
+                </span>
               </NavLink>
             </>
           )}
         </nav>
 
         <div className="sidebar__footer">
-          <div className="sidebar__user-profile">
-            <div className="sidebar__user-avatar">
-              {user?.firstName?.[0]}{user?.lastName?.[0]}
-            </div>
-            <div className="sidebar__user-details">
-              <span className="sidebar__user-name">
-                {user?.firstName} {user?.lastName}
+          <div
+            className="sidebar__sync-card"
+            data-tooltip={isCollapsed ? `${t('sidebar.cloudSync', { defaultValue: 'Cloud Sync' })}: ${isConnected ? t('sidebar.syncLive', { defaultValue: 'Live' }) : t('sidebar.syncOffline', { defaultValue: 'Offline' })}` : undefined}
+          >
+            <div className="sidebar__sync-left">
+              <span
+                className={`sidebar__cloud-sync-dot ${!isConnected ? 'sidebar__cloud-sync-dot--disconnected' : ''}`}
+              />
+              <span className="sidebar__sync-label">
+                {t('sidebar.cloudSync', { defaultValue: 'Cloud Sync' })}
               </span>
-              <span className="sidebar__user-email">
-                {user?.email}
-              </span>
-              {(user?.role === 'ADMIN' || user?.role === 'TECHNICIAN') && user?.branchName && (
-                <div className="sidebar__user-branch" style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  marginTop: '4px',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  color: 'var(--accent-primary)',
-                  backgroundColor: 'var(--accent-primary-light)',
-                  padding: '2px 8px',
-                  borderRadius: '100px',
-                  width: 'fit-content'
-                }}>
-                  <Building2 size={10} />
-                  <span>{user.branchName}</span>
-                </div>
-              )}
             </div>
+            <span
+              className={`sidebar__sync-badge ${!isConnected ? 'sidebar__sync-badge--disconnected' : ''}`}
+            >
+              {isConnected
+                ? t('sidebar.syncLive', { defaultValue: 'Live' })
+                : t('sidebar.syncOffline', { defaultValue: 'Offline' })}
+            </span>
           </div>
+
           <button
             className="sidebar__logout-btn-full"
             onClick={handleLogout}
@@ -933,8 +1079,8 @@ export function DashboardLayout() {
         </div>
       </aside>
 
-      {/* Collapsed Sidebar Flyout Menu */}
-      {isCollapsed && collapsedFlyoutOpen && createPortal(
+      {/* Collapsed Sidebar Flyout Menu (Users or Settings) */}
+      {isCollapsed && activeFlyout && createPortal(
         <div
           ref={flyoutRef}
           className="sidebar__flyout-menu"
@@ -946,211 +1092,122 @@ export function DashboardLayout() {
           onMouseLeave={scheduleCloseCollapsedFlyout}
         >
           <div className="sidebar__flyout-header">
-            <SettingsIcon size={16} />
-            <span>{t('navigation.settings')}</span>
+            {activeFlyout === 'users' ? <Users size={16} /> : <SettingsIcon size={16} />}
+            <span>{activeFlyout === 'users' ? t('navigation.users') : t('navigation.settings')}</span>
           </div>
 
           <div className="sidebar__flyout-content">
-            {/* Branches - Owner only */}
-            {user?.role === 'OWNER' && (
-              <NavLink
-                to="/branches"
-                className={({ isActive }) =>
-                  `sidebar__flyout-link ${isActive ? 'sidebar__flyout-link--active' : ''}`
-                }
-                onClick={() => {
-                  setCollapsedFlyoutOpen(false);
-                  setSidebarOpen(false);
-                }}
-              >
-                <GitBranch size={16} />
-                <span>{t('navigation.branches')}</span>
-              </NavLink>
-            )}
-
-            {/* Users sub-group */}
-            <div className="sidebar__flyout-subgroup">
-              <div
-                className={`sidebar__flyout-link sidebar__flyout-users-toggle ${isUsersRoute ? 'sidebar__flyout-link--active-parent' : ''}`}
-                onClick={() => setFlyoutUsersExpanded(!flyoutUsersExpanded)}
-                style={{ cursor: 'pointer' }}
-              >
-                <Users size={16} />
-                <span>{t('navigation.users')}</span>
-                <span className={`sidebar__arrow-indicator ${flyoutUsersExpanded ? 'sidebar__arrow-indicator--open' : ''}`}>
-                  <ChevronRight size={14} />
-                </span>
-              </div>
-
-              {flyoutUsersExpanded && (
-                <div className="sidebar__flyout-subitems">
-                  {user?.role === 'OWNER' && (
-                    <NavLink
-                      to="/admins"
-                      className={({ isActive }) =>
-                        `sidebar__flyout-sublink ${isActive ? 'sidebar__flyout-sublink--active' : ''}`
-                      }
-                      onClick={() => {
-                        setCollapsedFlyoutOpen(false);
-                        setSidebarOpen(false);
-                      }}
-                    >
-                      <User size={14} />
-                      <span>{t('navigation.labAdmins')}</span>
-                    </NavLink>
-                  )}
+            {activeFlyout === 'users' && (
+              <>
+                {user?.role === 'OWNER' && (
                   <NavLink
-                    to="/technicians"
+                    to="/admins"
                     className={({ isActive }) =>
-                      `sidebar__flyout-sublink ${isActive ? 'sidebar__flyout-sublink--active' : ''}`
+                      `sidebar__flyout-link ${isActive ? 'sidebar__flyout-link--active' : ''}`
                     }
                     onClick={() => {
-                      setCollapsedFlyoutOpen(false);
+                      setActiveFlyout(null);
                       setSidebarOpen(false);
                     }}
                   >
-                    <User size={14} />
-                    <span>{t('navigation.technicians')}</span>
+                    <User size={16} />
+                    <span>{t('navigation.labAdmins')}</span>
                   </NavLink>
-                </div>
-              )}
-            </div>
-
-            <NavLink
-              to="/doctors"
-              className={({ isActive }) =>
-                `sidebar__flyout-link ${isActive ? 'sidebar__flyout-link--active' : ''}`
-              }
-              onClick={() => {
-                setCollapsedFlyoutOpen(false);
-                setSidebarOpen(false);
-              }}
-            >
-              <Stethoscope size={16} />
-              <span>{t('navigation.doctors')}</span>
-            </NavLink>
-
-            <NavLink
-              to="/prosthesis-types"
-              className={({ isActive }) =>
-                `sidebar__flyout-link ${isActive ? 'sidebar__flyout-link--active' : ''}`
-              }
-              onClick={() => {
-                setCollapsedFlyoutOpen(false);
-                setSidebarOpen(false);
-              }}
-            >
-              <Sparkles size={16} />
-              <span>{t('navigation.prosthesisTypes')}</span>
-            </NavLink>
-
-            <NavLink
-              to="/processes"
-              className={({ isActive }) =>
-                `sidebar__flyout-link ${isActive ? 'sidebar__flyout-link--active' : ''}`
-              }
-              onClick={() => {
-                setCollapsedFlyoutOpen(false);
-                setSidebarOpen(false);
-              }}
-            >
-              <GitMerge size={16} />
-              <span>{t('navigation.processes')}</span>
-            </NavLink>
-
-            <NavLink
-              to="/process-areas"
-              className={({ isActive }) =>
-                `sidebar__flyout-link ${isActive ? 'sidebar__flyout-link--active' : ''}`
-              }
-              onClick={() => {
-                setCollapsedFlyoutOpen(false);
-                setSidebarOpen(false);
-              }}
-            >
-              <Layers size={16} />
-              <span>{t('navigation.processAreas')}</span>
-            </NavLink>
-
-            {/* Delivery Management */}
-            <NavLink
-              to="/settings/delivery"
-              className={({ isActive }) =>
-                `sidebar__flyout-link ${isActive ? 'sidebar__flyout-link--active' : ''}`
-              }
-              onClick={(e) => {
-                e.preventDefault();
-                toast(t('common.comingSoon', { defaultValue: 'Feature coming soon!' }));
-              }}
-            >
-              <Truck size={16} />
-              <span>{t('navigation.deliveryManagement')}</span>
-            </NavLink>
-
-            {/* Other Configurations */}
-            <NavLink
-              to="/settings/general"
-              className={({ isActive }) =>
-                `sidebar__flyout-link ${isActive ? 'sidebar__flyout-link--active' : ''}`
-              }
-              onClick={() => {
-                setCollapsedFlyoutOpen(false);
-                setSidebarOpen(false);
-              }}
-            >
-              <Sliders size={16} />
-              <span>{t('navigation.otherConfigurations')}</span>
-            </NavLink>
-
-            {/* WhatsApp Templates — Lab Admin only */}
-            {(user?.role === 'OWNER' || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') && (
-              <NavLink
-                to="/settings/whatsapp-templates"
-                className={({ isActive }) =>
-                  `sidebar__flyout-link ${isActive ? 'sidebar__flyout-link--active' : ''}`
-                }
-                onClick={() => {
-                  setCollapsedFlyoutOpen(false);
-                  setSidebarOpen(false);
-                }}
-              >
-                <MessageSquare size={16} />
-                <span>{t('navigation.whatsappTemplates')}</span>
-              </NavLink>
+                )}
+                <NavLink
+                  to="/technicians"
+                  className={({ isActive }) =>
+                    `sidebar__flyout-link ${isActive ? 'sidebar__flyout-link--active' : ''}`
+                  }
+                  onClick={() => {
+                    setActiveFlyout(null);
+                    setSidebarOpen(false);
+                  }}
+                >
+                  <User size={16} />
+                  <span>{t('navigation.technicians')}</span>
+                </NavLink>
+              </>
             )}
 
-            {/* Payment Methods — Lab Admin only */}
-            {(user?.role === 'OWNER' || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') && (
-              <NavLink
-                to="/settings/payment-methods"
-                className={({ isActive }) =>
-                  `sidebar__flyout-link ${isActive ? 'sidebar__flyout-link--active' : ''}`
-                }
-                onClick={() => {
-                  setCollapsedFlyoutOpen(false);
-                  setSidebarOpen(false);
-                }}
-              >
-                <CreditCard size={16} />
-                <span>{t('navigation.paymentMethods', { defaultValue: 'Payment Methods' })}</span>
-              </NavLink>
-            )}
+            {activeFlyout === 'settings' && (
+              <>
+                <NavLink
+                  to="/settings/delivery"
+                  className={({ isActive }) =>
+                    `sidebar__flyout-link ${isActive ? 'sidebar__flyout-link--active' : ''}`
+                  }
+                  onClick={(e) => {
+                    e.preventDefault();
+                    toast(t('common.comingSoon', { defaultValue: 'Feature coming soon!' }));
+                  }}
+                >
+                  <Truck size={16} />
+                  <span>{t('navigation.deliveryManagement')}</span>
+                </NavLink>
 
-            {/* API Keys — Admin only */}
-            {user?.role === 'ADMIN' && (
-              <NavLink
-                to="/api-keys"
-                className={({ isActive }) =>
-                  `sidebar__flyout-link ${isActive ? 'sidebar__flyout-link--active' : ''}`
-                }
-                onClick={() => {
-                  setCollapsedFlyoutOpen(false);
-                  setSidebarOpen(false);
-                }}
-              >
-                <Key size={16} />
-                <span>{t('navigation.apiKeys')}</span>
-              </NavLink>
+                <NavLink
+                  to="/settings/general"
+                  className={({ isActive }) =>
+                    `sidebar__flyout-link ${isActive ? 'sidebar__flyout-link--active' : ''}`
+                  }
+                  onClick={() => {
+                    setActiveFlyout(null);
+                    setSidebarOpen(false);
+                  }}
+                >
+                  <Sliders size={16} />
+                  <span>{t('navigation.otherConfigurations')}</span>
+                </NavLink>
+
+                {(user?.role === 'OWNER' || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') && (
+                  <NavLink
+                    to="/settings/whatsapp-templates"
+                    className={({ isActive }) =>
+                      `sidebar__flyout-link ${isActive ? 'sidebar__flyout-link--active' : ''}`
+                    }
+                    onClick={() => {
+                      setActiveFlyout(null);
+                      setSidebarOpen(false);
+                    }}
+                  >
+                    <MessageSquare size={16} />
+                    <span>{t('navigation.whatsappTemplates')}</span>
+                  </NavLink>
+                )}
+
+                {(user?.role === 'OWNER' || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') && (
+                  <NavLink
+                    to="/settings/payment-methods"
+                    className={({ isActive }) =>
+                      `sidebar__flyout-link ${isActive ? 'sidebar__flyout-link--active' : ''}`
+                    }
+                    onClick={() => {
+                      setActiveFlyout(null);
+                      setSidebarOpen(false);
+                    }}
+                  >
+                    <CreditCard size={16} />
+                    <span>{t('navigation.paymentMethods', { defaultValue: 'Payment Methods' })}</span>
+                  </NavLink>
+                )}
+
+                {user?.role === 'ADMIN' && (
+                  <NavLink
+                    to="/api-keys"
+                    className={({ isActive }) =>
+                      `sidebar__flyout-link ${isActive ? 'sidebar__flyout-link--active' : ''}`
+                    }
+                    onClick={() => {
+                      setActiveFlyout(null);
+                      setSidebarOpen(false);
+                    }}
+                  >
+                    <Key size={16} />
+                    <span>{t('navigation.apiKeys')}</span>
+                  </NavLink>
+                )}
+              </>
             )}
           </div>
         </div>,
@@ -1167,24 +1224,26 @@ export function DashboardLayout() {
 
       {/* Main Content */}
       <div className="dashboard-main">
-        <header className="topbar">
-          <button
-            className="topbar__menu-btn"
-            onClick={() => setSidebarOpen(true)}
-            aria-label="Open menu"
-          >
-            <Menu size={22} />
-          </button>
+        <div className="topbar-shell">
+          <header className="topbar">
+            <div className="topbar__left">
+              <button
+                type="button"
+                className="topbar__menu-btn"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Open menu"
+              >
+                <Menu size={20} />
+              </button>
 
-          <div className="topbar__spacer" />
-
-          <div style={{ display: 'flex', gap: '0.5rem', marginRight: '1rem', alignItems: 'center' }}>
-            {!isMobile && (
               <div
                 className="topbar__clock"
                 title={`${t('generalSettings.timezone', { defaultValue: 'Timezone' })}: ${timezone}`}
               >
-                <Clock size={15} className="topbar__clock-icon" />
+                <span
+                  className={`topbar__clock-dot ${isConnected ? 'topbar__clock-dot--live' : ''}`}
+                  aria-hidden="true"
+                />
                 <span className="topbar__clock-date">
                   {formatDate(currentDateTime, {
                     weekday: 'short',
@@ -1193,7 +1252,7 @@ export function DashboardLayout() {
                     year: 'numeric',
                   })}
                 </span>
-                <span className="topbar__clock-divider">•</span>
+                <span className="topbar__clock-divider" aria-hidden="true" />
                 <span className="topbar__clock-time">
                   {formatTime(currentDateTime, {
                     hour: '2-digit',
@@ -1202,20 +1261,35 @@ export function DashboardLayout() {
                   })}
                 </span>
               </div>
-            )}
+            </div>
 
-            <div ref={notifRef} style={{ position: 'relative' }}>
+            <div className="topbar__spacer" />
+
+            <div className="topbar__actions">
+              <LanguageSwitcher />
+
               <button
-                className="topbar__menu-btn"
-                style={{ display: 'flex', position: 'relative' }}
-                aria-label={t('notifications.title')}
-                onClick={() => setNotifOpen(!notifOpen)}
+                type="button"
+                onClick={toggleTheme}
+                className="topbar__action-btn"
+                aria-label="Toggle theme"
+                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               >
-                <Bell size={20} />
-                {unreadCount > 0 && (
-                  <span className="notif-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
-                )}
+                {theme === 'dark' ? <Sun size={17} strokeWidth={1.75} /> : <Moon size={17} strokeWidth={1.75} />}
               </button>
+
+              <div ref={notifRef} style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  className="topbar__action-btn"
+                  aria-label={t('notifications.title')}
+                  onClick={() => setNotifOpen(!notifOpen)}
+                >
+                  <Bell size={17} strokeWidth={1.75} />
+                  {unreadCount > 0 && (
+                    <span className="notif-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
+                  )}
+                </button>
 
               {notifOpen && (
                 <div className="notif-dropdown">
@@ -1334,7 +1408,7 @@ export function DashboardLayout() {
                                   borderRadius: '4px',
                                   opacity: 0.7,
                                   transition: 'opacity 0.2s',
-                                  color: 'var(--accent-primary, #3B82F6)',
+                                  color: 'var(--primary)',
                                 }}
                                 onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; }}
                                 onMouseLeave={(e) => { e.currentTarget.style.opacity = '0.7'; }}
@@ -1375,26 +1449,16 @@ export function DashboardLayout() {
                 </div>
               )}
             </div>
-            <LanguageSwitcher />
-            <button
-              onClick={toggleTheme}
-              className="topbar__menu-btn"
-              style={{ display: 'flex' }}
-              aria-label="Toggle theme"
-            >
-              {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
-            </button>
           </div>
+
+          <span className="topbar__divider" aria-hidden="true" />
 
           <div className="topbar__user" ref={dropdownRef}>
             <button
+              type="button"
               className="topbar__user-btn"
               onClick={() => setDropdownOpen(!dropdownOpen)}
             >
-              <div className="topbar__avatar">
-                {user?.firstName?.[0]}
-                {user?.lastName?.[0]}
-              </div>
               <div className="topbar__user-info">
                 <span className="topbar__user-name">
                   {user?.firstName} {user?.lastName}
@@ -1403,27 +1467,40 @@ export function DashboardLayout() {
                   {t(`enums.userRole.${user?.role ?? ''}`)}
                 </span>
               </div>
-              <ChevronDown size={16} className={`topbar__chevron ${dropdownOpen ? 'topbar__chevron--open' : ''}`} />
-            </button>
-
-            {dropdownOpen && (
-              <div className="topbar__dropdown">
-                <button className="topbar__dropdown-item" onClick={() => { setDropdownOpen(false); }}>
-                  <User size={16} />
-                  <span>{t('common.profile')}</span>
-                </button>
-                <div className="topbar__dropdown-divider" />
-                <button
-                  className="topbar__dropdown-item topbar__dropdown-item--danger"
-                  onClick={handleLogout}
-                >
-                  <LogOut size={16} />
-                  <span>{t('common.logout')}</span>
-                </button>
+              <div className="topbar__avatar-wrap">
+                <div className="topbar__avatar">
+                  {user?.firstName?.[0]}
+                  {user?.lastName?.[0]}
+                </div>
+                <span className="topbar__avatar-status" aria-hidden="true" />
               </div>
-            )}
-          </div>
-        </header>
+                <ChevronDown size={13} className={`topbar__chevron ${dropdownOpen ? 'topbar__chevron--open' : ''}`} />
+              </button>
+
+              {dropdownOpen && (
+                <div className="topbar__dropdown">
+                  <button
+                    type="button"
+                    className="topbar__dropdown-item"
+                    onClick={() => { setDropdownOpen(false); }}
+                  >
+                    <User size={16} />
+                    <span>{t('common.profile')}</span>
+                  </button>
+                  <div className="topbar__dropdown-divider" />
+                  <button
+                    type="button"
+                    className="topbar__dropdown-item topbar__dropdown-item--danger"
+                    onClick={handleLogout}
+                  >
+                    <LogOut size={16} />
+                    <span>{t('common.logout')}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </header>
+        </div>
 
         <main className="dashboard-content">
           <Outlet />
