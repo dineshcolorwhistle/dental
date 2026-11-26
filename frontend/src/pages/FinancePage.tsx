@@ -1,12 +1,10 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   TrendingUp,
   Coins,
   AlertCircle,
   Building2,
   Search,
-  ChevronLeft,
-  ChevronRight,
   Percent,
   X,
   Users,
@@ -16,7 +14,22 @@ import {
   FileText,
   Loader2,
   ListFilter,
+  Filter,
 } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  PieChart,
+  Pie,
+  Cell,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from 'recharts';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { financeService, branchService, workOrderService, doctorService } from '../services';
@@ -27,7 +40,7 @@ import type {
   DoctorBalanceWorkOrder,
   DoctorGroupListItem,
 } from '../services';
-import { useAuth } from '../context';
+import { useAuth, useSocket } from '../context';
 import { DateRangePicker, Pagination } from '../components';
 import { useAppDate } from '../hooks';
 
@@ -37,7 +50,46 @@ interface PaymentHistoryItem {
   date: string;
 }
 
-const parseNotesAndPayments = (notesString: string | null | undefined): { userNotes: string; payments: PaymentHistoryItem[] } => {
+interface BranchItem {
+  id: string;
+  name: string;
+  code: string;
+}
+
+interface DoctorListMemberDetail {
+  memberId: string;
+  doctorId: string;
+  doctorName: string;
+  clinicName: string | null;
+  phone: string | null;
+  email: string | null;
+  totalOrders: number;
+  totalQuoted: number;
+  totalPaid: number;
+  pendingBalance: number;
+  completedOutstanding: number;
+  rawBalanceItem: DoctorBalanceItem | null;
+}
+
+interface DoctorListBreakdownItem {
+  id: string;
+  name: string;
+  description?: string | null;
+  branchName: string;
+  branchCode: string | null;
+  membersCount: number;
+  memberDetails: DoctorListMemberDetail[];
+  totalOrders: number;
+  totalQuoted: number;
+  totalPaid: number;
+  totalOutstanding: number;
+  totalCompletedOutstanding: number;
+  pendingDoctorsCount: number;
+}
+
+const parseNotesAndPayments = (
+  notesString: string | null | undefined,
+): { userNotes: string; payments: PaymentHistoryItem[] } => {
   if (!notesString) return { userNotes: '', payments: [] };
   const startTag = '<!-- PAYMENTS_START -->';
   const endTag = '<!-- PAYMENTS_END -->';
@@ -62,32 +114,52 @@ const stringifyNotesAndPayments = (userNotes: string, payments: PaymentHistoryIt
   return `${cleanedNotes}\n\n<!-- PAYMENTS_START -->${JSON.stringify(payments)}<!-- PAYMENTS_END -->`;
 };
 
-interface BranchItem {
-  id: string;
-  name: string;
-  code: string;
-}
+const getInitials = (name: string): string => {
+  const parts = (name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+};
+
+const formatAxisCurrency = (val: number): string => {
+  if (val >= 1_000_000) return `$${(val / 1_000_000).toFixed(1)}M`;
+  if (val >= 1_000) return `$${Math.round(val / 1_000)}k`;
+  return `$${Math.round(val)}`;
+};
+
+const WO_STATUS_BADGE_MAP: Record<string, { color: string; bg: string; dot: string }> = {
+  CREATED: { color: 'var(--text-secondary)', bg: 'rgba(148, 163, 184, 0.14)', dot: '#64748B' },
+  ASSIGNED: { color: 'var(--primary)', bg: 'var(--primary-light)', dot: '#2563EB' },
+  IN_PROGRESS: { color: 'var(--primary)', bg: 'rgba(2, 132, 199, 0.14)', dot: '#0EA5E9' },
+  INTERNAL_VERIFICATION: { color: 'var(--warning-text)', bg: 'var(--warning-bg)', dot: '#F59E0B' },
+  EXTERNAL_VERIFICATION: { color: 'var(--info-text)', bg: 'var(--info-bg)', dot: '#8B5CF6' },
+  COMPLETED: { color: 'var(--success-text)', bg: 'var(--success-bg)', dot: '#10B981' },
+  FAILED: { color: 'var(--danger-text)', bg: 'var(--danger-bg)', dot: '#EF4444' },
+  CANCELLED: { color: 'var(--text-muted)', bg: 'rgba(148, 163, 184, 0.14)', dot: '#94A3B8' },
+};
 
 export function FinancePage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { user } = useAuth();
-  const { formatDate: appFormatDate, getTodayKey } = useAppDate();
-  // --- Active Tab: Overview vs Doctor Balances vs Doctor Lists ---
+  const { socket, isConnected } = useSocket();
+  const { formatDate: appFormatDate, formatCurrency, getTodayKey } = useAppDate();
+
+  // Active Tab: Overview | Doctor Balances | Doctor Lists
   const [activeFinanceTab, setActiveFinanceTab] = useState<'OVERVIEW' | 'DOCTOR_BALANCES' | 'DOCTOR_LISTS'>('OVERVIEW');
 
-  // --- State Variables ---
+  // Filter State
   const [branches, setBranches] = useState<BranchItem[]>([]);
-  const [selectedBranches, setSelectedBranches] = useState<string[]>([]); // Empty means ALL
-
+  const [selectedBranches, setSelectedBranches] = useState<string[]>([]);
   const [startDateFilter, setStartDateFilter] = useState<string>('2000-01-01');
   const [endDateFilter, setEndDateFilter] = useState<string>(() => getTodayKey());
   const [datePreset, setDatePreset] = useState<string>('allTime');
+  const [trendWindow, setTrendWindow] = useState<'3M' | '6M' | '1Y'>('6M');
 
-  // Finance Stats data
+  // Finance Stats
   const [stats, setStats] = useState<FinanceStats | null>(null);
   const [statsLoading, setStatsLoading] = useState(false);
 
-  // Pending Payments list
+  // Pending Payments Tracker
   const [pendingWOs, setPendingWOs] = useState<PendingPaymentWorkOrder[]>([]);
   const [pendingTotal, setPendingTotal] = useState(0);
   const [pendingPage, setPendingPage] = useState(1);
@@ -96,7 +168,7 @@ export function FinancePage() {
   const [pendingStatusFilter, setPendingStatusFilter] = useState<string>('ALL');
   const [pendingLoading, setPendingLoading] = useState(false);
 
-  // Doctor Balances list & summary
+  // Doctor Balances Tab
   const [doctorBalances, setDoctorBalances] = useState<DoctorBalanceItem[]>([]);
   const [doctorBalancesSummary, setDoctorBalancesSummary] = useState<{
     totalOutstanding: number;
@@ -109,17 +181,15 @@ export function FinancePage() {
   const [doctorBalancesLoading, setDoctorBalancesLoading] = useState(false);
   const [doctorBalancesSearch, setDoctorBalancesSearch] = useState('');
   const [onlyWithPendingFilter, setOnlyWithPendingFilter] = useState(false);
-
-  // Doctor Balances Pagination
   const [docBalancesPage, setDocBalancesPage] = useState(0);
   const DOC_BALANCES_PAGE_SIZE = 10;
 
-  // Doctor Lists state
+  // Doctor Lists Tab
   const [doctorLists, setDoctorLists] = useState<DoctorGroupListItem[]>([]);
   const [doctorListsLoading, setDoctorListsLoading] = useState(false);
   const [doctorListsSearch, setDoctorListsSearch] = useState('');
   const [doctorListsPage, setDoctorListsPage] = useState(0);
-  const [selectedDoctorListBreakdown, setSelectedDoctorListBreakdown] = useState<any | null>(null);
+  const [selectedDoctorListBreakdown, setSelectedDoctorListBreakdown] = useState<DoctorListBreakdownItem | null>(null);
   const DOCTOR_LISTS_PAGE_SIZE = 10;
 
   // Doctor Statement Modal
@@ -127,38 +197,11 @@ export function FinancePage() {
   const [statementTab, setStatementTab] = useState<'UNPAID' | 'ALL'>('UNPAID');
   const [statementProcessingId, setStatementProcessingId] = useState<string | null>(null);
 
-  // UI state for dropdowns
+  // UI Refs
   const [branchFilterOpen, setBranchFilterOpen] = useState(false);
   const branchDropdownRef = useRef<HTMLDivElement>(null);
 
-  // Tooltip state for custom charts
-  const [lineTooltip, setLineTooltip] = useState<{
-    x: number;
-    y: number;
-    label: string;
-    quoted: number;
-    paid: number;
-    visible: boolean;
-  }>({ x: 0, y: 0, label: '', quoted: 0, paid: 0, visible: false });
-
-  const [barTooltip, setBarTooltip] = useState<{
-    x: number;
-    y: number;
-    label: string;
-    value: number;
-    visible: boolean;
-  }>({ x: 0, y: 0, label: '', value: 0, visible: false });
-
-  const [multiBarTooltip, setMultiBarTooltip] = useState<{
-    x: number;
-    y: number;
-    label: string;
-    paid: number;
-    outstanding: number;
-    visible: boolean;
-  }>({ x: 0, y: 0, label: '', paid: 0, outstanding: 0, visible: false });
-
-  // --- Date Range Calculations ---
+  // Date Range ISO Calculations
   const dateRange = useMemo(() => {
     const [sYear, sMonth, sDay] = startDateFilter.split('-').map(Number);
     const start = new Date(sYear, sMonth - 1, sDay, 0, 0, 0, 0);
@@ -169,13 +212,18 @@ export function FinancePage() {
     return { startDate: start.toISOString(), endDate: end.toISOString() };
   }, [startDateFilter, endDateFilter]);
 
-  // --- Fetch Initial Data ---
+  const branchIdsParam = useMemo(
+    () => (selectedBranches.length > 0 ? selectedBranches.join(',') : 'ALL'),
+    [selectedBranches],
+  );
+
+  // Load Branches (OWNER)
   useEffect(() => {
     if (user?.role !== 'OWNER') return;
-
-    branchService.getAll()
+    branchService
+      .getAll()
       .then((data) => {
-        setBranches(data.map(b => ({ id: b.id, name: b.name, code: b.code })));
+        setBranches(data.map((b) => ({ id: b.id, name: b.name, code: b.code })));
       })
       .catch((err) => {
         console.error('Failed to load branches', err);
@@ -183,7 +231,7 @@ export function FinancePage() {
       });
   }, [user?.role, t]);
 
-  // Close dropdown on outside click
+  // Close branch dropdown on outside click
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (branchDropdownRef.current && !branchDropdownRef.current.contains(event.target as Node)) {
@@ -194,11 +242,10 @@ export function FinancePage() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // --- Fetch Financial Statistics & Pending Payments ---
-  const fetchData = async () => {
+  // API Fetchers
+  const fetchData = useCallback(async () => {
     setStatsLoading(true);
     try {
-      const branchIdsParam = selectedBranches.length > 0 ? selectedBranches.join(',') : 'ALL';
       const statsData = await financeService.getStats({
         startDate: dateRange.startDate,
         endDate: dateRange.endDate,
@@ -211,12 +258,11 @@ export function FinancePage() {
     } finally {
       setStatsLoading(false);
     }
-  };
+  }, [dateRange, branchIdsParam, t]);
 
-  const fetchPendingPayments = async () => {
+  const fetchPendingPayments = useCallback(async () => {
     setPendingLoading(true);
     try {
-      const branchIdsParam = selectedBranches.length > 0 ? selectedBranches.join(',') : 'ALL';
       const pendingData = await financeService.getPendingPayments({
         startDate: dateRange.startDate,
         endDate: dateRange.endDate,
@@ -234,12 +280,11 @@ export function FinancePage() {
     } finally {
       setPendingLoading(false);
     }
-  };
+  }, [dateRange, branchIdsParam, pendingPage, pendingLimit, pendingSearch, pendingStatusFilter, t]);
 
-  const fetchDoctorBalances = async () => {
+  const fetchDoctorBalances = useCallback(async () => {
     setDoctorBalancesLoading(true);
     try {
-      const branchIdsParam = selectedBranches.length > 0 ? selectedBranches.join(',') : 'ALL';
       const res = await financeService.getDoctorBalances({
         branchIds: branchIdsParam,
         search: doctorBalancesSearch,
@@ -255,12 +300,13 @@ export function FinancePage() {
     } finally {
       setDoctorBalancesLoading(false);
     }
-  };
+  }, [dateRange, branchIdsParam, doctorBalancesSearch, onlyWithPendingFilter, t]);
 
-  const fetchDoctorLists = async () => {
+  const fetchDoctorLists = useCallback(async () => {
     setDoctorListsLoading(true);
     try {
-      const branchScope = selectedBranches.length === 1 && selectedBranches[0] !== 'ALL' ? selectedBranches[0] : undefined;
+      const branchScope =
+        selectedBranches.length === 1 && selectedBranches[0] !== 'ALL' ? selectedBranches[0] : undefined;
       const lists = await doctorService.getLists(branchScope);
       setDoctorLists(lists);
     } catch (err) {
@@ -269,9 +315,8 @@ export function FinancePage() {
     } finally {
       setDoctorListsLoading(false);
     }
-  };
+  }, [selectedBranches, t]);
 
-  // Reset page when search or filters change
   useEffect(() => {
     setDocBalancesPage(0);
   }, [doctorBalancesSearch, onlyWithPendingFilter]);
@@ -280,7 +325,47 @@ export function FinancePage() {
     setDoctorListsPage(0);
   }, [doctorListsSearch]);
 
-  // Doctor Balances Subtotal (Calculated dynamically for current search/filters)
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  useEffect(() => {
+    fetchPendingPayments();
+  }, [fetchPendingPayments]);
+
+  useEffect(() => {
+    fetchDoctorBalances();
+  }, [fetchDoctorBalances]);
+
+  useEffect(() => {
+    if (activeFinanceTab === 'DOCTOR_LISTS') {
+      fetchDoctorLists();
+    }
+  }, [activeFinanceTab, fetchDoctorLists]);
+
+  // Real-time Socket Refresh
+  const refreshAllRef = useRef<() => void>(() => {});
+  refreshAllRef.current = () => {
+    fetchData();
+    fetchPendingPayments();
+    fetchDoctorBalances();
+    if (activeFinanceTab === 'DOCTOR_LISTS') {
+      fetchDoctorLists();
+    }
+  };
+
+  useEffect(() => {
+    if (!socket) return;
+    const handleSync = () => refreshAllRef.current();
+    socket.on('work_order_created', handleSync);
+    socket.on('work_order_updated', handleSync);
+    return () => {
+      socket.off('work_order_created', handleSync);
+      socket.off('work_order_updated', handleSync);
+    };
+  }, [socket]);
+
+  // Doctor Balances Subtotal & Pagination
   const doctorBalancesSubtotal = useMemo(() => {
     return doctorBalances.reduce(
       (acc, doc) => ({
@@ -290,7 +375,7 @@ export function FinancePage() {
         totalOutstanding: acc.totalOutstanding + (doc.pendingBalance || 0),
         totalCompletedOutstanding: acc.totalCompletedOutstanding + (doc.completedOutstanding || 0),
       }),
-      { totalOrders: 0, totalQuoted: 0, totalPaid: 0, totalOutstanding: 0, totalCompletedOutstanding: 0 }
+      { totalOrders: 0, totalQuoted: 0, totalPaid: 0, totalOutstanding: 0, totalCompletedOutstanding: 0 },
     );
   }, [doctorBalances]);
 
@@ -300,7 +385,7 @@ export function FinancePage() {
   }, [doctorBalances, docBalancesPage]);
 
   // Doctor Lists Financial Aggregates
-  const doctorListsWithFinances = useMemo(() => {
+  const doctorListsWithFinances = useMemo<DoctorListBreakdownItem[]>(() => {
     const doctorMap = new Map<string, DoctorBalanceItem>();
     for (const doc of doctorBalances) {
       doctorMap.set(doc.doctorId, doc);
@@ -314,7 +399,7 @@ export function FinancePage() {
       let totalCompletedOutstanding = 0;
       let pendingDoctorsCount = 0;
 
-      const memberDetails = (list.members || []).map((m) => {
+      const memberDetails: DoctorListMemberDetail[] = (list.members || []).map((m) => {
         const docBal = doctorMap.get(m.doctorId);
         const orders = docBal?.totalOrders || 0;
         const quoted = docBal?.totalQuoted || 0;
@@ -370,7 +455,9 @@ export function FinancePage() {
       (l) =>
         l.name.toLowerCase().includes(q) ||
         (l.description && l.description.toLowerCase().includes(q)) ||
-        l.memberDetails.some((m) => m.doctorName.toLowerCase().includes(q) || (m.clinicName && m.clinicName.toLowerCase().includes(q)))
+        l.memberDetails.some(
+          (m) => m.doctorName.toLowerCase().includes(q) || (m.clinicName && m.clinicName.toLowerCase().includes(q)),
+        ),
     );
   }, [doctorListsWithFinances, doctorListsSearch]);
 
@@ -384,7 +471,7 @@ export function FinancePage() {
         totalOutstanding: acc.totalOutstanding + l.totalOutstanding,
         totalCompletedOutstanding: acc.totalCompletedOutstanding + (l.totalCompletedOutstanding || 0),
       }),
-      { totalMembers: 0, totalOrders: 0, totalQuoted: 0, totalPaid: 0, totalOutstanding: 0, totalCompletedOutstanding: 0 }
+      { totalMembers: 0, totalOrders: 0, totalQuoted: 0, totalPaid: 0, totalOutstanding: 0, totalCompletedOutstanding: 0 },
     );
   }, [filteredDoctorLists]);
 
@@ -418,6 +505,7 @@ export function FinancePage() {
     };
   }, [doctorListsWithFinances]);
 
+  // Statement Settle Action
   const handleStatementMarkAsPaid = async (wo: DoctorBalanceWorkOrder) => {
     try {
       setStatementProcessingId(wo.id);
@@ -452,7 +540,7 @@ export function FinancePage() {
         const newPending = Math.max(0, prev.totalQuoted - newPaid);
         const newCompletedOutstanding = Math.max(
           0,
-          (prev.completedOutstanding || 0) - (wo.status === 'COMPLETED' ? wo.balance : 0)
+          (prev.completedOutstanding || 0) - (wo.status === 'COMPLETED' ? wo.balance : 0),
         );
         return {
           ...prev,
@@ -472,37 +560,9 @@ export function FinancePage() {
     }
   };
 
-  // Trigger fetch when parameters change
-  useEffect(() => {
-    fetchData();
-  }, [dateRange, selectedBranches]);
-
-  useEffect(() => {
-    fetchPendingPayments();
-  }, [dateRange, selectedBranches, pendingPage, pendingSearch, pendingStatusFilter]);
-
-  useEffect(() => {
-    fetchDoctorBalances();
-  }, [dateRange, selectedBranches, doctorBalancesSearch, onlyWithPendingFilter]);
-
-  useEffect(() => {
-    if (activeFinanceTab === 'DOCTOR_LISTS') {
-      fetchDoctorLists();
-      fetchDoctorBalances();
-    }
-  }, [activeFinanceTab, dateRange, selectedBranches]);
-
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setPendingSearch(e.target.value);
     setPendingPage(1);
-  };
-
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat(i18n.language?.startsWith('es') ? 'es-MX' : 'en-US', {
-      style: 'currency',
-      currency: i18n.language?.startsWith('es') ? 'MXN' : 'MXN',
-      maximumFractionDigits: 0,
-    }).format(val);
   };
 
   const handleBranchSelect = (id: string) => {
@@ -521,251 +581,199 @@ export function FinancePage() {
     setDoctorListsPage(0);
   };
 
-  // --- SVG Charts Computations ---
-  
-  // 1. Line Chart: Monthly Revenue Trend
-  const lineChartData = useMemo(() => {
-    if (!stats || stats.monthlyTrends.length === 0) return null;
-    const trends = stats.monthlyTrends;
-    const padding = 40;
-    const chartWidth = 600;
-    const chartHeight = 220;
-    
-    const xStep = trends.length > 1 ? (chartWidth - padding * 2) / (trends.length - 1) : 0;
-    const maxVal = Math.max(
-      ...trends.map((t) => Math.max(t.quotedAmount, t.paidAmount)),
-      1000,
-    );
-    const yMax = maxVal * 1.15; // 15% headroom
-    
-    const pointsQuoted = trends.map((t, idx) => ({
-      x: trends.length === 1 ? chartWidth / 2 : padding + idx * xStep,
-      y: chartHeight - padding - ((t.quotedAmount / yMax) * (chartHeight - padding * 2)),
-      val: t.quotedAmount,
-      label: t.label,
-      paid: t.paidAmount
-    }));
+  // --- Computed Overview Chart & KPI Sub-Values ---
+  const displayedTrends = useMemo(() => {
+    const list = stats?.monthlyTrends || [];
+    const sliceLen = trendWindow === '3M' ? 3 : trendWindow === '6M' ? 6 : 12;
+    return list.slice(-sliceLen);
+  }, [stats, trendWindow]);
 
-    const pointsPaid = trends.map((t, idx) => ({
-      x: trends.length === 1 ? chartWidth / 2 : padding + idx * xStep,
-      y: chartHeight - padding - ((t.paidAmount / yMax) * (chartHeight - padding * 2)),
-      val: t.paidAmount,
-      label: t.label,
-      quoted: t.quotedAmount
-    }));
-
-    // Generate Path descriptions
-    const createSmoothPath = (pts: { x: number; y: number }[]) => {
-      if (pts.length === 0) return '';
-      if (pts.length === 1) {
-        return `M ${pts[0].x - 40} ${pts[0].y} L ${pts[0].x + 40} ${pts[0].y}`;
-      }
-      let path = `M ${pts[0].x} ${pts[0].y}`;
-      for (let i = 0; i < pts.length - 1; i++) {
-        const cpX1 = pts[i].x + xStep / 3;
-        const cpY1 = pts[i].y;
-        const cpX2 = pts[i + 1].x - xStep / 3;
-        const cpY2 = pts[i + 1].y;
-        path += ` C ${cpX1} ${cpY1}, ${cpX2} ${cpY2}, ${pts[i + 1].x} ${pts[i + 1].y}`;
-      }
-      return path;
-    };
-
-    const pathQuoted = createSmoothPath(pointsQuoted);
-    const pathPaid = createSmoothPath(pointsPaid);
-
-    // Area path closed under line
-    const areaQuoted = pointsQuoted.length === 1
-      ? `M ${pointsQuoted[0].x - 40} ${pointsQuoted[0].y} L ${pointsQuoted[0].x + 40} ${pointsQuoted[0].y} L ${pointsQuoted[0].x + 40} ${chartHeight - padding} L ${pointsQuoted[0].x - 40} ${chartHeight - padding} Z`
-      : pathQuoted ? `${pathQuoted} L ${pointsQuoted[pointsQuoted.length - 1].x} ${chartHeight - padding} L ${pointsQuoted[0].x} ${chartHeight - padding} Z` : '';
-    const areaPaid = pointsPaid.length === 1
-      ? `M ${pointsPaid[0].x - 40} ${pointsPaid[0].y} L ${pointsPaid[0].x + 40} ${pointsPaid[0].y} L ${pointsPaid[0].x + 40} ${chartHeight - padding} L ${pointsPaid[0].x - 40} ${chartHeight - padding} Z`
-      : pathPaid ? `${pathPaid} L ${pointsPaid[pointsPaid.length - 1].x} ${chartHeight - padding} L ${pointsPaid[0].x} ${chartHeight - padding} Z` : '';
-
-    // Y Axis Grid lines (4 intervals)
-    const gridLines: { y: number; val: number }[] = [];
-    for (let i = 0; i <= 4; i++) {
-      const ratio = i / 4;
-      gridLines.push({
-        y: chartHeight - padding - ratio * (chartHeight - padding * 2),
-        val: ratio * yMax,
-      });
-    }
-
-    return {
-      trends,
-      padding,
-      chartWidth,
-      chartHeight,
-      pointsQuoted,
-      pointsPaid,
-      pathQuoted,
-      pathPaid,
-      areaQuoted,
-      areaPaid,
-      gridLines,
-    };
+  const quotedSparkData = useMemo(() => {
+    const list = stats?.monthlyTrends || [];
+    if (list.length === 0) return [{ value: 0 }, { value: 0 }];
+    if (list.length === 1) return [{ value: list[0].quotedAmount }, { value: list[0].quotedAmount }];
+    return list.map((item) => ({ value: item.quotedAmount }));
   }, [stats]);
 
-  // 2. Bar Chart: Revenue by Branch
-  const revenueByBranchChart = useMemo(() => {
-    if (!stats || stats.branchPerformance.length === 0) return null;
-    const branchesPerf = stats.branchPerformance;
-    const padding = 50;
-    const chartWidth = 550;
-    const chartHeight = 220;
-
-    const maxVal = Math.max(...branchesPerf.map((b) => b.quotedAmount), 1000);
-    const yMax = maxVal * 1.15;
-
-    const barWidth = Math.min(45, (chartWidth - padding * 2) / (branchesPerf.length * 1.8));
-    const step = (chartWidth - padding * 2) / branchesPerf.length;
-
-    const bars = branchesPerf.map((b, idx) => {
-      const h = ((b.quotedAmount / yMax) * (chartHeight - padding * 2));
-      const x = padding + idx * step + (step - barWidth) / 2;
-      const y = chartHeight - padding - h;
-      return {
-        x,
-        y,
-        w: barWidth,
-        h,
-        label: b.branchName,
-        value: b.quotedAmount,
-      };
-    });
-
-    const gridLines: { y: number; val: number }[] = [];
-    for (let i = 0; i <= 4; i++) {
-      const ratio = i / 4;
-      gridLines.push({
-        y: chartHeight - padding - ratio * (chartHeight - padding * 2),
-        val: ratio * yMax,
-      });
-    }
-
-    return {
-      bars,
-      padding,
-      chartWidth,
-      chartHeight,
-      gridLines,
-    };
+  const paidSparkData = useMemo(() => {
+    const list = stats?.monthlyTrends || [];
+    if (list.length === 0) return [{ value: 0 }, { value: 0 }];
+    if (list.length === 1) return [{ value: list[0].paidAmount }, { value: list[0].paidAmount }];
+    return list.map((item) => ({ value: item.paidAmount }));
   }, [stats]);
 
-  // 3. Stacked/Grouped Bar: Collection vs Outstanding Amount
-  const collectionVsOutstandingChart = useMemo(() => {
-    if (!stats || stats.branchPerformance.length === 0) return null;
-    const branchesPerf = stats.branchPerformance;
-    const padding = 50;
-    const chartWidth = 550;
-    const chartHeight = 220;
-
-    // We draw group bars: Paid and Outstanding side-by-side
-    const maxVal = Math.max(...branchesPerf.map((b) => Math.max(b.paidAmount, b.outstandingAmount)), 1000);
-    const yMax = maxVal * 1.15;
-
-    const groupWidth = (chartWidth - padding * 2) / branchesPerf.length;
-    const barWidth = Math.min(20, groupWidth / 3);
-
-    const bars = branchesPerf.map((b, idx) => {
-      const hPaid = ((b.paidAmount / yMax) * (chartHeight - padding * 2));
-      const hOut = ((b.outstandingAmount / yMax) * (chartHeight - padding * 2));
-      
-      const xGroup = padding + idx * groupWidth;
-      const xPaid = xGroup + (groupWidth - barWidth * 2 - 4) / 2;
-      const xOut = xPaid + barWidth + 4;
-
-      const yPaid = chartHeight - padding - hPaid;
-      const yOut = chartHeight - padding - hOut;
-
-      return {
-        label: b.branchName,
-        paid: b.paidAmount,
-        outstanding: b.outstandingAmount,
-        paidBar: { x: xPaid, y: yPaid, w: barWidth, h: hPaid },
-        outBar: { x: xOut, y: yOut, w: barWidth, h: hOut },
-      };
-    });
-
-    const gridLines: { y: number; val: number }[] = [];
-    for (let i = 0; i <= 4; i++) {
-      const ratio = i / 4;
-      gridLines.push({
-        y: chartHeight - padding - ratio * (chartHeight - padding * 2),
-        val: ratio * yMax,
-      });
-    }
-
-    return {
-      bars,
-      padding,
-      chartWidth,
-      chartHeight,
-      gridLines,
-    };
-  }, [stats]);
-
-  // 4. Donut Chart: Payment Status Distribution
   const donutChartData = useMemo(() => {
-    if (!stats) return null;
-    const paid = stats.paymentStatusDistribution.paidCount;
-    const pending = stats.paymentStatusDistribution.pendingCount;
+    const paid = stats?.paymentStatusDistribution?.paidCount || 0;
+    const pending = stats?.paymentStatusDistribution?.pendingCount || 0;
     const total = paid + pending;
-    if (total === 0) return {
-      paid: 0,
-      pending: 0,
-      total: 0,
-      paidPct: 0,
-      pendingPct: 0,
-      radius: 50,
-      circum: 2 * Math.PI * 50,
-      paidCircum: 0,
-      pendingCircum: 2 * Math.PI * 50,
-    };
-
-    const paidPct = (paid / total) * 100;
-    const pendingPct = (pending / total) * 100;
-
-    const radius = 50;
-    const circum = 2 * Math.PI * radius; // ~314.16
-
-    const paidCircum = (paidPct / 100) * circum;
-    const pendingCircum = (pendingPct / 100) * circum;
-
+    const paidPct = total > 0 ? (paid / total) * 100 : 0;
+    const pendingPct = total > 0 ? (pending / total) * 100 : 0;
     return {
       paid,
       pending,
       total,
       paidPct,
       pendingPct,
-      radius,
-      circum,
-      paidCircum,
-      pendingCircum,
+      segments: [
+        { name: t('finance.paidWorkOrders', { defaultValue: 'Paid Work Orders' }), value: paid, color: '#2563EB' },
+        { name: t('finance.pendingPayment', { defaultValue: 'Pending Payment' }), value: pending, color: '#EF4444' },
+      ],
     };
-  }, [stats]);
+  }, [stats, t]);
+
+  const woStatusLabels = useMemo<Record<string, string>>(
+    () => ({
+      CREATED: t('enums.workOrderStatus.CREATED', { defaultValue: 'Created' }),
+      ASSIGNED: t('enums.workOrderStatus.ASSIGNED', { defaultValue: 'Assigned' }),
+      IN_PROGRESS: t('enums.workOrderStatus.IN_PROGRESS', { defaultValue: 'In Progress' }),
+      INTERNAL_VERIFICATION: t('enums.workOrderStatus.INTERNAL_VERIFICATION', { defaultValue: 'Internal Verification' }),
+      EXTERNAL_VERIFICATION: t('enums.workOrderStatus.EXTERNAL_VERIFICATION', { defaultValue: 'External Verification' }),
+      COMPLETED: t('enums.workOrderStatus.COMPLETED', { defaultValue: 'Completed' }),
+      FAILED: t('enums.workOrderStatus.FAILED', { defaultValue: 'Failed' }),
+      CANCELLED: t('enums.workOrderStatus.CANCELLED', { defaultValue: 'Cancelled' }),
+    }),
+    [t],
+  );
+
+  // Overview Real Computed KPI Sub-Metrics
+  const summary = stats?.summary;
+  const totalQuoted = summary?.totalQuotedAmount || 0;
+  const totalPaid = summary?.totalPaidAmount || 0;
+  const totalOutstanding = summary?.totalOutstandingAmount || 0;
+  const completedOutstanding = summary?.totalCompletedOutstandingAmount || 0;
+  const collectionPct = summary?.collectionPercentage || 0;
+  const avgMonthly = summary?.averageMonthlyRevenue || 0;
+  const paidOrdersCount = summary?.paidWorkOrdersCount || 0;
+  const pendingOrdersCount = summary?.pendingPaymentWorkOrdersCount || 0;
+  const totalOrdersCount = paidOrdersCount + pendingOrdersCount;
+  const outstandingPct = totalQuoted > 0 ? (totalOutstanding / totalQuoted) * 100 : 0;
+  const completedSharePct = totalOutstanding > 0 ? (completedOutstanding / totalOutstanding) * 100 : 0;
+
+  // Collection Ring Geometry (34x34px SVG)
+  const ringRadius = 12;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringDashOffset = ringCircumference * (1 - Math.min(100, Math.max(0, collectionPct)) / 100);
+
+  // Recharts Custom Tooltips
+  const renderTrendTooltip = ({
+    active,
+    payload,
+    label,
+  }: {
+    active?: boolean;
+    payload?: readonly any[];
+    label?: string | number;
+  }) => {
+    if (!active || !payload || payload.length === 0) return null;
+    const quotedEntry = payload.find((p) => p.dataKey === 'quotedAmount');
+    const paidEntry = payload.find((p) => p.dataKey === 'paidAmount');
+    return (
+      <div className="fin-tooltip">
+        <div className="fin-tooltip__label">{label}</div>
+        {quotedEntry && (
+          <div className="fin-tooltip__row">
+            <span style={{ color: '#2563EB', fontWeight: 600 }}>
+              {t('finance.revenue', { defaultValue: 'Revenue' })}:
+            </span>
+            <strong>{formatCurrency(Number(quotedEntry.value || 0))}</strong>
+          </div>
+        )}
+        {paidEntry && (
+          <div className="fin-tooltip__row">
+            <span style={{ color: '#0EA5E9', fontWeight: 600 }}>
+              {t('finance.collected', { defaultValue: 'Collected' })}:
+            </span>
+            <strong>{formatCurrency(Number(paidEntry.value || 0))}</strong>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderBranchBarTooltip = ({
+    active,
+    payload,
+    label,
+  }: {
+    active?: boolean;
+    payload?: readonly any[];
+    label?: string | number;
+  }) => {
+    if (!active || !payload || payload.length === 0) return null;
+    return (
+      <div className="fin-tooltip">
+        <div className="fin-tooltip__label">{label}</div>
+        {payload.map((entry, idx) => (
+          <div key={idx} className="fin-tooltip__row">
+            <span style={{ color: entry.color || 'var(--text-secondary)', fontWeight: 600 }}>{entry.name}:</span>
+            <strong>{formatCurrency(Number(entry.value || 0))}</strong>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  const branchSummaryText =
+    user?.role === 'OWNER'
+      ? selectedBranches.length === 0
+        ? t('common.allBranches')
+        : selectedBranches.length === 1
+          ? branches.find((b) => b.id === selectedBranches[0])?.name || t('branches.oneSelected', { defaultValue: '1 Branch' })
+          : t('branches.nSelected', { count: selectedBranches.length, defaultValue: `${selectedBranches.length} Branches` })
+      : user?.branchName || t('common.branch');
+
+  const docBalancesCollectedPct =
+    doctorBalancesSummary && doctorBalancesSummary.totalQuoted > 0
+      ? (doctorBalancesSummary.totalPaid / doctorBalancesSummary.totalQuoted) * 100
+      : 0;
+  const docBalancesCompletedSharePct =
+    doctorBalancesSummary && doctorBalancesSummary.totalOutstanding > 0
+      ? (doctorBalancesSummary.totalCompletedOutstanding / doctorBalancesSummary.totalOutstanding) * 100
+      : 0;
+
+  const docListsCollectedPct =
+    doctorListsSummary.totalQuoted > 0
+      ? (doctorListsSummary.totalPaid / doctorListsSummary.totalQuoted) * 100
+      : 0;
+  const docListsCompletedSharePct =
+    doctorListsSummary.totalOutstanding > 0
+      ? (doctorListsSummary.totalCompletedOutstanding / doctorListsSummary.totalOutstanding) * 100
+      : 0;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem', paddingBottom: '3rem' }}>
-      
-      {/* Top Header Section */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-heading)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
-            <TrendingUp size={28} style={{ color: 'var(--accent-primary)' }} />
-            <span>{t('finance.overviewTitle', { defaultValue: 'Finance Overview' })}</span>
-          </h1>
-          <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginTop: '2px', margin: 0 }}>
-            {t('finance.overviewSubtitle', { defaultValue: 'Lab financial health, collections efficiency, and branch revenue summaries' })}
-          </p>
-        </div>
+    <div className="fin-container animate-fade-in">
+      {/* Floating Hero Header Card with Tabs & Filters Only */}
+      <header className="fin-hero">
+        <div className="fin-hero__top">
+          <div className="fin-hero__left">
+            <div className="fin-hero__title-row">
+              <h1 className="fin-hero__title">
+                {t('finance.overviewTitle', { defaultValue: 'Finance Overview' })}
+              </h1>
+              <span
+                className={`fin-hero__sync-pill ${
+                  isConnected ? 'fin-hero__sync-pill--live' : 'fin-hero__sync-pill--offline'
+                }`}
+              >
+                <span className="fin-hero__sync-dot" aria-hidden="true" />
+                {isConnected
+                  ? t('finance.syncLive', { defaultValue: 'Live Sync' })
+                  : t('finance.syncOffline', { defaultValue: 'Offline' })}
+              </span>
+            </div>
+            <p className="fin-hero__subtitle">
+              <strong>{branchSummaryText}</strong>
+              <span aria-hidden="true">•</span>
+              <span>
+                {t('finance.overviewSubtitle', {
+                  defaultValue: 'Lab financial health, collections efficiency, and branch revenue summaries',
+                })}
+              </span>
+            </p>
+          </div>
 
-        {/* Filters Group */}
-        <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-          
-          {/* Date Range Selector */}
-          <div>
+          {/* Filters Only (Date Range + OWNER Branch Selector) */}
+          <div className="fin-hero__filters">
             <DateRangePicker
               showLabel={false}
               startDate={startDateFilter}
@@ -781,120 +789,57 @@ export function FinancePage() {
                 setDoctorListsPage(0);
               }}
             />
-          </div>
 
-          {/* Branch Filter Dropdown */}
-          {user?.role === 'OWNER' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <span style={{ fontSize: '0.8125rem', color: 'var(--text-primary)', fontWeight: 600 }}>{t('common.branch', { defaultValue: 'Branch' })}:</span>
+            {user?.role === 'OWNER' && (
               <div ref={branchDropdownRef} style={{ position: 'relative' }}>
                 <button
-                  onClick={() => setBranchFilterOpen(!branchFilterOpen)}
-                  className="btn btn--secondary"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    backgroundColor: 'var(--bg-surface)',
-                    border: '1px solid var(--border)',
-                    borderRadius: '8px',
-                    padding: '0.5rem 1rem',
-                    fontSize: '0.875rem',
-                    fontWeight: 600,
-                    color: 'var(--text-primary)',
-                    cursor: 'pointer',
-                    height: '38px',
-                  }}
+                  type="button"
+                  onClick={() => setBranchFilterOpen((prev) => !prev)}
+                  className="fin-branch-btn"
                 >
-                  <Building2 size={16} />
-                  <span>
-                    {selectedBranches.length === 0
-                      ? t('common.allBranches')
-                      : selectedBranches.length === 1
-                      ? branches.find(b => b.id === selectedBranches[0])?.name || t('branches.oneSelected', { defaultValue: '1 Branch' })
-                      : t('branches.nSelected', { count: selectedBranches.length, defaultValue: `${selectedBranches.length} Branches` })}
-                  </span>
+                  <Building2 size={15} />
+                  <span>{branchSummaryText}</span>
                   {selectedBranches.length > 0 && (
                     <span
+                      className="fin-branch-btn__clear"
                       onClick={(e) => {
                         e.stopPropagation();
                         clearBranchFilter();
                       }}
-                      style={{
-                        marginLeft: '4px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        padding: '2px',
-                        borderRadius: '50%',
-                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                        color: 'var(--danger)',
-                      }}
                       title={t('branches.clearFilter', { defaultValue: 'Clear branch filter' })}
                     >
-                      <X size={12} />
+                      <X size={11} />
                     </span>
                   )}
                 </button>
 
                 {branchFilterOpen && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      top: '100%',
-                      right: 0,
-                      marginTop: '6px',
-                      minWidth: '220px',
-                      backgroundColor: 'var(--bg-surface)',
-                      border: '1px solid var(--border)',
-                      borderRadius: '12px',
-                      boxShadow: 'var(--shadow-lg)',
-                      padding: '0.5rem',
-                      zIndex: 40,
-                    }}
-                  >
-                    <div style={{ maxHeight: '200px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <div className="fin-branch-popover">
+                    <div className="fin-branch-popover__list">
                       <button
+                        type="button"
                         onClick={() => {
                           clearBranchFilter();
                           setBranchFilterOpen(false);
                         }}
-                        style={{
-                          width: '100%',
-                          padding: '0.5rem 0.75rem',
-                          textAlign: 'left',
-                          border: 'none',
-                          backgroundColor: selectedBranches.length === 0 ? 'rgba(111, 174, 217, 0.1)' : 'transparent',
-                          color: selectedBranches.length === 0 ? 'var(--accent-primary)' : 'var(--text-primary)',
-                          fontWeight: selectedBranches.length === 0 ? 700 : 500,
-                          borderRadius: '6px',
-                          cursor: 'pointer',
-                        }}
+                        className={`fin-branch-popover__item ${
+                          selectedBranches.length === 0 ? 'fin-branch-popover__item--active' : ''
+                        }`}
                       >
-                        {t('common.allBranches')}
+                        <span>{t('common.allBranches')}</span>
+                        {selectedBranches.length === 0 && <Check size={14} />}
                       </button>
                       {branches.map((b) => {
                         const isSel = selectedBranches.includes(b.id);
                         return (
                           <button
+                            type="button"
                             key={b.id}
                             onClick={() => handleBranchSelect(b.id)}
-                            style={{
-                              width: '100%',
-                              padding: '0.5rem 0.75rem',
-                              textAlign: 'left',
-                              border: 'none',
-                              backgroundColor: isSel ? 'rgba(111, 174, 217, 0.1)' : 'transparent',
-                              color: isSel ? 'var(--accent-primary)' : 'var(--text-primary)',
-                              fontWeight: isSel ? 700 : 500,
-                              borderRadius: '6px',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'between',
-                            }}
+                            className={`fin-branch-popover__item ${isSel ? 'fin-branch-popover__item--active' : ''}`}
                           >
-                            <span style={{ flex: 1 }}>{b.name}</span>
-                            {isSel && <span style={{ color: 'var(--accent-primary)', fontWeight: 'bold' }}>✓</span>}
+                            <span>{b.name}</span>
+                            {isSel && <Check size={14} />}
                           </button>
                         );
                       })}
@@ -902,1362 +847,972 @@ export function FinancePage() {
                   </div>
                 )}
               </div>
-            </div>
-          )}
-
+            )}
+          </div>
         </div>
-      </div>
 
-      {/* Sub-Navigation Tabs */}
-      <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem', flexWrap: 'wrap' }}>
-        <button
-          className={`btn ${activeFinanceTab === 'OVERVIEW' ? 'btn--primary' : 'btn--ghost'}`}
-          onClick={() => setActiveFinanceTab('OVERVIEW')}
-          style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderRadius: '10px' }}
-        >
-          <TrendingUp size={16} />
-          <span>{t('finance.overviewTab', { defaultValue: 'Overview' })}</span>
-        </button>
-        <button
-          className={`btn ${activeFinanceTab === 'DOCTOR_BALANCES' ? 'btn--primary' : 'btn--ghost'}`}
-          onClick={() => {
-            setActiveFinanceTab('DOCTOR_BALANCES');
-            fetchDoctorBalances();
-          }}
-          style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderRadius: '10px', position: 'relative' }}
-        >
-          <Users size={16} />
-          <span>{t('finance.doctorBalancesTab', { defaultValue: 'Doctor & Clinic Balances' })}</span>
-          {doctorBalancesSummary && doctorBalancesSummary.totalDoctorsWithPending > 0 && (
-            <span style={{
-              backgroundColor: activeFinanceTab === 'DOCTOR_BALANCES' ? 'rgba(255, 255, 255, 0.25)' : 'var(--danger)',
-              color: '#FFFFFF',
-              fontSize: '0.6875rem',
-              fontWeight: 800,
-              padding: '1px 6px',
-              borderRadius: '10px',
-            }}>
-              {doctorBalancesSummary.totalDoctorsWithPending}
-            </span>
-          )}
-        </button>
-        <button
-          className={`btn ${activeFinanceTab === 'DOCTOR_LISTS' ? 'btn--primary' : 'btn--ghost'}`}
-          onClick={() => {
-            setActiveFinanceTab('DOCTOR_LISTS');
-            fetchDoctorLists();
-            if (doctorBalances.length === 0) {
-              fetchDoctorBalances();
-            }
-          }}
-          style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderRadius: '10px', position: 'relative' }}
-        >
-          <ListFilter size={16} />
-          <span>{t('finance.doctorListsTab', { defaultValue: 'Doctor Lists' })}</span>
-          {doctorLists.length > 0 && (
-            <span style={{
-              backgroundColor: activeFinanceTab === 'DOCTOR_LISTS' ? 'rgba(255, 255, 255, 0.25)' : 'var(--bg-overlay)',
-              color: activeFinanceTab === 'DOCTOR_LISTS' ? '#FFFFFF' : 'var(--text-muted)',
-              fontSize: '0.6875rem',
-              fontWeight: 800,
-              padding: '1px 6px',
-              borderRadius: '10px',
-            }}>
-              {doctorLists.length}
-            </span>
-          )}
-        </button>
-      </div>
+        {/* Sub-Navigation Tabs Row */}
+        <div className="fin-hero__bottom">
+          <div className="fin-tabs-track" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeFinanceTab === 'OVERVIEW'}
+              className={`fin-tab-btn ${activeFinanceTab === 'OVERVIEW' ? 'fin-tab-btn--active' : ''}`}
+              onClick={() => setActiveFinanceTab('OVERVIEW')}
+            >
+              <TrendingUp size={15} style={{ color: activeFinanceTab === 'OVERVIEW' ? '#2563EB' : 'currentColor' }} />
+              <span>{t('finance.overviewTab', { defaultValue: 'Overview' })}</span>
+            </button>
 
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeFinanceTab === 'DOCTOR_BALANCES'}
+              className={`fin-tab-btn ${activeFinanceTab === 'DOCTOR_BALANCES' ? 'fin-tab-btn--active' : ''}`}
+              onClick={() => setActiveFinanceTab('DOCTOR_BALANCES')}
+            >
+              <Users size={15} style={{ color: activeFinanceTab === 'DOCTOR_BALANCES' ? '#2563EB' : 'currentColor' }} />
+              <span>{t('finance.doctorBalancesTab', { defaultValue: 'Doctor Balances' })}</span>
+              {doctorBalancesSummary && doctorBalancesSummary.totalDoctorsWithPending > 0 && (
+                <span className="fin-tab-count fin-tab-count--rose">
+                  {doctorBalancesSummary.totalDoctorsWithPending}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeFinanceTab === 'DOCTOR_LISTS'}
+              className={`fin-tab-btn ${activeFinanceTab === 'DOCTOR_LISTS' ? 'fin-tab-btn--active' : ''}`}
+              onClick={() => setActiveFinanceTab('DOCTOR_LISTS')}
+            >
+              <ListFilter size={15} style={{ color: activeFinanceTab === 'DOCTOR_LISTS' ? '#2563EB' : 'currentColor' }} />
+              <span>{t('finance.doctorListsTab', { defaultValue: 'Doctor Lists' })}</span>
+              {doctorLists.length > 0 && (
+                <span className="fin-tab-count fin-tab-count--blue">{doctorLists.length}</span>
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* ═══════════════════════════════════════════════════════════
+          TAB 1: FINANCE OVERVIEW
+         ═══════════════════════════════════════════════════════════ */}
       {activeFinanceTab === 'OVERVIEW' && (
         <>
-          {/* KPI Widgets Grid */}
-      {statsLoading ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '1.25rem' }}>
-          {[...Array(6)].map((_, i) => (
-            <div key={i} className="shimmer" style={{ height: '108px', borderRadius: '16px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)' }} />
-          ))}
-        </div>
-      ) : stats ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '1.25rem' }}>
-          
-          {/* Card: Total Quoted (Revenue) */}
-          <div style={{
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border)',
-            borderRadius: '16px',
-            padding: '1.25rem',
-            boxShadow: 'var(--shadow-sm)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '1rem',
-          }}>
-            <div style={{
-              width: '48px',
-              height: '48px',
-              borderRadius: '12px',
-              backgroundColor: 'rgba(111, 174, 217, 0.12)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--accent-primary)',
-            }}>
-              <TrendingUp size={24} />
+          {/* 5 KPI Cards Row (Completed WO Outstanding in 4th, Pending Invoices Removed) */}
+          {statsLoading && !stats ? (
+            <div className="fin-kpi-grid">
+              {[...Array(5)].map((_, i) => (
+                <div key={i} className="shimmer fin-kpi-card" style={{ height: '126px' }} />
+              ))}
             </div>
-            <div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('finance.totalRevenue', { defaultValue: 'Total Revenue' })}</span>
-              <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--text-heading)', margin: '2px 0 0 0' }}>
-                {formatCurrency(stats.summary.totalQuotedAmount)}
-              </h3>
-            </div>
-          </div>
-
-          {/* Card: Total Collected (Collections) */}
-          <div style={{
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border)',
-            borderRadius: '16px',
-            padding: '1.25rem',
-            boxShadow: 'var(--shadow-sm)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '1rem',
-          }}>
-            <div style={{
-              width: '48px',
-              height: '48px',
-              borderRadius: '12px',
-              backgroundColor: 'var(--success-bg)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--success)',
-            }}>
-              <Coins size={24} />
-            </div>
-            <div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('finance.totalCollected', { defaultValue: 'Total Collected' })}</span>
-              <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--text-heading)', margin: '2px 0 0 0' }}>
-                {formatCurrency(stats.summary.totalPaidAmount)}
-              </h3>
-            </div>
-          </div>
-
-          {/* Card: Total Outstanding */}
-          <div style={{
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border)',
-            borderRadius: '16px',
-            padding: '1.25rem',
-            boxShadow: 'var(--shadow-sm)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '1rem',
-          }}>
-            <div style={{
-              width: '48px',
-              height: '48px',
-              borderRadius: '12px',
-              backgroundColor: 'var(--warning-bg)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--warning)',
-            }}>
-              <AlertCircle size={24} />
-            </div>
-            <div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('finance.totalOutstanding', { defaultValue: 'Total Outstanding' })}</span>
-              <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--text-heading)', margin: '2px 0 0 0' }}>
-                {formatCurrency(stats.summary.totalOutstandingAmount)}
-              </h3>
-            </div>
-          </div>
-
-          {/* Card: Completed WO Outstanding Amount */}
-          <div style={{
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border)',
-            borderRadius: '16px',
-            padding: '1.25rem',
-            boxShadow: 'var(--shadow-sm)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '1rem',
-          }}>
-            <div style={{
-              width: '48px',
-              height: '48px',
-              borderRadius: '12px',
-              backgroundColor: 'rgba(245, 158, 11, 0.1)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#D97706',
-            }}>
-              <CheckCircle2 size={24} />
-            </div>
-            <div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}</span>
-              <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: (stats.summary.totalCompletedOutstandingAmount || 0) > 0 ? '#D97706' : 'var(--text-heading)', margin: '2px 0 0 0' }}>
-                {formatCurrency(stats.summary.totalCompletedOutstandingAmount || 0)}
-              </h3>
-            </div>
-          </div>
-
-          {/* Card: Collection % (Placed Last) */}
-          <div style={{
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border)',
-            borderRadius: '16px',
-            padding: '1.25rem',
-            boxShadow: 'var(--shadow-sm)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '1rem',
-          }}>
-            <div style={{
-              width: '48px',
-              height: '48px',
-              borderRadius: '12px',
-              backgroundColor: 'rgba(99, 102, 241, 0.1)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#6366F1',
-            }}>
-              <Percent size={24} />
-            </div>
-            <div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('finance.collectionPercentage', { defaultValue: 'Collection %' })}</span>
-              <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--text-heading)', margin: '2px 0 0 0' }}>
-                {stats.summary.collectionPercentage.toFixed(1)}%
-              </h3>
-            </div>
-          </div>
-
-        </div>
-      ) : null}
-
-      {/* Visual Analytics / Charts Grid */}
-      {!statsLoading && stats ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: '1.5rem' }}>
-          
-          {/* Chart 1: Monthly Revenue Trend (Line Chart) */}
-          {lineChartData && (
-            <div style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '20px',
-              padding: '1.5rem',
-              boxShadow: 'var(--shadow-md)',
-              position: 'relative',
-            }}>
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-heading)', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <TrendingUp size={18} style={{ color: 'var(--accent-primary)' }} />
-                <span>{t('finance.monthlyTrendTitle', { defaultValue: 'Monthly Revenue & Collections Trend' })}</span>
-              </h3>
-              
-              <div style={{ position: 'relative' }}>
-                <svg
-                  viewBox={`0 0 ${lineChartData.chartWidth} ${lineChartData.chartHeight}`}
-                  width="100%"
-                  height="100%"
-                  style={{ overflow: 'visible' }}
-                >
-                  <defs>
-                    <linearGradient id="gradient-quoted" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--accent-primary)" stopOpacity="0.25" />
-                      <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity="0.0" />
-                    </linearGradient>
-                    <linearGradient id="gradient-paid" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--success)" stopOpacity="0.25" />
-                      <stop offset="100%" stopColor="var(--success)" stopOpacity="0.0" />
-                    </linearGradient>
-                  </defs>
-
-                  {/* Horizontal Grid lines */}
-                  {lineChartData.gridLines.map((line, idx) => (
-                    <g key={idx}>
-                      <line
-                        x1={lineChartData.padding}
-                        y1={line.y}
-                        x2={lineChartData.chartWidth - lineChartData.padding}
-                        y2={line.y}
-                        stroke="var(--border)"
-                        strokeWidth="1"
-                        strokeDasharray="4 4"
+          ) : stats ? (
+            <div className="fin-kpi-grid">
+              {/* Card 1: Total Revenue */}
+              <div className="fin-kpi-card">
+                <div className="fin-kpi-card__top">
+                  <span className="fin-kpi-card__label">
+                    {t('finance.totalRevenue', { defaultValue: 'Total Revenue' })}
+                  </span>
+                  <div className="fin-kpi-card__icon fin-kpi-card__icon--blue">
+                    <TrendingUp size={15} />
+                  </div>
+                </div>
+                <div className="fin-kpi-card__mid">
+                  <span className="fin-kpi-card__value" title={formatCurrency(totalQuoted)}>
+                    {formatCurrency(totalQuoted)}
+                  </span>
+                </div>
+                <div className="fin-kpi-card__footer">
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }} title={`${t('finance.avgMonthly', { defaultValue: 'Avg/mo' })}: ${formatCurrency(avgMonthly)}`}>
+                    {t('finance.avgMonthly', { defaultValue: 'Avg/mo' })}: <strong>{formatCurrency(avgMonthly)}</strong>
+                  </span>
+                  <div className="fin-kpi-card__spark" aria-hidden="true">
+                    <AreaChart width={58} height={22} data={quotedSparkData}>
+                      <Area
+                        type="monotone"
+                        dataKey="value"
+                        stroke="#2563EB"
+                        strokeWidth={2}
+                        fill="#2563EB"
+                        fillOpacity={0.14}
+                        dot={false}
+                        isAnimationActive={false}
                       />
-                      <text
-                        x={lineChartData.padding - 8}
-                        y={line.y + 4}
-                        fill="var(--text-muted)"
-                        fontSize="9"
-                        fontWeight="600"
-                        textAnchor="end"
-                      >
-                        {formatCurrency(line.val)}
-                      </text>
-                    </g>
-                  ))}
+                    </AreaChart>
+                  </div>
+                </div>
+              </div>
 
-                  {/* X Axis Base Line */}
-                  <line
-                    x1={lineChartData.padding}
-                    y1={lineChartData.chartHeight - lineChartData.padding}
-                    x2={lineChartData.chartWidth - lineChartData.padding}
-                    y2={lineChartData.chartHeight - lineChartData.padding}
-                    stroke="var(--border)"
-                    strokeWidth="1.5"
-                  />
+              {/* Card 2: Total Collected */}
+              <div className="fin-kpi-card">
+                <div className="fin-kpi-card__top">
+                  <span className="fin-kpi-card__label">
+                    {t('finance.totalCollected', { defaultValue: 'Total Collected' })}
+                  </span>
+                  <div className="fin-kpi-card__icon fin-kpi-card__icon--emerald">
+                    <Coins size={15} />
+                  </div>
+                </div>
+                <div className="fin-kpi-card__mid">
+                  <span className="fin-kpi-card__value" title={formatCurrency(totalPaid)}>
+                    {formatCurrency(totalPaid)}
+                  </span>
+                </div>
+                <div className="fin-kpi-card__footer">
+                  <span className="fin-chip fin-chip--emerald">
+                    {t('finance.paidOrdersCount', {
+                      count: paidOrdersCount,
+                      defaultValue: `${paidOrdersCount} Paid Orders`,
+                    })}
+                  </span>
+                  <div className="fin-kpi-card__spark" aria-hidden="true">
+                    <AreaChart width={58} height={22} data={paidSparkData}>
+                      <Area
+                        type="monotone"
+                        dataKey="value"
+                        stroke="#10B981"
+                        strokeWidth={2}
+                        fill="#10B981"
+                        fillOpacity={0.14}
+                        dot={false}
+                        isAnimationActive={false}
+                      />
+                    </AreaChart>
+                  </div>
+                </div>
+              </div>
 
-                  {/* Quoted Area & Line */}
-                  {lineChartData.areaQuoted && (
-                    <path d={lineChartData.areaQuoted} fill="url(#gradient-quoted)" />
-                  )}
-                  {lineChartData.pathQuoted && (
-                    <path
-                      d={lineChartData.pathQuoted}
+              {/* Card 3: Total Outstanding */}
+              <div className="fin-kpi-card">
+                <div className="fin-kpi-card__top">
+                  <span className="fin-kpi-card__label">
+                    {t('finance.outstanding', { defaultValue: 'Outstanding' })}
+                  </span>
+                  <div className="fin-kpi-card__icon fin-kpi-card__icon--rose">
+                    <AlertCircle size={15} />
+                  </div>
+                </div>
+                <div className="fin-kpi-card__mid">
+                  <span
+                    className={`fin-kpi-card__value ${totalOutstanding > 0 ? 'fin-kpi-card__value--danger' : ''}`}
+                    title={formatCurrency(totalOutstanding)}
+                  >
+                    {formatCurrency(totalOutstanding)}
+                  </span>
+                </div>
+                <div className="fin-kpi-card__footer">
+                  <span className="fin-chip fin-chip--rose">
+                    {t('finance.pendingCountChip', {
+                      count: pendingOrdersCount,
+                      defaultValue: `${pendingOrdersCount} pending`,
+                    })}
+                  </span>
+                  <strong>
+                    {t('finance.ofTotalQuoted', {
+                      pct: outstandingPct.toFixed(1),
+                      defaultValue: `${outstandingPct.toFixed(1)}% of total`,
+                    })}
+                  </strong>
+                </div>
+              </div>
+
+              {/* Card 4: Completed WO Outstanding (4th KPI Position) */}
+              <div className="fin-kpi-card">
+                <div className="fin-kpi-card__top">
+                  <span className="fin-kpi-card__label">
+                    {t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}
+                  </span>
+                  <div className="fin-kpi-card__icon fin-kpi-card__icon--amber">
+                    <CheckCircle2 size={15} />
+                  </div>
+                </div>
+                <div className="fin-kpi-card__mid">
+                  <span
+                    className={`fin-kpi-card__value ${completedOutstanding > 0 ? 'fin-kpi-card__value--amber' : ''}`}
+                    title={formatCurrency(completedOutstanding)}
+                  >
+                    {formatCurrency(completedOutstanding)}
+                  </span>
+                </div>
+                <div className="fin-kpi-card__footer">
+                  <span className={`fin-chip ${completedOutstanding > 0 ? 'fin-chip--amber' : 'fin-chip--emerald'}`}>
+                    {completedOutstanding > 0
+                      ? t('finance.actionRequired', { defaultValue: 'Action Req.' })
+                      : t('finance.allClear', { defaultValue: 'All Clear' })}
+                  </span>
+                  <strong>
+                    {t('finance.ofOutstanding', {
+                      pct: completedSharePct.toFixed(1),
+                      defaultValue: `${completedSharePct.toFixed(1)}% of outstanding`,
+                    })}
+                  </strong>
+                </div>
+              </div>
+
+              {/* Card 5: Collection Rate */}
+              <div className="fin-kpi-card">
+                <div className="fin-kpi-card__top">
+                  <span className="fin-kpi-card__label">
+                    {t('finance.collectionPercentage', { defaultValue: 'Collection Rate' })}
+                  </span>
+                  <div className="fin-kpi-card__icon fin-kpi-card__icon--violet">
+                    <Percent size={15} />
+                  </div>
+                </div>
+                <div className="fin-kpi-card__mid">
+                  <span className="fin-kpi-card__value">{collectionPct.toFixed(1)}%</span>
+                  <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+                    <circle
+                      cx="17"
+                      cy="17"
+                      r={ringRadius}
                       fill="none"
-                      stroke="var(--accent-primary)"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                    />
-                  )}
-
-                  {/* Paid Area & Line */}
-                  {lineChartData.areaPaid && (
-                    <path d={lineChartData.areaPaid} fill="url(#gradient-paid)" />
-                  )}
-                  {lineChartData.pathPaid && (
-                    <path
-                      d={lineChartData.pathPaid}
-                      fill="none"
-                      stroke="var(--success)"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                    />
-                  )}
-
-                  {/* Hover interactive Quoted points */}
-                  {lineChartData.pointsQuoted.map((pt, idx) => (
-                    <circle
-                      key={`q-${idx}`}
-                      cx={pt.x}
-                      cy={pt.y}
-                      r="4"
-                      fill="var(--bg-surface)"
-                      stroke="var(--accent-primary)"
-                      strokeWidth="2.5"
-                      style={{ cursor: 'pointer', transition: 'r 0.15s ease' }}
-                      onMouseEnter={(e) => {
-                        const target = e.currentTarget;
-                        target.setAttribute('r', '6');
-                        setLineTooltip({
-                          x: pt.x,
-                          y: pt.y - 12,
-                          label: pt.label,
-                          quoted: pt.val,
-                          paid: pt.paid,
-                          visible: true,
-                        });
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.setAttribute('r', '4');
-                        setLineTooltip((prev) => ({ ...prev, visible: false }));
-                      }}
-                    />
-                  ))}
-
-                  {/* Hover interactive Paid points */}
-                  {lineChartData.pointsPaid.map((pt, idx) => (
-                    <circle
-                      key={`p-${idx}`}
-                      cx={pt.x}
-                      cy={pt.y}
-                      r="4"
-                      fill="var(--bg-surface)"
-                      stroke="var(--success)"
-                      strokeWidth="2.5"
-                      style={{ cursor: 'pointer', transition: 'r 0.15s ease' }}
-                      onMouseEnter={(e) => {
-                        const target = e.currentTarget;
-                        target.setAttribute('r', '6');
-                        setLineTooltip({
-                          x: pt.x,
-                          y: pt.y - 12,
-                          label: pt.label,
-                          quoted: pt.quoted,
-                          paid: pt.val,
-                          visible: true,
-                        });
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.setAttribute('r', '4');
-                        setLineTooltip((prev) => ({ ...prev, visible: false }));
-                      }}
-                    />
-                  ))}
-
-                  {/* X Axis Labels */}
-                  {lineChartData.pointsQuoted.map((pt, idx) => (
-                    <text
-                      key={`lbl-${idx}`}
-                      x={pt.x}
-                      y={lineChartData.chartHeight - lineChartData.padding + 16}
-                      fill="var(--text-secondary)"
-                      fontSize="9"
-                      fontWeight="600"
-                      textAnchor="middle"
-                    >
-                      {pt.label}
-                    </text>
-                  ))}
-                </svg>
-
-                {/* Floating Tooltip HTML Overlay */}
-                {lineTooltip.visible && (
-                  <div style={{
-                    position: 'absolute',
-                    left: `${(lineTooltip.x / lineChartData.chartWidth) * 100}%`,
-                    top: `${(lineTooltip.y / lineChartData.chartHeight) * 100}%`,
-                    transform: 'translate(-50%, -100%)',
-                    backgroundColor: 'var(--bg-surface)',
-                    border: '1px solid var(--border)',
-                    boxShadow: 'var(--shadow-md)',
-                    borderRadius: '8px',
-                    padding: '8px 12px',
-                    pointerEvents: 'none',
-                    zIndex: 10,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '4px',
-                  }}>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>{lineTooltip.label}</span>
-                    <div style={{ display: 'flex', gap: '8px', fontSize: '0.6875rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--accent-primary)' }} />
-                        <span style={{ color: 'var(--text-muted)' }}>{t('finance.revenue', { defaultValue: 'Revenue' })}:</span>
-                        <strong style={{ color: 'var(--text-primary)' }}>{formatCurrency(lineTooltip.quoted)}</strong>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--success)' }} />
-                        <span style={{ color: 'var(--text-muted)' }}>{t('finance.collected', { defaultValue: 'Collected' })}:</span>
-                        <strong style={{ color: 'var(--text-primary)' }}>{formatCurrency(lineTooltip.paid)}</strong>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Chart Legend */}
-              <div style={{ display: 'flex', justifyContent: 'center', gap: '1.5rem', marginTop: '1rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.75rem' }}>
-                  <span style={{ width: '10px', height: '10px', borderRadius: '3px', backgroundColor: 'var(--accent-primary)' }} />
-                  <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>{t('finance.revenueQuotedDesc', { defaultValue: 'Revenue (Quoted Amount)' })}</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.75rem' }}>
-                  <span style={{ width: '10px', height: '10px', borderRadius: '3px', backgroundColor: 'var(--success)' }} />
-                  <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>{t('finance.collectionsPaidDesc', { defaultValue: 'Collections (Paid Amount)' })}</span>
-                </div>
-              </div>
-
-            </div>
-          )}
-
-          {/* Chart 2: Revenue by Branch (Bar Chart) */}
-          {user?.role === 'OWNER' && revenueByBranchChart && (
-            <div style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '20px',
-              padding: '1.5rem',
-              boxShadow: 'var(--shadow-md)',
-              position: 'relative',
-            }}>
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-heading)', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Building2 size={18} style={{ color: 'var(--accent-primary)' }} />
-                <span>{t('finance.revenueByBranch', { defaultValue: 'Revenue by Branch' })}</span>
-              </h3>
-
-              <div style={{ position: 'relative' }}>
-                <svg
-                  viewBox={`0 0 ${revenueByBranchChart.chartWidth} ${revenueByBranchChart.chartHeight}`}
-                  width="100%"
-                  height="100%"
-                  style={{ overflow: 'visible' }}
-                >
-                  {/* Grid Lines */}
-                  {revenueByBranchChart.gridLines.map((line, idx) => (
-                    <g key={idx}>
-                      <line
-                        x1={revenueByBranchChart.padding}
-                        y1={line.y}
-                        x2={revenueByBranchChart.chartWidth - revenueByBranchChart.padding}
-                        y2={line.y}
-                        stroke="var(--border)"
-                        strokeWidth="1"
-                        strokeDasharray="4 4"
-                      />
-                      <text
-                        x={revenueByBranchChart.padding - 8}
-                        y={line.y + 4}
-                        fill="var(--text-muted)"
-                        fontSize="9"
-                        fontWeight="600"
-                        textAnchor="end"
-                      >
-                        {formatCurrency(line.val)}
-                      </text>
-                    </g>
-                  ))}
-
-                  {/* X Axis */}
-                  <line
-                    x1={revenueByBranchChart.padding}
-                    y1={revenueByBranchChart.chartHeight - revenueByBranchChart.padding}
-                    x2={revenueByBranchChart.chartWidth - revenueByBranchChart.padding}
-                    y2={revenueByBranchChart.chartHeight - revenueByBranchChart.padding}
-                    stroke="var(--border)"
-                    strokeWidth="1.5"
-                  />
-
-                  {/* Bars */}
-                  {revenueByBranchChart.bars.map((bar, idx) => (
-                    <g key={idx}>
-                      <rect
-                        x={bar.x}
-                        y={bar.y}
-                        width={bar.w}
-                        height={Math.max(bar.h, 2)}
-                        rx="4"
-                        ry="4"
-                        fill="var(--accent-primary)"
-                        style={{ cursor: 'pointer', transition: 'fill 0.2s' }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.setAttribute('fill', 'var(--accent-primary-hover)');
-                          setBarTooltip({
-                            x: bar.x + bar.w / 2,
-                            y: bar.y - 8,
-                            label: bar.label,
-                            value: bar.value,
-                            visible: true,
-                          });
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.setAttribute('fill', 'var(--accent-primary)');
-                          setBarTooltip((prev) => ({ ...prev, visible: false }));
-                        }}
-                      />
-                      <text
-                        x={bar.x + bar.w / 2}
-                        y={revenueByBranchChart.chartHeight - revenueByBranchChart.padding + 16}
-                        fill="var(--text-secondary)"
-                        fontSize="9"
-                        fontWeight="600"
-                        textAnchor="middle"
-                      >
-                        {bar.label.length > 10 ? `${bar.label.substring(0, 8)}..` : bar.label}
-                      </text>
-                    </g>
-                  ))}
-                </svg>
-
-                {/* Floating Tooltip HTML Overlay */}
-                {barTooltip.visible && (
-                  <div style={{
-                    position: 'absolute',
-                    left: `${(barTooltip.x / revenueByBranchChart.chartWidth) * 100}%`,
-                    top: `${(barTooltip.y / revenueByBranchChart.chartHeight) * 100}%`,
-                    transform: 'translate(-50%, -100%)',
-                    backgroundColor: 'var(--bg-surface)',
-                    border: '1px solid var(--border)',
-                    boxShadow: 'var(--shadow-md)',
-                    borderRadius: '8px',
-                    padding: '6px 10px',
-                    pointerEvents: 'none',
-                    zIndex: 10,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '2px',
-                  }}>
-                    <span style={{ fontSize: '0.725rem', fontWeight: 700, color: 'var(--text-secondary)' }}>{barTooltip.label}</span>
-                    <span style={{ fontSize: '0.8125rem', fontWeight: 800, color: 'var(--accent-primary)' }}>{formatCurrency(barTooltip.value)}</span>
-                  </div>
-                )}
-              </div>
-
-            </div>
-          )}
-
-          {/* Chart 3: Collection vs Outstanding Amount (Grouped Bar Chart) */}
-          {user?.role === 'OWNER' && collectionVsOutstandingChart && (
-            <div style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '20px',
-              padding: '1.5rem',
-              boxShadow: 'var(--shadow-md)',
-              position: 'relative',
-            }}>
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-heading)', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Coins size={18} style={{ color: 'var(--success)' }} />
-                <span>{t('finance.collectionVsOutstandingByBranch', { defaultValue: 'Collections vs Outstanding by Branch' })}</span>
-              </h3>
-
-              <div style={{ position: 'relative' }}>
-                <svg
-                  viewBox={`0 0 ${collectionVsOutstandingChart.chartWidth} ${collectionVsOutstandingChart.chartHeight}`}
-                  width="100%"
-                  height="100%"
-                  style={{ overflow: 'visible' }}
-                >
-                  {/* Grid Lines */}
-                  {collectionVsOutstandingChart.gridLines.map((line, idx) => (
-                    <g key={idx}>
-                      <line
-                        x1={collectionVsOutstandingChart.padding}
-                        y1={line.y}
-                        x2={collectionVsOutstandingChart.chartWidth - collectionVsOutstandingChart.padding}
-                        y2={line.y}
-                        stroke="var(--border)"
-                        strokeWidth="1"
-                        strokeDasharray="4 4"
-                      />
-                      <text
-                        x={collectionVsOutstandingChart.padding - 8}
-                        y={line.y + 4}
-                        fill="var(--text-muted)"
-                        fontSize="9"
-                        fontWeight="600"
-                        textAnchor="end"
-                      >
-                        {formatCurrency(line.val)}
-                      </text>
-                    </g>
-                  ))}
-
-                  {/* X Axis */}
-                  <line
-                    x1={collectionVsOutstandingChart.padding}
-                    y1={collectionVsOutstandingChart.chartHeight - collectionVsOutstandingChart.padding}
-                    x2={collectionVsOutstandingChart.chartWidth - collectionVsOutstandingChart.padding}
-                    y2={collectionVsOutstandingChart.chartHeight - collectionVsOutstandingChart.padding}
-                    stroke="var(--border)"
-                    strokeWidth="1.5"
-                  />
-
-                  {/* Grouped Bars */}
-                  {collectionVsOutstandingChart.bars.map((g, idx) => (
-                    <g key={idx} style={{ cursor: 'pointer' }} onMouseEnter={() => {
-                      setMultiBarTooltip({
-                        x: (g.paidBar.x + g.outBar.x + g.paidBar.w) / 2,
-                        y: Math.min(g.paidBar.y, g.outBar.y) - 8,
-                        label: g.label,
-                        paid: g.paid,
-                        outstanding: g.outstanding,
-                        visible: true,
-                      });
-                    }} onMouseLeave={() => {
-                      setMultiBarTooltip((prev) => ({ ...prev, visible: false }));
-                    }}>
-                      {/* Paid Bar (Green) */}
-                      <rect
-                        x={g.paidBar.x}
-                        y={g.paidBar.y}
-                        width={g.paidBar.w}
-                        height={Math.max(g.paidBar.h, 2)}
-                        rx="3"
-                        ry="3"
-                        fill="var(--success)"
-                        opacity="0.85"
-                      />
-
-                      {/* Outstanding Bar (Yellow/Orange) */}
-                      <rect
-                        x={g.outBar.x}
-                        y={g.outBar.y}
-                        width={g.outBar.w}
-                        height={Math.max(g.outBar.h, 2)}
-                        rx="3"
-                        ry="3"
-                        fill="var(--warning)"
-                        opacity="0.85"
-                      />
-
-                      <text
-                        x={(g.paidBar.x + g.outBar.x + g.paidBar.w) / 2}
-                        y={collectionVsOutstandingChart.chartHeight - collectionVsOutstandingChart.padding + 16}
-                        fill="var(--text-secondary)"
-                        fontSize="9"
-                        fontWeight="600"
-                        textAnchor="middle"
-                      >
-                        {g.label.length > 10 ? `${g.label.substring(0, 8)}..` : g.label}
-                      </text>
-                    </g>
-                  ))}
-                </svg>
-
-                {/* Floating Tooltip HTML Overlay */}
-                {multiBarTooltip.visible && (
-                  <div style={{
-                    position: 'absolute',
-                    left: `${(multiBarTooltip.x / collectionVsOutstandingChart.chartWidth) * 100}%`,
-                    top: `${(multiBarTooltip.y / collectionVsOutstandingChart.chartHeight) * 100}%`,
-                    transform: 'translate(-50%, -100%)',
-                    backgroundColor: 'var(--bg-surface)',
-                    border: '1px solid var(--border)',
-                    boxShadow: 'var(--shadow-md)',
-                    borderRadius: '8px',
-                    padding: '8px 12px',
-                    pointerEvents: 'none',
-                    zIndex: 10,
-                    display: 'flex',
-                    flexDirection: 'column',
-                  gap: '4px',
-                  }}>
-                    <span style={{ fontSize: '0.725rem', fontWeight: 700, color: 'var(--text-secondary)' }}>{multiBarTooltip.label}</span>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '0.6875rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--success)' }} />
-                        <span style={{ color: 'var(--text-muted)' }}>{t('common.paid', { defaultValue: 'Paid' })}:</span>
-                        <strong style={{ color: 'var(--success)' }}>{formatCurrency(multiBarTooltip.paid)}</strong>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--warning)' }} />
-                        <span style={{ color: 'var(--text-muted)' }}>{t('finance.outstanding', { defaultValue: 'Outstanding' })}:</span>
-                        <strong style={{ color: 'var(--warning)' }}>{formatCurrency(multiBarTooltip.outstanding)}</strong>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Chart Legend */}
-              <div style={{ display: 'flex', justifyContent: 'center', gap: '1.5rem', marginTop: '1rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.75rem' }}>
-                  <span style={{ width: '10px', height: '10px', borderRadius: '3px', backgroundColor: 'var(--success)' }} />
-                  <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>{t('finance.paidCollections', { defaultValue: 'Paid (Collections)' })}</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.75rem' }}>
-                  <span style={{ width: '10px', height: '10px', borderRadius: '3px', backgroundColor: 'var(--warning)' }} />
-                  <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>{t('finance.outstanding')}</span>
-                </div>
-              </div>
-
-            </div>
-          )}
-
-          {/* Chart 4: Donut Chart - Payment Status Distribution */}
-          {donutChartData && donutChartData.total > 0 && (
-            <div style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '20px',
-              padding: '1.5rem',
-              boxShadow: 'var(--shadow-md)',
-              display: 'flex',
-              flexDirection: 'column',
-            }}>
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-heading)', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Percent size={18} style={{ color: 'var(--accent-primary)' }} />
-                <span>{t('finance.paymentStatusDistribution', { defaultValue: 'Payment Status Distribution' })}</span>
-              </h3>
-
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-around', flex: 1, flexWrap: 'wrap', gap: '1rem' }}>
-                
-                {/* SVG Donut */}
-                <div style={{ position: 'relative', width: '140px', height: '140px' }}>
-                  <svg viewBox="0 0 120 120" width="100%" height="100%">
-                    {/* Circle Background */}
-                    <circle
-                      cx="60"
-                      cy="60"
-                      r={donutChartData.radius}
-                      fill="transparent"
                       stroke="var(--border)"
-                      strokeWidth="12"
+                      strokeWidth="3.5"
                     />
-
-                    {/* Paid Stroke (Green) */}
                     <circle
-                      cx="60"
-                      cy="60"
-                      r={donutChartData.radius}
-                      fill="transparent"
-                      stroke="var(--success)"
-                      strokeWidth="12"
-                      strokeDasharray={donutChartData.circum}
-                      strokeDashoffset={0}
-                      transform="rotate(-90 60 60)"
+                      cx="17"
+                      cy="17"
+                      r={ringRadius}
+                      fill="none"
+                      stroke="#2563EB"
+                      strokeWidth="3.5"
                       strokeLinecap="round"
-                    />
-
-                    {/* Pending Stroke (Yellow) - overlays after Paid */}
-                    <circle
-                      cx="60"
-                      cy="60"
-                      r={donutChartData.radius}
-                      fill="transparent"
-                      stroke="var(--warning)"
-                      strokeWidth="12"
-                      strokeDasharray={donutChartData.circum}
-                      strokeDashoffset={donutChartData.paidCircum}
-                      transform="rotate(-90 60 60)"
-                      strokeLinecap="round"
+                      strokeDasharray={ringCircumference}
+                      strokeDashoffset={ringDashOffset}
+                      transform="rotate(-90 17 17)"
                     />
                   </svg>
-
-                  {/* Central Text */}
-                  <div style={{
-                    position: 'absolute',
-                    top: '50%',
-                    left: '50%',
-                    transform: 'translate(-50%, -50%)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    textAlign: 'center',
-                  }}>
-                    <span style={{ fontSize: '1.125rem', fontWeight: 800, color: 'var(--text-heading)', lineHeight: '1' }}>
-                      {donutChartData.total}
-                    </span>
-                    <span style={{ fontSize: '0.625rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', marginTop: '2px' }}>
-                      {t('finance.orders', { defaultValue: 'Orders' })}
-                    </span>
-                  </div>
                 </div>
-
-                {/* Legend & Stats Details */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', minWidth: '150px' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8125rem', fontWeight: 700, color: 'var(--success)' }}>
-                      <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--success)' }} />
-                      <span>{t('finance.paidWorkOrders', { defaultValue: 'Paid Work Orders' })}</span>
-                    </div>
-                    <div style={{ paddingLeft: '1.25rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                      <strong>{donutChartData.paid}</strong> ({donutChartData.paidPct.toFixed(1)}%)
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8125rem', fontWeight: 700, color: 'var(--warning)' }}>
-                      <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--warning)' }} />
-                      <span>{t('finance.pendingPayment', { defaultValue: 'Pending Payment' })}</span>
-                    </div>
-                    <div style={{ paddingLeft: '1.25rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                      <strong>{donutChartData.pending}</strong> ({donutChartData.pendingPct.toFixed(1)}%)
-                    </div>
-                  </div>
+                <div className="fin-kpi-card__footer">
+                  <span>
+                    {t('finance.settledRatio', {
+                      paid: paidOrdersCount,
+                      total: totalOrdersCount,
+                      defaultValue: `${paidOrdersCount} / ${totalOrdersCount} settled`,
+                    })}
+                  </span>
                 </div>
-
               </div>
+            </div>
+          ) : null}
+
+          {/* Two-Column Overview Charts Row */}
+          {stats && (
+            <div className="fin-charts-grid">
+              {/* Left: Monthly Revenue & Collections Trend (Recharts Area Chart) */}
+              <section className="fin-panel">
+                <div className="fin-panel__header">
+                  <div className="fin-panel__title-wrap">
+                    <div className="fin-panel__icon fin-panel__icon--blue">
+                      <TrendingUp size={17} />
+                    </div>
+                    <div>
+                      <h2 className="fin-panel__title">
+                        {t('finance.monthlyTrendTitle', { defaultValue: 'Monthly Revenue & Collections Trend' })}
+                      </h2>
+                      <p className="fin-panel__subtitle">
+                        {t('finance.monthlyTrendSubtitle', {
+                          defaultValue: 'Billed work orders vs. realized collections over time',
+                        })}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="fin-range-switch">
+                    {(['3M', '6M', '1Y'] as const).map((win) => (
+                      <button
+                        key={win}
+                        type="button"
+                        onClick={() => setTrendWindow(win)}
+                        className={`fin-range-switch__btn ${
+                          trendWindow === win ? 'fin-range-switch__btn--active' : ''
+                        }`}
+                      >
+                        {win === '3M'
+                          ? t('finance.months3', { defaultValue: '3M' })
+                          : win === '6M'
+                            ? t('finance.months6', { defaultValue: '6M' })
+                            : t('finance.year1', { defaultValue: '1Y' })}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {displayedTrends.length === 0 ? (
+                  <div className="fin-empty-box">
+                    <TrendingUp size={28} style={{ opacity: 0.4 }} />
+                    <p>{t('finance.noTrendData', { defaultValue: 'No trend data available for the selected range' })}</p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="fin-chart-box">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={displayedTrends} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                          <defs>
+                            <linearGradient id="finQuotedArea" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="#2563EB" stopOpacity={0.22} />
+                              <stop offset="100%" stopColor="#2563EB" stopOpacity={0.01} />
+                            </linearGradient>
+                            <linearGradient id="finPaidArea" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="#0EA5E9" stopOpacity={0.2} />
+                              <stop offset="100%" stopColor="#0EA5E9" stopOpacity={0.01} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="var(--border)" />
+                          <XAxis
+                            dataKey="label"
+                            axisLine={false}
+                            tickLine={false}
+                            tick={{ fill: 'var(--text-muted)', fontSize: 11, fontWeight: 500 }}
+                          />
+                          <YAxis
+                            axisLine={false}
+                            tickLine={false}
+                            width={56}
+                            tickFormatter={formatAxisCurrency}
+                            tick={{ fill: 'var(--text-muted)', fontSize: 11, fontWeight: 500 }}
+                          />
+                          <Tooltip content={renderTrendTooltip} />
+                          <Area
+                            type="monotone"
+                            dataKey="quotedAmount"
+                            stroke="#2563EB"
+                            strokeWidth={2.5}
+                            fill="url(#finQuotedArea)"
+                            activeDot={{ r: 5, fill: '#2563EB', stroke: '#FFFFFF', strokeWidth: 2 }}
+                          />
+                          <Area
+                            type="monotone"
+                            dataKey="paidAmount"
+                            stroke="#0EA5E9"
+                            strokeWidth={2.25}
+                            fill="url(#finPaidArea)"
+                            activeDot={{ r: 5, fill: '#0EA5E9', stroke: '#FFFFFF', strokeWidth: 2 }}
+                          />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </div>
+
+                    <div className="fin-chart-legend">
+                      <span className="fin-chart-legend__item">
+                        <span className="fin-chart-legend__dot" style={{ background: '#2563EB' }} />
+                        <span>{t('finance.revenueQuotedDesc', { defaultValue: 'Revenue (Quoted Amount)' })}</span>
+                      </span>
+                      <span className="fin-chart-legend__item">
+                        <span className="fin-chart-legend__dot" style={{ background: '#0EA5E9' }} />
+                        <span>{t('finance.collectionsPaidDesc', { defaultValue: 'Collections (Paid Amount)' })}</span>
+                      </span>
+                    </div>
+                  </>
+                )}
+              </section>
+
+              {/* Right: Payment Distribution Donut Chart (Recharts PieChart) */}
+              <section className="fin-panel" style={{ justifyContent: 'space-between' }}>
+                <div className="fin-panel__header">
+                  <div className="fin-panel__title-wrap">
+                    <div className="fin-panel__icon fin-panel__icon--violet">
+                      <Percent size={17} />
+                    </div>
+                    <h2 className="fin-panel__title">
+                      {t('finance.paymentDistribution', { defaultValue: 'Payment Distribution' })}
+                    </h2>
+                  </div>
+                </div>
+
+                {donutChartData.total === 0 ? (
+                  <div className="fin-empty-box">
+                    <Percent size={28} style={{ opacity: 0.4 }} />
+                    <p>{t('finance.noTrendData', { defaultValue: 'No data available for the selected range' })}</p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="fin-donut-stage">
+                      <PieChart width={184} height={184}>
+                        <Pie
+                          data={donutChartData.segments}
+                          dataKey="value"
+                          nameKey="name"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={56}
+                          outerRadius={78}
+                          paddingAngle={3}
+                          stroke="none"
+                        >
+                          {donutChartData.segments.map((entry, idx) => (
+                            <Cell key={idx} fill={entry.color} />
+                          ))}
+                        </Pie>
+                      </PieChart>
+                      <div className="fin-donut-center">
+                        <span className="fin-donut-center__caption">
+                          {t('finance.totalCases', { defaultValue: 'Total Cases' })}
+                        </span>
+                        <span className="fin-donut-center__total">{donutChartData.total}</span>
+                        <span className="fin-donut-center__sub">{collectionPct.toFixed(1)}%</span>
+                      </div>
+                    </div>
+
+                    <div className="fin-donut-legend">
+                      <div className="fin-donut-legend__row">
+                        <div className="fin-donut-legend__left">
+                          <span className="fin-chart-legend__dot" style={{ background: '#EF4444' }} />
+                          <span>{t('finance.pendingPayment', { defaultValue: 'Pending Payment' })}</span>
+                        </div>
+                        <div className="fin-donut-legend__right">
+                          <strong>
+                            {t('finance.countCases', {
+                              count: donutChartData.pending,
+                              defaultValue: `${donutChartData.pending} Cases`,
+                            })}
+                          </strong>{' '}
+                          ({donutChartData.pendingPct.toFixed(1)}%)
+                        </div>
+                      </div>
+
+                      <div className="fin-donut-legend__row">
+                        <div className="fin-donut-legend__left">
+                          <span className="fin-chart-legend__dot" style={{ background: '#2563EB' }} />
+                          <span>{t('finance.paidWorkOrders', { defaultValue: 'Paid Work Orders' })}</span>
+                        </div>
+                        <div className="fin-donut-legend__right">
+                          <strong>
+                            {t('finance.countCases', {
+                              count: donutChartData.paid,
+                              defaultValue: `${donutChartData.paid} Cases`,
+                            })}
+                          </strong>{' '}
+                          ({donutChartData.paidPct.toFixed(1)}%)
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="fin-donut-filter-btn"
+                      onClick={() => {
+                        setOnlyWithPendingFilter(true);
+                        setActiveFinanceTab('DOCTOR_BALANCES');
+                      }}
+                    >
+                      <Filter size={14} />
+                      <span>{t('finance.filterUnpaidAccounts', { defaultValue: 'Filter Unpaid Accounts' })}</span>
+                    </button>
+                  </>
+                )}
+              </section>
             </div>
           )}
 
-        </div>
-      ) : null}
+          {/* Preserved OWNER Branch Bar Charts */}
+          {user?.role === 'OWNER' && stats && stats.branchPerformance.length > 0 && (
+            <div className="fin-owner-charts-grid">
+              {/* Revenue by Branch */}
+              <section className="fin-panel">
+                <div className="fin-panel__header">
+                  <div className="fin-panel__title-wrap">
+                    <div className="fin-panel__icon fin-panel__icon--blue">
+                      <Building2 size={17} />
+                    </div>
+                    <h2 className="fin-panel__title">
+                      {t('finance.revenueByBranch', { defaultValue: 'Revenue by Branch' })}
+                    </h2>
+                  </div>
+                </div>
+                <div className="fin-chart-box">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={stats.branchPerformance} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="var(--border)" />
+                      <XAxis
+                        dataKey="branchName"
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fill: 'var(--text-muted)', fontSize: 11, fontWeight: 500 }}
+                      />
+                      <YAxis
+                        axisLine={false}
+                        tickLine={false}
+                        width={56}
+                        tickFormatter={formatAxisCurrency}
+                        tick={{ fill: 'var(--text-muted)', fontSize: 11, fontWeight: 500 }}
+                      />
+                      <Tooltip content={renderBranchBarTooltip} />
+                      <Bar
+                        dataKey="quotedAmount"
+                        name={t('finance.quotedRevenue', { defaultValue: 'Quoted (Revenue)' })}
+                        fill="#2563EB"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={44}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </section>
 
-      {/* Branch Performance Comparison Table */}
-      {user?.role === 'OWNER' && !statsLoading && stats && stats.branchPerformance.length > 0 && (
-        <div style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border)',
-          borderRadius: '20px',
-          padding: '1.5rem',
-          boxShadow: 'var(--shadow-md)',
-        }}>
-          <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-heading)', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Building2 size={18} style={{ color: 'var(--accent-primary)' }} />
-            <span>{t('finance.branchPerformance', { defaultValue: 'Branch Financial Performance' })}</span>
-          </h3>
-
-          <div style={{ overflowX: 'auto', borderRadius: '12px', border: '1px solid var(--border)' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid var(--border)', backgroundColor: 'rgba(111, 174, 217, 0.04)' }}>
-                  <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('common.branch')}</th>
-                  <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.quotedRevenue', { defaultValue: 'Quoted (Revenue)' })}</th>
-                  <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.collectedPaid', { defaultValue: 'Collected (Paid)' })}</th>
-                  <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.outstanding')}</th>
-                  <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'center' }}>{t('finance.collectionPercentage')}</th>
-                  <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'center' }}>{t('finance.paidWO', { defaultValue: 'Paid WO' })}</th>
-                  <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'center' }}>{t('finance.pendingWO', { defaultValue: 'Pending WO' })}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stats.branchPerformance.map((item, idx) => (
-                  <tr key={idx} style={{ borderBottom: idx < stats.branchPerformance.length - 1 ? '1px solid var(--border)' : 'none' }}>
-                    <td style={{ padding: '0.875rem 1rem', fontWeight: 700, color: 'var(--text-primary)' }}>{item.branchName}</td>
-                    <td style={{ padding: '0.875rem 1rem', color: 'var(--text-primary)', fontWeight: 600 }}>{formatCurrency(item.quotedAmount)}</td>
-                    <td style={{ padding: '0.875rem 1rem', color: 'var(--success)', fontWeight: 600 }}>{formatCurrency(item.paidAmount)}</td>
-                    <td style={{ padding: '0.875rem 1rem', color: 'var(--warning)', fontWeight: 600 }}>{formatCurrency(item.outstandingAmount)}</td>
-                    <td style={{ padding: '0.875rem 1rem', textAlign: 'center', fontWeight: 700 }}>
-                      <span style={{
-                        padding: '2px 8px',
-                        borderRadius: '6px',
-                        backgroundColor: item.collectionPercentage >= 80 ? 'var(--success-bg)' : item.collectionPercentage >= 50 ? 'var(--warning-bg)' : 'rgba(239, 68, 68, 0.08)',
-                        color: item.collectionPercentage >= 80 ? 'var(--success)' : item.collectionPercentage >= 50 ? 'var(--warning)' : 'var(--danger)',
-                        fontSize: '0.75rem',
-                      }}>
-                        {item.collectionPercentage.toFixed(1)}%
-                      </span>
-                    </td>
-                    <td style={{ padding: '0.875rem 1rem', textAlign: 'center', color: 'var(--text-secondary)' }}>{item.paidWorkOrdersCount}</td>
-                    <td style={{ padding: '0.875rem 1rem', textAlign: 'center', color: 'var(--text-secondary)' }}>{item.pendingPaymentWorkOrdersCount}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Pending Payment Work Orders List */}
-      <div style={{
-        backgroundColor: 'var(--bg-surface)',
-        border: '1px solid var(--border)',
-        borderRadius: '20px',
-        padding: '1.5rem',
-        boxShadow: 'var(--shadow-md)',
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
-          <div>
-            <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-heading)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Coins size={18} style={{ color: 'var(--danger)' }} />
-              <span>{t('finance.pendingTrackerTitle', { defaultValue: 'Pending Payment Work Orders Tracker' })}</span>
-            </h3>
-            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px', margin: 0 }}>
-              {t('finance.pendingTrackerSubtitle', { defaultValue: 'Work orders with outstanding balances created in the filtered range' })}
-            </p>
-          </div>
-
-          {/* Controls: Status Filter & Search Box */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-            {/* Work Order Status Filter */}
-            <div style={{ minWidth: '170px' }}>
-              <select
-                value={pendingStatusFilter}
-                onChange={(e) => {
-                  setPendingStatusFilter(e.target.value);
-                  setPendingPage(1);
-                }}
-                className="form-input"
-                style={{ height: '38px', borderRadius: '8px', fontSize: '0.875rem' }}
-              >
-                <option value="ALL">{t('workOrders.allStatuses', { defaultValue: 'All Statuses' })}</option>
-                <option value="CREATED">{t('enums.workOrderStatus.CREATED', { defaultValue: 'Created' })}</option>
-                <option value="ASSIGNED">{t('enums.workOrderStatus.ASSIGNED', { defaultValue: 'Assigned' })}</option>
-                <option value="IN_PROGRESS">{t('enums.workOrderStatus.IN_PROGRESS', { defaultValue: 'In Progress' })}</option>
-                <option value="INTERNAL_VERIFICATION">{t('enums.workOrderStatus.INTERNAL_VERIFICATION', { defaultValue: 'Internal Verification' })}</option>
-                <option value="EXTERNAL_VERIFICATION">{t('enums.workOrderStatus.EXTERNAL_VERIFICATION', { defaultValue: 'External Verification' })}</option>
-                <option value="COMPLETED">{t('enums.workOrderStatus.COMPLETED', { defaultValue: 'Completed' })}</option>
-                <option value="FAILED">{t('enums.workOrderStatus.FAILED', { defaultValue: 'Failed' })}</option>
-              </select>
+              {/* Collections vs Outstanding by Branch */}
+              <section className="fin-panel">
+                <div className="fin-panel__header">
+                  <div className="fin-panel__title-wrap">
+                    <div className="fin-panel__icon fin-panel__icon--emerald">
+                      <Coins size={17} />
+                    </div>
+                    <h2 className="fin-panel__title">
+                      {t('finance.collectionVsOutstandingByBranch', {
+                        defaultValue: 'Collections vs Outstanding by Branch',
+                      })}
+                    </h2>
+                  </div>
+                </div>
+                <div className="fin-chart-box">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={stats.branchPerformance} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="var(--border)" />
+                      <XAxis
+                        dataKey="branchName"
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fill: 'var(--text-muted)', fontSize: 11, fontWeight: 500 }}
+                      />
+                      <YAxis
+                        axisLine={false}
+                        tickLine={false}
+                        width={56}
+                        tickFormatter={formatAxisCurrency}
+                        tick={{ fill: 'var(--text-muted)', fontSize: 11, fontWeight: 500 }}
+                      />
+                      <Tooltip content={renderBranchBarTooltip} />
+                      <Bar
+                        dataKey="paidAmount"
+                        name={t('finance.paidCollections', { defaultValue: 'Paid (Collections)' })}
+                        fill="#10B981"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={26}
+                      />
+                      <Bar
+                        dataKey="outstandingAmount"
+                        name={t('finance.outstanding', { defaultValue: 'Outstanding' })}
+                        fill="#F59E0B"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={26}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </section>
             </div>
+          )}
 
-            {/* Search Box */}
-            <div style={{ position: 'relative', width: '280px' }}>
-              <span style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', display: 'flex' }}>
-                <Search size={16} />
-              </span>
-              <input
-                type="text"
-                placeholder={t('finance.searchPendingPlaceholder', { defaultValue: 'Search by Patient, Doctor or Folio...' })}
-                value={pendingSearch}
-                onChange={handleSearchChange}
-                className="form-input"
-                style={{ paddingLeft: '2.25rem', borderRadius: '8px', fontSize: '0.875rem', width: '100%', height: '38px' }}
-              />
-              {pendingSearch && (
-                <button
-                  onClick={() => {
-                    setPendingSearch('');
+          {/* Preserved OWNER Branch Financial Performance Table (WO Table Design) */}
+          {user?.role === 'OWNER' && stats && stats.branchPerformance.length > 0 && (
+            <section className="fin-panel">
+              <div className="fin-panel__header">
+                <div className="fin-panel__title-wrap">
+                  <div className="fin-panel__icon fin-panel__icon--blue">
+                    <Building2 size={17} />
+                  </div>
+                  <h2 className="fin-panel__title">
+                    {t('finance.branchPerformance', { defaultValue: 'Branch Financial Performance' })}
+                  </h2>
+                </div>
+              </div>
+
+              <div className="data-table-wrap">
+                <div className="data-table-scroll">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>{t('common.branch')}</th>
+                        <th>{t('finance.quotedRevenue', { defaultValue: 'Quoted (Revenue)' })}</th>
+                        <th>{t('finance.collectedPaid', { defaultValue: 'Collected (Paid)' })}</th>
+                        <th>{t('finance.outstanding')}</th>
+                        <th style={{ textAlign: 'center' }}>{t('finance.collectionPercentage')}</th>
+                        <th style={{ textAlign: 'center' }}>{t('finance.paidWO', { defaultValue: 'Paid WO' })}</th>
+                        <th style={{ textAlign: 'center' }}>{t('finance.pendingWO', { defaultValue: 'Pending WO' })}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {stats.branchPerformance.map((item, idx) => {
+                        const pctColor =
+                          item.collectionPercentage >= 80
+                            ? '#059669'
+                            : item.collectionPercentage >= 50
+                              ? '#D97706'
+                              : '#DC2626';
+                        const pctBg =
+                          item.collectionPercentage >= 80
+                            ? 'var(--success-bg)'
+                            : item.collectionPercentage >= 50
+                              ? 'var(--warning-bg)'
+                              : 'var(--danger-bg)';
+                        return (
+                          <tr key={item.branchId || idx}>
+                            <td>
+                              <div className="cell-primary">
+                                <div className="cell-avatar">
+                                  <Building2 size={15} />
+                                </div>
+                                <span className="cell-primary__name">{item.branchName}</span>
+                              </div>
+                            </td>
+                            <td style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                              {formatCurrency(item.quotedAmount)}
+                            </td>
+                            <td style={{ color: 'var(--success)', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                              {formatCurrency(item.paidAmount)}
+                            </td>
+                            <td style={{ color: 'var(--warning)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                              {formatCurrency(item.outstandingAmount)}
+                            </td>
+                            <td style={{ textAlign: 'center' }}>
+                              <span
+                                className="wo-status-badge"
+                                style={{ backgroundColor: pctBg, color: pctColor }}
+                              >
+                                {item.collectionPercentage.toFixed(1)}%
+                              </span>
+                            </td>
+                            <td style={{ textAlign: 'center', fontWeight: 600 }}>{item.paidWorkOrdersCount}</td>
+                            <td style={{ textAlign: 'center', fontWeight: 600 }}>{item.pendingPaymentWorkOrdersCount}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* Pending Payment Work Orders Tracker (WO Table Design) */}
+          <section className="fin-panel" id="pending-receivables-tracker">
+            <div className="fin-panel__header">
+              <div className="fin-panel__title-wrap">
+                <div className="fin-panel__icon fin-panel__icon--rose">
+                  <Coins size={17} />
+                </div>
+                <div>
+                  <h2 className="fin-panel__title">
+                    <span>{t('finance.pendingTrackerTitle', { defaultValue: 'Pending Payment Work Orders Tracker' })}</span>
+                    <span className="fin-chip fin-chip--rose">
+                      {t('finance.countCases', { count: pendingTotal, defaultValue: `${pendingTotal} Cases` })}
+                    </span>
+                  </h2>
+                  <p className="fin-panel__subtitle">
+                    {t('finance.pendingTrackerSubtitle', {
+                      defaultValue: 'Work orders with outstanding balances created in the filtered range',
+                    })}
+                  </p>
+                </div>
+              </div>
+
+              <div className="fin-table-controls">
+                <select
+                  value={pendingStatusFilter}
+                  onChange={(e) => {
+                    setPendingStatusFilter(e.target.value);
                     setPendingPage(1);
                   }}
-                  style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex' }}
+                  className="fin-status-select"
                 >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
+                  <option value="ALL">{t('workOrders.allStatuses', { defaultValue: 'All Statuses' })}</option>
+                  <option value="CREATED">{woStatusLabels.CREATED}</option>
+                  <option value="ASSIGNED">{woStatusLabels.ASSIGNED}</option>
+                  <option value="IN_PROGRESS">{woStatusLabels.IN_PROGRESS}</option>
+                  <option value="INTERNAL_VERIFICATION">{woStatusLabels.INTERNAL_VERIFICATION}</option>
+                  <option value="EXTERNAL_VERIFICATION">{woStatusLabels.EXTERNAL_VERIFICATION}</option>
+                  <option value="COMPLETED">{woStatusLabels.COMPLETED}</option>
+                  <option value="FAILED">{woStatusLabels.FAILED}</option>
+                </select>
 
-        {/* Table list */}
-        {pendingLoading ? (
-          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', height: '200px', gap: '12px' }}>
-            <div className="loading-spinner" />
-            <span style={{ color: 'var(--text-secondary)', fontSize: '0.875rem' }}>{t('finance.loadingPending', { defaultValue: 'Loading pending work orders...' })}</span>
-          </div>
-        ) : pendingWOs.length === 0 ? (
-          <div style={{ padding: '3rem 1.5rem', textAlign: 'center', border: '1px dashed var(--border)', borderRadius: '12px', color: 'var(--text-muted)' }}>
-            <Coins size={36} style={{ opacity: 0.3, marginBottom: '0.5rem' }} />
-            <p style={{ fontSize: '0.875rem', fontWeight: 500, margin: 0 }}>{t('finance.noPendingWOs', { defaultValue: 'No pending payment work orders found matching filters.' })}</p>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            
-            <div style={{ overflowX: 'auto', borderRadius: '12px', border: '1px solid var(--border)' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
-                <thead>
-                  <tr style={{ borderBottom: '1px solid var(--border)', backgroundColor: 'rgba(111, 174, 217, 0.04)' }}>
-                    <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('workOrders.folio')}</th>
-                    <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('workOrders.patient')}</th>
-                    <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('workOrders.doctorClinic', { defaultValue: 'Doctor/Clinic' })}</th>
-                    <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('common.branch')}</th>
-                    <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.quoted', { defaultValue: 'Quoted' })}</th>
-                    <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('common.paid')}</th>
-                    <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.outstanding')}</th>
-                    <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('workOrders.estDueDate', { defaultValue: 'Est. Due Date' })}</th>
-                    <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('workOrders.status', { defaultValue: 'WO Status' })}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pendingWOs.map((wo, idx) => {
-                    const statusLabels: Record<string, string> = {
-                      CREATED: t('enums.workOrderStatus.CREATED'),
-                      ASSIGNED: t('enums.workOrderStatus.ASSIGNED'),
-                      IN_PROGRESS: t('enums.workOrderStatus.IN_PROGRESS'),
-                      INTERNAL_VERIFICATION: t('enums.workOrderStatus.INTERNAL_VERIFICATION'),
-                      EXTERNAL_VERIFICATION: t('enums.workOrderStatus.EXTERNAL_VERIFICATION'),
-                      COMPLETED: t('enums.workOrderStatus.COMPLETED'),
-                      FAILED: t('enums.workOrderStatus.FAILED'),
-                      CANCELLED: t('enums.workOrderStatus.CANCELLED'),
-                    };
-
-                    let badgeColor = 'var(--text-muted)';
-                    let badgeBg = 'rgba(148, 163, 184, 0.08)';
-
-                    if (wo.status === 'COMPLETED') {
-                      badgeColor = 'var(--success)';
-                      badgeBg = 'var(--success-bg)';
-                    } else if (['IN_PROGRESS', 'ASSIGNED', 'CREATED'].includes(wo.status)) {
-                      badgeColor = 'var(--accent-primary)';
-                      badgeBg = 'rgba(111, 174, 217, 0.12)';
-                    } else if (['INTERNAL_VERIFICATION', 'EXTERNAL_VERIFICATION'].includes(wo.status)) {
-                      badgeColor = 'var(--warning)';
-                      badgeBg = 'var(--warning-bg)';
-                    } else if (wo.status === 'FAILED') {
-                      badgeColor = 'var(--danger)';
-                      badgeBg = 'var(--danger-bg)';
-                    }
-
-                    return (
-                      <tr key={wo.id} style={{ borderBottom: idx < pendingWOs.length - 1 ? '1px solid var(--border)' : 'none' }}>
-                        <td style={{ padding: '0.875rem 1rem', fontFamily: 'monospace', fontWeight: 700, color: 'var(--text-primary)' }}>
-                          {wo.folioNumber}
-                        </td>
-                        <td style={{ padding: '0.875rem 1rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                          {wo.patient}
-                        </td>
-                        <td style={{ padding: '0.875rem 1rem', color: 'var(--text-primary)' }}>
-                          <div style={{ fontWeight: 500 }}>{wo.doctorName}</div>
-                          {wo.clinicName && <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{wo.clinicName}</div>}
-                        </td>
-                        <td style={{ padding: '0.875rem 1rem', color: 'var(--text-secondary)' }}>
-                          {wo.branchName}
-                        </td>
-                        <td style={{ padding: '0.875rem 1rem', color: 'var(--text-primary)', fontWeight: 600 }}>
-                          {formatCurrency(wo.totalQuote)}
-                        </td>
-                        <td style={{ padding: '0.875rem 1rem', color: 'var(--success)', fontWeight: 600 }}>
-                          {formatCurrency(wo.initialPayment)}
-                        </td>
-                        <td style={{ padding: '0.875rem 1rem', color: 'var(--danger)', fontWeight: 700 }}>
-                          {formatCurrency(wo.outstandingAmount)}
-                        </td>
-                        <td style={{ padding: '0.875rem 1rem', color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>
-                          {appFormatDate(wo.dueDate, {
-                            day: 'numeric',
-                            month: 'short',
-                            year: 'numeric',
-                          })}
-                        </td>
-                        <td style={{ padding: '0.875rem 1rem' }}>
-                          <span style={{
-                            padding: '2px 8px',
-                            borderRadius: '100px',
-                            backgroundColor: badgeBg,
-                            color: badgeColor,
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                            display: 'inline-block',
-                          }}>
-                            {statusLabels[wo.status] || wo.status}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Pagination controls */}
-            {pendingTotal > pendingLimit && (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', marginTop: '0.5rem', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', justifySelf: 'start' }}>
-                  {t('finance.showingPendingRange', { start: ((pendingPage - 1) * pendingLimit) + 1, end: Math.min(pendingPage * pendingLimit, pendingTotal), total: pendingTotal, defaultValue: `Showing ${((pendingPage - 1) * pendingLimit) + 1} to ${Math.min(pendingPage * pendingLimit, pendingTotal)} of ${pendingTotal} pending work orders` })}
-                </span>
-                
-                <div style={{ display: 'flex', gap: '0.25rem', justifySelf: 'center' }}>
-                  <button
-                    disabled={pendingPage === 1}
-                    onClick={() => setPendingPage(p => Math.max(1, p - 1))}
-                    style={{
-                      border: '1px solid var(--border)',
-                      borderRadius: '6px',
-                      padding: '4px 8px',
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--text-primary)',
-                      cursor: pendingPage === 1 ? 'not-allowed' : 'pointer',
-                      opacity: pendingPage === 1 ? 0.5 : 1,
-                      display: 'flex',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <ChevronLeft size={16} />
-                  </button>
-                  {[...Array(Math.ceil(pendingTotal / pendingLimit))].map((_, idx) => {
-                    const pageNum = idx + 1;
-                    const isCur = pageNum === pendingPage;
-                    return (
-                      <button
-                        key={pageNum}
-                        onClick={() => setPendingPage(pageNum)}
-                        style={{
-                          border: isCur ? '1.5px solid var(--accent-primary)' : '1px solid var(--border)',
-                          borderRadius: '6px',
-                          padding: '4px 10px',
-                          backgroundColor: isCur ? 'var(--accent-primary)' : 'var(--bg-surface)',
-                          color: isCur ? '#fff' : 'var(--text-primary)',
-                          fontWeight: 600,
-                          fontSize: '0.8125rem',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {pageNum}
-                      </button>
-                    );
-                  })}
-                  <button
-                    disabled={pendingPage >= Math.ceil(pendingTotal / pendingLimit)}
-                    onClick={() => setPendingPage(p => Math.min(Math.ceil(pendingTotal / pendingLimit), p + 1))}
-                    style={{
-                      border: '1px solid var(--border)',
-                      borderRadius: '6px',
-                      padding: '4px 8px',
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--text-primary)',
-                      cursor: pendingPage >= Math.ceil(pendingTotal / pendingLimit) ? 'not-allowed' : 'pointer',
-                      opacity: pendingPage >= Math.ceil(pendingTotal / pendingLimit) ? 0.5 : 1,
-                      display: 'flex',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <ChevronRight size={16} />
-                  </button>
+                <div className="fin-search-box">
+                  <Search size={15} className="fin-search-box__icon" />
+                  <input
+                    type="text"
+                    className="fin-search-box__input"
+                    placeholder={t('finance.searchPendingPlaceholder', {
+                      defaultValue: 'Search by Patient, Doctor or Folio...',
+                    })}
+                    value={pendingSearch}
+                    onChange={handleSearchChange}
+                  />
+                  {pendingSearch && (
+                    <button
+                      type="button"
+                      className="fin-search-box__clear"
+                      onClick={() => {
+                        setPendingSearch('');
+                        setPendingPage(1);
+                      }}
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
                 </div>
-                <div style={{ justifySelf: 'end' }} />
+              </div>
+            </div>
+
+            {pendingLoading ? (
+              <div className="fin-empty-box">
+                <Loader2 size={28} className="spinner" style={{ color: '#2563EB' }} />
+                <p>{t('finance.loadingPending', { defaultValue: 'Loading pending work orders...' })}</p>
+              </div>
+            ) : pendingWOs.length === 0 ? (
+              <div className="fin-empty-box">
+                <Coins size={32} style={{ opacity: 0.35 }} />
+                <h4>{t('finance.noPendingWOs', { defaultValue: 'No pending payment work orders found matching filters.' })}</h4>
+              </div>
+            ) : (
+              <div className="data-table-wrap">
+                <div className="data-table-scroll">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>{t('workOrders.folio')}</th>
+                        <th>{t('workOrders.patient')}</th>
+                        <th>{t('workOrders.doctorClinic', { defaultValue: 'Doctor/Clinic' })}</th>
+                        <th>{t('common.branch')}</th>
+                        <th>{t('finance.quoted', { defaultValue: 'Quoted' })}</th>
+                        <th>{t('common.paid')}</th>
+                        <th>{t('finance.outstanding')}</th>
+                        <th>{t('workOrders.estDueDate', { defaultValue: 'Est. Due Date' })}</th>
+                        <th>{t('workOrders.status', { defaultValue: 'WO Status' })}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pendingWOs.map((wo) => {
+                        const badgeStyle = WO_STATUS_BADGE_MAP[wo.status] || WO_STATUS_BADGE_MAP.CREATED;
+                        return (
+                          <tr key={wo.id}>
+                            <td>
+                              <div className="cell-primary">
+                                <div className="cell-avatar">
+                                  <FileText size={14} />
+                                </div>
+                                <span
+                                  className="cell-primary__name"
+                                  style={{ fontFamily: 'monospace', fontWeight: 700, letterSpacing: '0.03em' }}
+                                >
+                                  {wo.folioNumber}
+                                </span>
+                              </div>
+                            </td>
+                            <td>
+                              <span className="cell-primary__name">{wo.patient}</span>
+                            </td>
+                            <td>
+                              <div className="cell-user">
+                                <span className="cell-user__name">{wo.doctorName}</span>
+                                {wo.clinicName && <span className="cell-primary__meta">{wo.clinicName}</span>}
+                              </div>
+                            </td>
+                            <td>
+                              <span className="cell-branch">{wo.branchName}</span>
+                            </td>
+                            <td style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                              {formatCurrency(wo.totalQuote)}
+                            </td>
+                            <td style={{ color: 'var(--success)', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                              {formatCurrency(wo.initialPayment)}
+                            </td>
+                            <td style={{ color: 'var(--danger)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                              {formatCurrency(wo.outstandingAmount)}
+                            </td>
+                            <td>
+                              <span className="cell-date">
+                                {appFormatDate(wo.dueDate, {
+                                  day: 'numeric',
+                                  month: 'short',
+                                  year: 'numeric',
+                                })}
+                              </span>
+                            </td>
+                            <td>
+                              <span
+                                className="wo-status-badge"
+                                style={{ backgroundColor: badgeStyle.bg, color: badgeStyle.color }}
+                              >
+                                <span
+                                  style={{
+                                    width: '6px',
+                                    height: '6px',
+                                    borderRadius: '50%',
+                                    backgroundColor: badgeStyle.dot,
+                                  }}
+                                />
+                                {woStatusLabels[wo.status] || wo.status}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <Pagination
+                  currentPage={pendingPage - 1}
+                  totalItems={pendingTotal}
+                  pageSize={pendingLimit}
+                  onPageChange={(pageZero) => setPendingPage(pageZero + 1)}
+                />
               </div>
             )}
-
-          </div>
-        )}
-      </div>
+          </section>
         </>
       )}
 
-      {/* DOCTOR & CLINIC BALANCES TAB */}
+      {/* ═══════════════════════════════════════════════════════════
+          TAB 2: DOCTOR & CLINIC BALANCES (WO TABLE + MODAL STYLE)
+         ═══════════════════════════════════════════════════════════ */}
       {activeFinanceTab === 'DOCTOR_BALANCES' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
-          
-          {/* Doctor Balances KPI Summary Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '1.25rem' }}>
-            {/* Card 1: Total Quoted */}
-            <div style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '16px',
-              padding: '1.25rem',
-              boxShadow: 'var(--shadow-sm)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '1rem',
-            }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                backgroundColor: 'rgba(111, 174, 217, 0.12)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--accent-primary)',
-              }}>
-                <TrendingUp size={24} />
-              </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+        <>
+          {/* 4 KPI Cards */}
+          <div className="fin-kpi-grid fin-kpi-grid--4">
+            <div className="fin-kpi-card">
+              <div className="fin-kpi-card__top">
+                <span className="fin-kpi-card__label">
                   {t('finance.quotedRevenue', { defaultValue: 'Quoted (Revenue)' })}
                 </span>
-                <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--text-heading)', margin: '2px 0 0 0' }}>
+                <div className="fin-kpi-card__icon fin-kpi-card__icon--blue">
+                  <TrendingUp size={15} />
+                </div>
+              </div>
+              <div className="fin-kpi-card__mid">
+                <span className="fin-kpi-card__value">
                   {formatCurrency(doctorBalancesSummary?.totalQuoted || 0)}
-                </h3>
+                </span>
+              </div>
+              <div className="fin-kpi-card__footer">
+                <span>{t('finance.allDoctors', { defaultValue: 'All Doctors' })}</span>
+                <strong>{doctorBalancesSummary?.totalDoctors || 0}</strong>
               </div>
             </div>
 
-            {/* Card 2: Total Collected */}
-            <div style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '16px',
-              padding: '1.25rem',
-              boxShadow: 'var(--shadow-sm)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '1rem',
-            }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                backgroundColor: 'var(--success-bg)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--success)',
-              }}>
-                <Coins size={24} />
-              </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <div className="fin-kpi-card">
+              <div className="fin-kpi-card__top">
+                <span className="fin-kpi-card__label">
                   {t('finance.totalCollected', { defaultValue: 'Total Collected' })}
                 </span>
-                <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--text-heading)', margin: '2px 0 0 0' }}>
+                <div className="fin-kpi-card__icon fin-kpi-card__icon--emerald">
+                  <Coins size={15} />
+                </div>
+              </div>
+              <div className="fin-kpi-card__mid">
+                <span className="fin-kpi-card__value">
                   {formatCurrency(doctorBalancesSummary?.totalPaid || 0)}
-                </h3>
+                </span>
+              </div>
+              <div className="fin-kpi-card__footer">
+                <span className="fin-chip fin-chip--emerald">
+                  {t('finance.collectionShare', {
+                    pct: docBalancesCollectedPct.toFixed(1),
+                    defaultValue: `${docBalancesCollectedPct.toFixed(1)}% collected`,
+                  })}
+                </span>
               </div>
             </div>
 
-            {/* Card 3: Total Outstanding */}
-            <div style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '16px',
-              padding: '1.25rem',
-              boxShadow: 'var(--shadow-sm)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '1rem',
-            }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--danger)',
-              }}>
-                <AlertCircle size={24} />
-              </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <div className="fin-kpi-card">
+              <div className="fin-kpi-card__top">
+                <span className="fin-kpi-card__label">
                   {t('finance.totalOutstandingBal', { defaultValue: 'Total Outstanding Balance' })}
                 </span>
-                <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--danger)', margin: '2px 0 0 0' }}>
+                <div className="fin-kpi-card__icon fin-kpi-card__icon--rose">
+                  <AlertCircle size={15} />
+                </div>
+              </div>
+              <div className="fin-kpi-card__mid">
+                <span className="fin-kpi-card__value fin-kpi-card__value--danger">
                   {formatCurrency(doctorBalancesSummary?.totalOutstanding || 0)}
-                </h3>
+                </span>
+              </div>
+              <div className="fin-kpi-card__footer">
+                <span className="fin-chip fin-chip--rose">
+                  {t('finance.doctorsWithPendingChip', {
+                    count: doctorBalancesSummary?.totalDoctorsWithPending || 0,
+                    defaultValue: `${doctorBalancesSummary?.totalDoctorsWithPending || 0} with pending`,
+                  })}
+                </span>
               </div>
             </div>
 
-            {/* Card 4: Completed WO Outstanding Amount */}
-            <div style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '16px',
-              padding: '1.25rem',
-              boxShadow: 'var(--shadow-sm)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '1rem',
-            }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                backgroundColor: 'rgba(245, 158, 11, 0.1)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#D97706',
-              }}>
-                <CheckCircle2 size={24} />
-              </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <div className="fin-kpi-card">
+              <div className="fin-kpi-card__top">
+                <span className="fin-kpi-card__label">
                   {t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}
                 </span>
-                <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: (doctorBalancesSummary?.totalCompletedOutstanding || 0) > 0 ? '#D97706' : 'var(--text-heading)', margin: '2px 0 0 0' }}>
+                <div className="fin-kpi-card__icon fin-kpi-card__icon--amber">
+                  <CheckCircle2 size={15} />
+                </div>
+              </div>
+              <div className="fin-kpi-card__mid">
+                <span
+                  className={`fin-kpi-card__value ${
+                    (doctorBalancesSummary?.totalCompletedOutstanding || 0) > 0 ? 'fin-kpi-card__value--amber' : ''
+                  }`}
+                >
                   {formatCurrency(doctorBalancesSummary?.totalCompletedOutstanding || 0)}
-                </h3>
+                </span>
+              </div>
+              <div className="fin-kpi-card__footer">
+                <span>{t('finance.completedReadyToCollect', { defaultValue: 'Ready for collection' })}</span>
+                <strong>{docBalancesCompletedSharePct.toFixed(1)}%</strong>
               </div>
             </div>
           </div>
 
-          {/* Doctor & Clinic Accounts Receivable Table */}
-          <div style={{
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border)',
-            borderRadius: '20px',
-            padding: '1.5rem',
-            boxShadow: 'var(--shadow-md)',
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
-              <div>
-                <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-heading)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Users size={20} style={{ color: 'var(--accent-primary)' }} />
-                  <span>{t('finance.doctorBalances', { defaultValue: 'Doctor & Clinic Balances' })}</span>
-                </h3>
-                <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: '2px', margin: 0 }}>
-                  {t('finance.doctorBalancesSubtitle', { defaultValue: 'Accounts receivable and pending payment balances by doctor & clinic' })}
-                </p>
+          {/* Doctor Balances Table Panel */}
+          <section className="fin-panel">
+            <div className="fin-panel__header">
+              <div className="fin-panel__title-wrap">
+                <div className="fin-panel__icon fin-panel__icon--blue">
+                  <Users size={17} />
+                </div>
+                <div>
+                  <h2 className="fin-panel__title">
+                    <span>{t('finance.doctorBalances', { defaultValue: 'Doctor & Clinic Balances' })}</span>
+                    <span className="fin-chip fin-chip--blue">{doctorBalances.length}</span>
+                  </h2>
+                  <p className="fin-panel__subtitle">
+                    {t('finance.doctorBalancesSubtitle', {
+                      defaultValue: 'Accounts receivable and pending payment balances by doctor & clinic',
+                    })}
+                  </p>
+                </div>
               </div>
 
-              {/* Search and Filters */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                <div style={{ position: 'relative', width: '280px' }}>
-                  <span style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', display: 'flex' }}>
-                    <Search size={16} />
-                  </span>
+              <div className="fin-table-controls">
+                <div className="fin-search-box">
+                  <Search size={15} className="fin-search-box__icon" />
                   <input
                     type="text"
+                    className="fin-search-box__input"
                     placeholder={t('finance.searchDoctorOrClinic', { defaultValue: 'Search doctor or clinic...' })}
                     value={doctorBalancesSearch}
                     onChange={(e) => setDoctorBalancesSearch(e.target.value)}
-                    className="form-input"
-                    style={{ paddingLeft: '2.25rem', borderRadius: '8px', fontSize: '0.875rem', width: '100%', height: '38px' }}
                   />
                   {doctorBalancesSearch && (
                     <button
+                      type="button"
+                      className="fin-search-box__clear"
                       onClick={() => setDoctorBalancesSearch('')}
-                      style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex' }}
                     >
                       <X size={14} />
                     </button>
                   )}
                 </div>
 
-                {/* Only with Pending Toggle */}
                 <button
-                  className={`btn ${onlyWithPendingFilter ? 'btn--primary' : 'btn--secondary'}`}
-                  onClick={() => setOnlyWithPendingFilter(!onlyWithPendingFilter)}
-                  style={{ height: '38px', fontSize: '0.8125rem', fontWeight: 600, borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+                  type="button"
+                  onClick={() => setOnlyWithPendingFilter((prev) => !prev)}
+                  className={`fin-pending-toggle ${onlyWithPendingFilter ? 'fin-pending-toggle--active' : ''}`}
                 >
                   <Coins size={15} />
                   <span>{t('finance.onlyWithPending', { defaultValue: 'Only with Pending Balance' })}</span>
@@ -2265,935 +1820,912 @@ export function FinancePage() {
               </div>
             </div>
 
-            {/* Table */}
             {doctorBalancesLoading ? (
-              <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', height: '220px', gap: '12px' }}>
-                <div className="loading-spinner" />
-                <span style={{ color: 'var(--text-secondary)', fontSize: '0.875rem' }}>{t('common.loading')}</span>
+              <div className="fin-empty-box">
+                <Loader2 size={28} className="spinner" style={{ color: '#2563EB' }} />
+                <p>{t('common.loading')}</p>
               </div>
             ) : doctorBalances.length === 0 ? (
-              <div style={{ padding: '3rem 1.5rem', textAlign: 'center', border: '1px dashed var(--border)', borderRadius: '12px', color: 'var(--text-muted)' }}>
-                <Users size={36} style={{ opacity: 0.3, marginBottom: '0.5rem' }} />
-                <p style={{ fontSize: '0.875rem', fontWeight: 500, margin: 0 }}>
-                  {t('finance.noDoctorBalancesFound', { defaultValue: 'No doctor balance records found matching filters.' })}
-                </p>
+              <div className="fin-empty-box">
+                <Users size={32} style={{ opacity: 0.35 }} />
+                <h4>
+                  {t('finance.noDoctorBalancesFound', {
+                    defaultValue: 'No doctor balance records found matching filters.',
+                  })}
+                </h4>
               </div>
             ) : (
-              <div style={{ overflowX: 'auto', borderRadius: '12px', border: '1px solid var(--border)' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
-                  <thead>
-                    <tr style={{ borderBottom: '1px solid var(--border)', backgroundColor: 'rgba(111, 174, 217, 0.04)' }}>
-                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('workOrders.doctor')}</th>
-                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('doctors.clinic')}</th>
-                      {user?.role === 'OWNER' && (
-                        <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('common.branch')}</th>
-                      )}
-                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'center' }}>{t('finance.totalOrders', { defaultValue: 'Total Orders' })}</th>
-                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.quoted')}</th>
-                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.collected')}</th>
-                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.totalOutstanding', { defaultValue: 'Total Outstanding' })}</th>
-                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}</th>
-                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'center' }}>{t('common.status')}</th>
-                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right' }}>{t('common.actions')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {paginatedDoctorBalances.map((doc, idx) => {
-                      const hasBalance = doc.pendingBalance > 0;
-                      return (
-                        <tr key={doc.doctorId} style={{ borderBottom: idx < paginatedDoctorBalances.length - 1 ? '1px solid var(--border)' : 'none' }}>
-                          <td style={{ padding: '0.875rem 1rem' }}>
-                            <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{doc.doctorName}</div>
-                            {doc.phone && <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{doc.phone}</div>}
-                          </td>
-                          <td style={{ padding: '0.875rem 1rem', color: 'var(--text-secondary)' }}>
-                            {doc.clinicName ? (
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                                <Building2 size={14} style={{ color: 'var(--text-muted)' }} />
-                                <span>{doc.clinicName}</span>
+              <div className="data-table-wrap">
+                <div className="data-table-scroll">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>{t('workOrders.doctor')}</th>
+                        <th>{t('doctors.clinic')}</th>
+                        {user?.role === 'OWNER' && <th>{t('common.branch')}</th>}
+                        <th style={{ textAlign: 'center' }}>{t('finance.totalOrders', { defaultValue: 'Total Orders' })}</th>
+                        <th>{t('finance.quoted')}</th>
+                        <th>{t('finance.collected')}</th>
+                        <th>{t('finance.totalOutstanding', { defaultValue: 'Total Outstanding' })}</th>
+                        <th>{t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}</th>
+                        <th style={{ textAlign: 'center' }}>{t('common.status')}</th>
+                        <th style={{ textAlign: 'right' }}>{t('common.actions')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {paginatedDoctorBalances.map((doc) => {
+                        const hasBalance = doc.pendingBalance > 0;
+                        return (
+                          <tr key={doc.doctorId}>
+                            <td>
+                              <div className="cell-primary">
+                                <div className="cell-avatar">{getInitials(doc.doctorName)}</div>
+                                <div>
+                                  <span className="cell-primary__name">{doc.doctorName}</span>
+                                  {doc.phone && <span className="cell-primary__meta">{doc.phone}</span>}
+                                </div>
                               </div>
-                            ) : (
-                              <span className="text-muted">—</span>
-                            )}
-                          </td>
-                          {user?.role === 'OWNER' && (
-                            <td style={{ padding: '0.875rem 1rem', color: 'var(--text-secondary)' }}>
-                              {doc.branchName}
                             </td>
-                          )}
-                          <td style={{ padding: '0.875rem 1rem', textAlign: 'center' }}>
-                            <span style={{
-                              padding: '2px 8px',
-                              borderRadius: '6px',
-                              backgroundColor: 'rgba(148, 163, 184, 0.1)',
-                              fontSize: '0.75rem',
-                              fontWeight: 600,
-                              color: 'var(--text-primary)',
-                            }}>
-                              {doc.totalOrders}
-                            </span>
-                          </td>
-                          <td style={{ padding: '0.875rem 1rem', color: 'var(--text-primary)', fontWeight: 600 }}>
-                            {formatCurrency(doc.totalQuoted)}
-                          </td>
-                          <td style={{ padding: '0.875rem 1rem', color: 'var(--success)', fontWeight: 600 }}>
-                            {formatCurrency(doc.totalPaid)}
-                          </td>
-                          <td style={{ padding: '0.875rem 1rem', fontWeight: 800, fontSize: '0.9375rem', color: hasBalance ? 'var(--danger)' : 'var(--success)' }}>
-                            {hasBalance ? formatCurrency(doc.pendingBalance) : formatCurrency(0)}
-                          </td>
-                          <td style={{ padding: '0.875rem 1rem', fontWeight: 700, fontSize: '0.9375rem', color: (doc.completedOutstanding || 0) > 0 ? '#D97706' : 'var(--text-muted)' }}>
-                            {formatCurrency(doc.completedOutstanding || 0)}
-                          </td>
-                          <td style={{ padding: '0.875rem 1rem', textAlign: 'center' }}>
-                            {hasBalance ? (
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                padding: '3px 8px',
-                                borderRadius: '6px',
-                                fontSize: '0.75rem',
-                                fontWeight: 700,
-                                color: '#D97706',
-                                backgroundColor: 'rgba(245, 158, 11, 0.1)',
-                                border: '1px solid rgba(245, 158, 11, 0.2)',
-                                whiteSpace: 'nowrap',
-                              }}>
-                                {doc.unpaidOrdersCount} {t('workOrders.pending')}
-                              </span>
-                            ) : (
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                padding: '3px 8px',
-                                borderRadius: '6px',
-                                fontSize: '0.75rem',
-                                fontWeight: 700,
-                                color: 'var(--success)',
-                                backgroundColor: 'var(--success-bg)',
-                                border: '1px solid rgba(16, 185, 129, 0.2)',
-                                whiteSpace: 'nowrap',
-                              }}>
-                                <Check size={12} strokeWidth={2.5} />
-                                {t('financePage.settled', { defaultValue: 'Settled' })}
-                              </span>
+                            <td>
+                              {doc.clinicName ? (
+                                <span className="cell-branch" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                  <Building2 size={13} style={{ color: 'var(--text-muted)' }} />
+                                  <span>{doc.clinicName}</span>
+                                </span>
+                              ) : (
+                                <span className="text-muted">—</span>
+                              )}
+                            </td>
+                            {user?.role === 'OWNER' && (
+                              <td>
+                                <span className="cell-branch">{doc.branchName}</span>
+                              </td>
                             )}
-                          </td>
-                          <td style={{ padding: '0.875rem 1rem', textAlign: 'right' }}>
-                            <button
-                              className="btn btn--outline btn--sm"
-                              onClick={() => {
-                                setSelectedDoctorStatement(doc);
-                                setStatementTab(doc.pendingBalance > 0 ? 'UNPAID' : 'ALL');
+                            <td style={{ textAlign: 'center' }}>
+                              <span className="fin-chip fin-chip--blue">{doc.totalOrders}</span>
+                            </td>
+                            <td style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                              {formatCurrency(doc.totalQuoted)}
+                            </td>
+                            <td style={{ color: 'var(--success)', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                              {formatCurrency(doc.totalPaid)}
+                            </td>
+                            <td
+                              style={{
+                                fontWeight: 800,
+                                fontVariantNumeric: 'tabular-nums',
+                                color: hasBalance ? 'var(--danger)' : 'var(--success)',
                               }}
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                             >
-                              <FileText size={14} />
-                              <span>{t('finance.viewStatement', { defaultValue: 'View Orders' })}</span>
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                  {/* Dynamic Subtotal Row (Recalculates on Search & Filters) */}
-                  <tfoot style={{ borderTop: '2px solid var(--border)', backgroundColor: 'rgba(111, 174, 217, 0.04)', fontWeight: 700 }}>
-                    <tr>
-                      <td style={{ padding: '0.875rem 1rem', color: 'var(--text-heading)' }}>
-                        {t('finance.subtotal')}{doctorBalancesSearch ? ` (${t('finance.filteredSubtotal', { count: doctorBalances.length })})` : ''}
-                      </td>
-                      <td style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)' }}>—</td>
-                      {user?.role === 'OWNER' && <td style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)' }}>—</td>}
-                      <td style={{ padding: '0.875rem 1rem', textAlign: 'center' }}>
-                        <span style={{
-                          padding: '2px 8px',
-                          borderRadius: '6px',
-                          backgroundColor: 'rgba(148, 163, 184, 0.15)',
-                          fontSize: '0.75rem',
-                          fontWeight: 700,
-                          color: 'var(--text-primary)',
-                        }}>
-                          {doctorBalancesSubtotal.totalOrders}
-                        </span>
-                      </td>
-                      <td style={{ padding: '0.875rem 1rem', color: 'var(--text-heading)', fontWeight: 800 }}>
-                        {formatCurrency(doctorBalancesSubtotal.totalQuoted)}
-                      </td>
-                      <td style={{ padding: '0.875rem 1rem', color: 'var(--success)', fontWeight: 800 }}>
-                        {formatCurrency(doctorBalancesSubtotal.totalPaid)}
-                      </td>
-                      <td style={{ padding: '0.875rem 1rem', color: doctorBalancesSubtotal.totalOutstanding > 0 ? 'var(--danger)' : 'var(--success)', fontWeight: 800, fontSize: '0.9375rem' }}>
-                        {formatCurrency(doctorBalancesSubtotal.totalOutstanding)}
-                      </td>
-                      <td style={{ padding: '0.875rem 1rem', color: doctorBalancesSubtotal.totalCompletedOutstanding > 0 ? '#D97706' : 'var(--text-muted)', fontWeight: 800, fontSize: '0.9375rem' }}>
-                        {formatCurrency(doctorBalancesSubtotal.totalCompletedOutstanding)}
-                      </td>
-                      <td style={{ padding: '0.875rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }}>—</td>
-                      <td style={{ padding: '0.875rem 1rem', textAlign: 'right', color: 'var(--text-muted)' }}>—</td>
-                    </tr>
-                  </tfoot>
-                </table>
+                              {formatCurrency(hasBalance ? doc.pendingBalance : 0)}
+                            </td>
+                            <td
+                              style={{
+                                fontWeight: 700,
+                                fontVariantNumeric: 'tabular-nums',
+                                color: (doc.completedOutstanding || 0) > 0 ? '#D97706' : 'var(--text-muted)',
+                              }}
+                            >
+                              {formatCurrency(doc.completedOutstanding || 0)}
+                            </td>
+                            <td style={{ textAlign: 'center' }}>
+                              {hasBalance ? (
+                                <span
+                                  className="wo-status-badge"
+                                  style={{ backgroundColor: 'rgba(245, 158, 11, 0.12)', color: '#D97706' }}
+                                >
+                                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#F59E0B' }} />
+                                  {doc.unpaidOrdersCount} {t('workOrders.pending')}
+                                </span>
+                              ) : (
+                                <span
+                                  className="wo-status-badge"
+                                  style={{ backgroundColor: 'var(--success-bg)', color: 'var(--success)' }}
+                                >
+                                  <Check size={12} strokeWidth={2.5} />
+                                  {t('financePage.settled', { defaultValue: 'Settled' })}
+                                </span>
+                              )}
+                            </td>
+                            <td style={{ textAlign: 'right' }}>
+                              <button
+                                type="button"
+                                className="btn-action btn-action--view"
+                                onClick={() => {
+                                  setSelectedDoctorStatement(doc);
+                                  setStatementTab(doc.pendingBalance > 0 ? 'UNPAID' : 'ALL');
+                                }}
+                              >
+                                <FileText size={14} />
+                                <span>{t('finance.viewStatement', { defaultValue: 'View Orders' })}</span>
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr className="fin-table-subtotal">
+                        <td>
+                          {t('finance.subtotal')}
+                          {doctorBalancesSearch
+                            ? ` (${t('finance.filteredSubtotal', { count: doctorBalances.length })})`
+                            : ''}
+                        </td>
+                        <td className="text-muted">—</td>
+                        {user?.role === 'OWNER' && <td className="text-muted">—</td>}
+                        <td style={{ textAlign: 'center' }}>
+                          <span className="fin-chip fin-chip--blue">{doctorBalancesSubtotal.totalOrders}</span>
+                        </td>
+                        <td style={{ fontVariantNumeric: 'tabular-nums' }}>
+                          {formatCurrency(doctorBalancesSubtotal.totalQuoted)}
+                        </td>
+                        <td style={{ color: 'var(--success)', fontVariantNumeric: 'tabular-nums' }}>
+                          {formatCurrency(doctorBalancesSubtotal.totalPaid)}
+                        </td>
+                        <td
+                          style={{
+                            color: doctorBalancesSubtotal.totalOutstanding > 0 ? 'var(--danger)' : 'var(--success)',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {formatCurrency(doctorBalancesSubtotal.totalOutstanding)}
+                        </td>
+                        <td
+                          style={{
+                            color:
+                              doctorBalancesSubtotal.totalCompletedOutstanding > 0 ? '#D97706' : 'var(--text-muted)',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {formatCurrency(doctorBalancesSubtotal.totalCompletedOutstanding)}
+                        </td>
+                        <td style={{ textAlign: 'center' }} className="text-muted">—</td>
+                        <td style={{ textAlign: 'right' }} className="text-muted">—</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+
+                <Pagination
+                  currentPage={docBalancesPage}
+                  totalItems={doctorBalances.length}
+                  pageSize={DOC_BALANCES_PAGE_SIZE}
+                  onPageChange={setDocBalancesPage}
+                />
               </div>
             )}
-
-            {/* Pagination for Doctor Balances */}
-            <div style={{ marginTop: '1rem' }}>
-              <Pagination
-                currentPage={docBalancesPage}
-                totalItems={doctorBalances.length}
-                pageSize={DOC_BALANCES_PAGE_SIZE}
-                onPageChange={setDocBalancesPage}
-              />
-            </div>
-          </div>
-        </div>
+          </section>
+        </>
       )}
 
-      {/* DOCTOR LISTS TAB */}
+      {/* ═══════════════════════════════════════════════════════════
+          TAB 3: DOCTOR LISTS (WO TABLE + MODAL STYLE)
+         ═══════════════════════════════════════════════════════════ */}
       {activeFinanceTab === 'DOCTOR_LISTS' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
-          
-          {/* Doctor Lists KPI Summary Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.25rem' }}>
-            {/* Card 1: Total Quoted */}
-            <div style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '16px',
-              padding: '1.25rem',
-              boxShadow: 'var(--shadow-sm)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '1rem',
-            }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                backgroundColor: 'rgba(111, 174, 217, 0.12)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--accent-primary)',
-              }}>
-                <TrendingUp size={24} />
-              </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+        <>
+          {/* 4 KPI Cards */}
+          <div className="fin-kpi-grid fin-kpi-grid--4">
+            <div className="fin-kpi-card">
+              <div className="fin-kpi-card__top">
+                <span className="fin-kpi-card__label">
                   {t('finance.quotedRevenue', { defaultValue: 'Quoted (Revenue)' })}
                 </span>
-                <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--text-heading)', margin: '2px 0 0 0' }}>
-                  {formatCurrency(doctorListsSummary.totalQuoted)}
-                </h3>
+                <div className="fin-kpi-card__icon fin-kpi-card__icon--blue">
+                  <TrendingUp size={15} />
+                </div>
+              </div>
+              <div className="fin-kpi-card__mid">
+                <span className="fin-kpi-card__value">{formatCurrency(doctorListsSummary.totalQuoted)}</span>
+              </div>
+              <div className="fin-kpi-card__footer">
+                <span>{t('finance.doctorLists', { defaultValue: 'Doctor Lists' })}</span>
+                <strong>{doctorListsSummary.totalLists}</strong>
               </div>
             </div>
 
-            {/* Card 2: Total Collected */}
-            <div style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '16px',
-              padding: '1.25rem',
-              boxShadow: 'var(--shadow-sm)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '1rem',
-            }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                backgroundColor: 'var(--success-bg)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--success)',
-              }}>
-                <Coins size={24} />
-              </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <div className="fin-kpi-card">
+              <div className="fin-kpi-card__top">
+                <span className="fin-kpi-card__label">
                   {t('finance.totalCollected', { defaultValue: 'Total Collected' })}
                 </span>
-                <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--text-heading)', margin: '2px 0 0 0' }}>
-                  {formatCurrency(doctorListsSummary.totalPaid)}
-                </h3>
+                <div className="fin-kpi-card__icon fin-kpi-card__icon--emerald">
+                  <Coins size={15} />
+                </div>
+              </div>
+              <div className="fin-kpi-card__mid">
+                <span className="fin-kpi-card__value">{formatCurrency(doctorListsSummary.totalPaid)}</span>
+              </div>
+              <div className="fin-kpi-card__footer">
+                <span className="fin-chip fin-chip--emerald">
+                  {t('finance.collectionShare', {
+                    pct: docListsCollectedPct.toFixed(1),
+                    defaultValue: `${docListsCollectedPct.toFixed(1)}% collected`,
+                  })}
+                </span>
               </div>
             </div>
 
-            {/* Card 3: Total Outstanding */}
-            <div style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '16px',
-              padding: '1.25rem',
-              boxShadow: 'var(--shadow-sm)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '1rem',
-            }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--danger)',
-              }}>
-                <AlertCircle size={24} />
-              </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <div className="fin-kpi-card">
+              <div className="fin-kpi-card__top">
+                <span className="fin-kpi-card__label">
                   {t('finance.totalOutstandingBal', { defaultValue: 'Total Outstanding Balance' })}
                 </span>
-                <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: 'var(--danger)', margin: '2px 0 0 0' }}>
+                <div className="fin-kpi-card__icon fin-kpi-card__icon--rose">
+                  <AlertCircle size={15} />
+                </div>
+              </div>
+              <div className="fin-kpi-card__mid">
+                <span className="fin-kpi-card__value fin-kpi-card__value--danger">
                   {formatCurrency(doctorListsSummary.totalOutstanding)}
-                </h3>
+                </span>
+              </div>
+              <div className="fin-kpi-card__footer">
+                <span className="fin-chip fin-chip--rose">
+                  {t('finance.listsWithPendingChip', {
+                    count: doctorListsSummary.listsWithPending,
+                    defaultValue: `${doctorListsSummary.listsWithPending} with pending`,
+                  })}
+                </span>
               </div>
             </div>
 
-            {/* Card 4: Completed WO Outstanding Amount */}
-            <div style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '16px',
-              padding: '1.25rem',
-              boxShadow: 'var(--shadow-sm)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '1rem',
-            }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                backgroundColor: 'rgba(245, 158, 11, 0.1)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#D97706',
-              }}>
-                <CheckCircle2 size={24} />
-              </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <div className="fin-kpi-card">
+              <div className="fin-kpi-card__top">
+                <span className="fin-kpi-card__label">
                   {t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}
                 </span>
-                <h3 style={{ fontSize: '1.375rem', fontWeight: 800, color: (doctorListsSummary.totalCompletedOutstanding || 0) > 0 ? '#D97706' : 'var(--text-heading)', margin: '2px 0 0 0' }}>
-                  {formatCurrency(doctorListsSummary.totalCompletedOutstanding || 0)}
-                </h3>
+                <div className="fin-kpi-card__icon fin-kpi-card__icon--amber">
+                  <CheckCircle2 size={15} />
+                </div>
+              </div>
+              <div className="fin-kpi-card__mid">
+                <span
+                  className={`fin-kpi-card__value ${
+                    doctorListsSummary.totalCompletedOutstanding > 0 ? 'fin-kpi-card__value--amber' : ''
+                  }`}
+                >
+                  {formatCurrency(doctorListsSummary.totalCompletedOutstanding)}
+                </span>
+              </div>
+              <div className="fin-kpi-card__footer">
+                <span>{t('finance.completedReadyToCollect', { defaultValue: 'Ready for collection' })}</span>
+                <strong>{docListsCompletedSharePct.toFixed(1)}%</strong>
               </div>
             </div>
           </div>
 
-          {/* Doctor Lists Accounts Receivable Table */}
-          <div style={{
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border)',
-            borderRadius: '20px',
-            padding: '1.5rem',
-            boxShadow: 'var(--shadow-md)',
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
-              <div>
-                <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-heading)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <ListFilter size={20} style={{ color: 'var(--accent-primary)' }} />
-                  <span>{t('finance.doctorLists', { defaultValue: 'Doctor Lists' })}</span>
-                </h3>
-                <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: '2px', margin: 0 }}>
-                  {t('finance.doctorListsSubtitle', { defaultValue: 'Financial report and balance summaries grouped by doctor lists' })}
-                </p>
+          {/* Doctor Lists Table Panel */}
+          <section className="fin-panel">
+            <div className="fin-panel__header">
+              <div className="fin-panel__title-wrap">
+                <div className="fin-panel__icon fin-panel__icon--violet">
+                  <ListFilter size={17} />
+                </div>
+                <div>
+                  <h2 className="fin-panel__title">
+                    <span>{t('finance.doctorLists', { defaultValue: 'Doctor Lists' })}</span>
+                    <span className="fin-chip fin-chip--violet">{filteredDoctorLists.length}</span>
+                  </h2>
+                  <p className="fin-panel__subtitle">
+                    {t('finance.doctorListsSubtitle', {
+                      defaultValue: 'Financial report and balance summaries grouped by doctor lists',
+                    })}
+                  </p>
+                </div>
               </div>
 
-              {/* Search */}
-              <div style={{ position: 'relative', width: '280px' }}>
-                <span style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', display: 'flex' }}>
-                  <Search size={16} />
-                </span>
-                <input
-                  type="text"
-                  placeholder={t('finance.searchDoctorLists', { defaultValue: 'Search doctor lists...' })}
-                  value={doctorListsSearch}
-                  onChange={(e) => setDoctorListsSearch(e.target.value)}
-                  className="form-input"
-                  style={{ paddingLeft: '2.25rem', borderRadius: '8px', fontSize: '0.875rem', width: '100%', height: '38px' }}
-                />
-                {doctorListsSearch && (
-                  <button
-                    onClick={() => setDoctorListsSearch('')}
-                    style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex' }}
-                  >
-                    <X size={14} />
-                  </button>
-                )}
+              <div className="fin-table-controls">
+                <div className="fin-search-box">
+                  <Search size={15} className="fin-search-box__icon" />
+                  <input
+                    type="text"
+                    className="fin-search-box__input"
+                    placeholder={t('finance.searchDoctorLists', { defaultValue: 'Search doctor lists...' })}
+                    value={doctorListsSearch}
+                    onChange={(e) => setDoctorListsSearch(e.target.value)}
+                  />
+                  {doctorListsSearch && (
+                    <button
+                      type="button"
+                      className="fin-search-box__clear"
+                      onClick={() => setDoctorListsSearch('')}
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* Table */}
             {doctorListsLoading ? (
-              <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', height: '220px', gap: '12px' }}>
-                <div className="loading-spinner" />
-                <span style={{ color: 'var(--text-secondary)', fontSize: '0.875rem' }}>{t('common.loading')}</span>
+              <div className="fin-empty-box">
+                <Loader2 size={28} className="spinner" style={{ color: '#2563EB' }} />
+                <p>{t('common.loading')}</p>
               </div>
             ) : filteredDoctorLists.length === 0 ? (
-              <div style={{ padding: '3rem 1.5rem', textAlign: 'center', border: '1px dashed var(--border)', borderRadius: '12px', color: 'var(--text-muted)' }}>
-                <ListFilter size={36} style={{ opacity: 0.3, marginBottom: '0.5rem' }} />
-                <p style={{ fontSize: '0.875rem', fontWeight: 500, margin: 0 }}>
-                  {t('finance.noDoctorListsFound', { defaultValue: 'No doctor lists found matching filters.' })}
-                </p>
+              <div className="fin-empty-box">
+                <ListFilter size={32} style={{ opacity: 0.35 }} />
+                <h4>
+                  {t('finance.noDoctorListsFound', {
+                    defaultValue: 'No doctor lists found matching filters.',
+                  })}
+                </h4>
               </div>
             ) : (
-              <div style={{ overflowX: 'auto', borderRadius: '12px', border: '1px solid var(--border)' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
-                  <thead>
-                    <tr style={{ borderBottom: '1px solid var(--border)', backgroundColor: 'rgba(111, 174, 217, 0.04)' }}>
-                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.listName', { defaultValue: 'List Name' })}</th>
-                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'center' }}>{t('finance.members', { defaultValue: 'Members' })}</th>
-                      {user?.role === 'OWNER' && (
-                        <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('common.branch')}</th>
-                      )}
-                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'center' }}>{t('finance.totalOrders', { defaultValue: 'Total Orders' })}</th>
-                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.quoted')}</th>
-                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.collected')}</th>
-                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.totalOutstanding', { defaultValue: 'Total Outstanding' })}</th>
-                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}</th>
-                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'center' }}>{t('common.status')}</th>
-                      <th style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right' }}>{t('common.actions')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {paginatedDoctorLists.map((list, idx) => {
-                      const hasBalance = list.totalOutstanding > 0;
-                      return (
-                        <tr key={list.id} style={{ borderBottom: idx < paginatedDoctorLists.length - 1 ? '1px solid var(--border)' : 'none' }}>
-                          <td style={{ padding: '0.875rem 1rem' }}>
-                            <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{list.name}</div>
-                            {list.description && (
-                              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', maxWidth: '280px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                {list.description}
+              <div className="data-table-wrap">
+                <div className="data-table-scroll">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>{t('finance.listName', { defaultValue: 'List Name' })}</th>
+                        <th style={{ textAlign: 'center' }}>{t('finance.members', { defaultValue: 'Members' })}</th>
+                        {user?.role === 'OWNER' && <th>{t('common.branch')}</th>}
+                        <th style={{ textAlign: 'center' }}>{t('finance.totalOrders', { defaultValue: 'Total Orders' })}</th>
+                        <th>{t('finance.quoted')}</th>
+                        <th>{t('finance.collected')}</th>
+                        <th>{t('finance.totalOutstanding', { defaultValue: 'Total Outstanding' })}</th>
+                        <th>{t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}</th>
+                        <th style={{ textAlign: 'center' }}>{t('common.status')}</th>
+                        <th style={{ textAlign: 'right' }}>{t('common.actions')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {paginatedDoctorLists.map((list) => {
+                        const hasBalance = list.totalOutstanding > 0;
+                        return (
+                          <tr key={list.id}>
+                            <td>
+                              <div className="cell-primary">
+                                <div className="cell-avatar">
+                                  <ListFilter size={15} />
+                                </div>
+                                <div style={{ minWidth: 0 }}>
+                                  <span className="cell-primary__name">{list.name}</span>
+                                  {list.description && (
+                                    <span
+                                      className="cell-primary__meta"
+                                      style={{ maxWidth: '260px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                                      title={list.description}
+                                    >
+                                      {list.description}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
+                            </td>
+                            <td style={{ textAlign: 'center' }}>
+                              <span
+                                className="fin-chip fin-chip--violet"
+                                style={{ cursor: 'help' }}
+                                title={list.memberDetails
+                                  .map((m) => `• ${m.doctorName} ${m.clinicName ? `(${m.clinicName})` : ''}`)
+                                  .join('\n')}
+                              >
+                                {list.membersCount} {t('finance.members', { defaultValue: 'Doctors' })}
+                              </span>
+                            </td>
+                            {user?.role === 'OWNER' && (
+                              <td>
+                                <span className="cell-branch">{list.branchName}</span>
+                              </td>
                             )}
-                          </td>
-                          <td style={{ padding: '0.875rem 1rem', textAlign: 'center' }}>
-                            <span
-                              title={list.memberDetails.map((m: any) => `• ${m.doctorName} ${m.clinicName ? `(${m.clinicName})` : ''}`).join('\n')}
+                            <td style={{ textAlign: 'center' }}>
+                              <span className="fin-chip fin-chip--blue">{list.totalOrders}</span>
+                            </td>
+                            <td style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                              {formatCurrency(list.totalQuoted)}
+                            </td>
+                            <td style={{ color: 'var(--success)', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                              {formatCurrency(list.totalPaid)}
+                            </td>
+                            <td
                               style={{
-                                padding: '2px 8px',
-                                borderRadius: '6px',
-                                backgroundColor: 'rgba(99, 102, 241, 0.1)',
-                                color: '#4F46E5',
-                                fontSize: '0.75rem',
-                                fontWeight: 700,
-                                cursor: 'help',
+                                fontWeight: 800,
+                                fontVariantNumeric: 'tabular-nums',
+                                color: hasBalance ? 'var(--danger)' : 'var(--success)',
                               }}
                             >
-                              {list.membersCount} {t('finance.members', { defaultValue: 'Doctors' })}
-                            </span>
-                          </td>
-                          {user?.role === 'OWNER' && (
-                            <td style={{ padding: '0.875rem 1rem', color: 'var(--text-secondary)' }}>
-                              {list.branchName}
+                              {formatCurrency(hasBalance ? list.totalOutstanding : 0)}
                             </td>
-                          )}
-                          <td style={{ padding: '0.875rem 1rem', textAlign: 'center' }}>
-                            <span style={{
-                              padding: '2px 8px',
-                              borderRadius: '6px',
-                              backgroundColor: 'rgba(148, 163, 184, 0.1)',
-                              fontSize: '0.75rem',
-                              fontWeight: 600,
-                              color: 'var(--text-primary)',
-                            }}>
-                              {list.totalOrders}
-                            </span>
-                          </td>
-                          <td style={{ padding: '0.875rem 1rem', color: 'var(--text-primary)', fontWeight: 600 }}>
-                            {formatCurrency(list.totalQuoted)}
-                          </td>
-                          <td style={{ padding: '0.875rem 1rem', color: 'var(--success)', fontWeight: 600 }}>
-                            {formatCurrency(list.totalPaid)}
-                          </td>
-                          <td style={{ padding: '0.875rem 1rem', fontWeight: 800, fontSize: '0.9375rem', color: hasBalance ? 'var(--danger)' : 'var(--success)' }}>
-                            {hasBalance ? formatCurrency(list.totalOutstanding) : formatCurrency(0)}
-                          </td>
-                          <td style={{ padding: '0.875rem 1rem', fontWeight: 700, fontSize: '0.9375rem', color: (list.totalCompletedOutstanding || 0) > 0 ? '#D97706' : 'var(--text-muted)' }}>
-                            {formatCurrency(list.totalCompletedOutstanding || 0)}
-                          </td>
-                          <td style={{ padding: '0.875rem 1rem', textAlign: 'center' }}>
-                            {hasBalance ? (
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                padding: '3px 8px',
-                                borderRadius: '6px',
-                                fontSize: '0.75rem',
+                            <td
+                              style={{
                                 fontWeight: 700,
-                                color: '#D97706',
-                                backgroundColor: 'rgba(245, 158, 11, 0.1)',
-                                border: '1px solid rgba(245, 158, 11, 0.2)',
-                                whiteSpace: 'nowrap',
-                              }}>
-                                {list.pendingDoctorsCount} {t('workOrders.pending')}
-                              </span>
-                            ) : (
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                padding: '3px 8px',
-                                borderRadius: '6px',
-                                fontSize: '0.75rem',
-                                fontWeight: 700,
-                                color: 'var(--success)',
-                                backgroundColor: 'var(--success-bg)',
-                                border: '1px solid rgba(16, 185, 129, 0.2)',
-                                whiteSpace: 'nowrap',
-                              }}>
-                                <Check size={12} strokeWidth={2.5} />
-                                {t('financePage.settled', { defaultValue: 'Settled' })}
-                              </span>
-                            )}
-                          </td>
-                          <td style={{ padding: '0.875rem 1rem', textAlign: 'right' }}>
-                            <button
-                              className="btn btn--outline btn--sm"
-                              onClick={() => setSelectedDoctorListBreakdown(list)}
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                                fontVariantNumeric: 'tabular-nums',
+                                color: (list.totalCompletedOutstanding || 0) > 0 ? '#D97706' : 'var(--text-muted)',
+                              }}
                             >
-                              <FileText size={14} />
-                              <span>{t('finance.viewListBreakdown', { defaultValue: 'View Breakdown' })}</span>
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                  {/* Dynamic Subtotal Row for Doctor Lists */}
-                  <tfoot style={{ borderTop: '2px solid var(--border)', backgroundColor: 'rgba(111, 174, 217, 0.04)', fontWeight: 700 }}>
-                    <tr>
-                      <td style={{ padding: '0.875rem 1rem', color: 'var(--text-heading)' }}>
-                        {t('finance.subtotal')}{doctorListsSearch ? ` (${t('finance.filteredSubtotal', { count: filteredDoctorLists.length })})` : ''}
-                      </td>
-                      <td style={{ padding: '0.875rem 1rem', textAlign: 'center' }}>
-                        <span style={{
-                          padding: '2px 8px',
-                          borderRadius: '6px',
-                          backgroundColor: 'rgba(99, 102, 241, 0.1)',
-                          color: '#4F46E5',
-                          fontSize: '0.75rem',
-                          fontWeight: 700,
-                        }}>
-                          {doctorListsSubtotal.totalMembers}
-                        </span>
-                      </td>
-                      {user?.role === 'OWNER' && <td style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)' }}>—</td>}
-                      <td style={{ padding: '0.875rem 1rem', textAlign: 'center' }}>
-                        <span style={{
-                          padding: '2px 8px',
-                          borderRadius: '6px',
-                          backgroundColor: 'rgba(148, 163, 184, 0.15)',
-                          fontSize: '0.75rem',
-                          fontWeight: 700,
-                          color: 'var(--text-primary)',
-                        }}>
-                          {doctorListsSubtotal.totalOrders}
-                        </span>
-                      </td>
-                      <td style={{ padding: '0.875rem 1rem', color: 'var(--text-heading)', fontWeight: 800 }}>
-                        {formatCurrency(doctorListsSubtotal.totalQuoted)}
-                      </td>
-                      <td style={{ padding: '0.875rem 1rem', color: 'var(--success)', fontWeight: 800 }}>
-                        {formatCurrency(doctorListsSubtotal.totalPaid)}
-                      </td>
-                      <td style={{ padding: '0.875rem 1rem', color: doctorListsSubtotal.totalOutstanding > 0 ? 'var(--danger)' : 'var(--success)', fontWeight: 800, fontSize: '0.9375rem' }}>
-                        {formatCurrency(doctorListsSubtotal.totalOutstanding)}
-                      </td>
-                      <td style={{ padding: '0.875rem 1rem', color: doctorListsSubtotal.totalCompletedOutstanding > 0 ? '#D97706' : 'var(--text-muted)', fontWeight: 800, fontSize: '0.9375rem' }}>
-                        {formatCurrency(doctorListsSubtotal.totalCompletedOutstanding)}
-                      </td>
-                      <td style={{ padding: '0.875rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }}>—</td>
-                      <td style={{ padding: '0.875rem 1rem', textAlign: 'right', color: 'var(--text-muted)' }}>—</td>
-                    </tr>
-                  </tfoot>
-                </table>
+                              {formatCurrency(list.totalCompletedOutstanding || 0)}
+                            </td>
+                            <td style={{ textAlign: 'center' }}>
+                              {hasBalance ? (
+                                <span
+                                  className="wo-status-badge"
+                                  style={{ backgroundColor: 'rgba(245, 158, 11, 0.12)', color: '#D97706' }}
+                                >
+                                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#F59E0B' }} />
+                                  {list.pendingDoctorsCount} {t('workOrders.pending')}
+                                </span>
+                              ) : (
+                                <span
+                                  className="wo-status-badge"
+                                  style={{ backgroundColor: 'var(--success-bg)', color: 'var(--success)' }}
+                                >
+                                  <Check size={12} strokeWidth={2.5} />
+                                  {t('financePage.settled', { defaultValue: 'Settled' })}
+                                </span>
+                              )}
+                            </td>
+                            <td style={{ textAlign: 'right' }}>
+                              <button
+                                type="button"
+                                className="btn-action btn-action--view"
+                                onClick={() => setSelectedDoctorListBreakdown(list)}
+                              >
+                                <FileText size={14} />
+                                <span>{t('finance.viewListBreakdown', { defaultValue: 'View Breakdown' })}</span>
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr className="fin-table-subtotal">
+                        <td>
+                          {t('finance.subtotal')}
+                          {doctorListsSearch
+                            ? ` (${t('finance.filteredSubtotal', { count: filteredDoctorLists.length })})`
+                            : ''}
+                        </td>
+                        <td style={{ textAlign: 'center' }}>
+                          <span className="fin-chip fin-chip--violet">{doctorListsSubtotal.totalMembers}</span>
+                        </td>
+                        {user?.role === 'OWNER' && <td className="text-muted">—</td>}
+                        <td style={{ textAlign: 'center' }}>
+                          <span className="fin-chip fin-chip--blue">{doctorListsSubtotal.totalOrders}</span>
+                        </td>
+                        <td style={{ fontVariantNumeric: 'tabular-nums' }}>
+                          {formatCurrency(doctorListsSubtotal.totalQuoted)}
+                        </td>
+                        <td style={{ color: 'var(--success)', fontVariantNumeric: 'tabular-nums' }}>
+                          {formatCurrency(doctorListsSubtotal.totalPaid)}
+                        </td>
+                        <td
+                          style={{
+                            color: doctorListsSubtotal.totalOutstanding > 0 ? 'var(--danger)' : 'var(--success)',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {formatCurrency(doctorListsSubtotal.totalOutstanding)}
+                        </td>
+                        <td
+                          style={{
+                            color:
+                              doctorListsSubtotal.totalCompletedOutstanding > 0 ? '#D97706' : 'var(--text-muted)',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {formatCurrency(doctorListsSubtotal.totalCompletedOutstanding)}
+                        </td>
+                        <td style={{ textAlign: 'center' }} className="text-muted">—</td>
+                        <td style={{ textAlign: 'right' }} className="text-muted">—</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+
+                <Pagination
+                  currentPage={doctorListsPage}
+                  totalItems={filteredDoctorLists.length}
+                  pageSize={DOCTOR_LISTS_PAGE_SIZE}
+                  onPageChange={setDoctorListsPage}
+                />
               </div>
             )}
-
-            {/* Pagination for Doctor Lists */}
-            <div style={{ marginTop: '1rem' }}>
-              <Pagination
-                currentPage={doctorListsPage}
-                totalItems={filteredDoctorLists.length}
-                pageSize={DOCTOR_LISTS_PAGE_SIZE}
-                onPageChange={setDoctorListsPage}
-              />
-            </div>
-          </div>
-        </div>
+          </section>
+        </>
       )}
 
-      {/* DOCTOR LIST BREAKDOWN MODAL */}
+      {/* ═══════════════════════════════════════════════════════════
+          DOCTOR LIST BREAKDOWN MODAL (WO MODAL & TABLE DESIGN)
+         ═══════════════════════════════════════════════════════════ */}
       {selectedDoctorListBreakdown && (
         <div className="modal-overlay" onClick={() => setSelectedDoctorListBreakdown(null)}>
-          <div className="modal" style={{ maxWidth: '840px', width: '95%' }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal__header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div>
-                <h3 className="modal__title" style={{ fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <ListFilter size={20} style={{ color: 'var(--accent-primary)' }} />
-                  <span>{selectedDoctorListBreakdown.name}</span>
-                </h3>
-                {selectedDoctorListBreakdown.description && (
-                  <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
-                    {selectedDoctorListBreakdown.description}
-                  </p>
-                )}
+          <div className="modal modal--xl" onClick={(e) => e.stopPropagation()}>
+            <div className="modal__header" style={{ paddingBottom: '1rem', borderBottom: '1px solid var(--border)' }}>
+              <div className="fin-panel__title-wrap">
+                <div className="fin-panel__icon fin-panel__icon--violet">
+                  <ListFilter size={18} />
+                </div>
+                <div>
+                  <h3 className="modal__title">{selectedDoctorListBreakdown.name}</h3>
+                  {selectedDoctorListBreakdown.description && (
+                    <p className="modal__subtitle">{selectedDoctorListBreakdown.description}</p>
+                  )}
+                </div>
               </div>
               <button
-                className="btn-close"
+                type="button"
+                className="modal__close"
                 onClick={() => setSelectedDoctorListBreakdown(null)}
+                aria-label={t('common.close', { defaultValue: 'Close' })}
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="modal__body" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              {/* Financial Balance Strip */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))',
-                gap: '1rem',
-                backgroundColor: 'var(--bg-overlay, rgba(148, 163, 184, 0.06))',
-                border: '1px solid var(--border)',
-                borderRadius: '12px',
-                padding: '1rem',
-              }}>
+            <div className="modal__body">
+              <div className="fin-modal-strip">
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.quotedRevenue', { defaultValue: 'Total Quoted' })}</div>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>{formatCurrency(selectedDoctorListBreakdown.totalQuoted)}</div>
+                  <div className="fin-modal-strip__label">{t('finance.quotedRevenue', { defaultValue: 'Total Quoted' })}</div>
+                  <div className="fin-modal-strip__value">{formatCurrency(selectedDoctorListBreakdown.totalQuoted)}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.totalCollected', { defaultValue: 'Total Collected' })}</div>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--success)' }}>{formatCurrency(selectedDoctorListBreakdown.totalPaid)}</div>
+                  <div className="fin-modal-strip__label">{t('finance.totalCollected', { defaultValue: 'Total Collected' })}</div>
+                  <div className="fin-modal-strip__value" style={{ color: 'var(--success)' }}>
+                    {formatCurrency(selectedDoctorListBreakdown.totalPaid)}
+                  </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.totalOutstandingBal', { defaultValue: 'Outstanding Balance' })}</div>
-                  <div style={{ fontSize: '1.375rem', fontWeight: 900, color: selectedDoctorListBreakdown.totalOutstanding > 0 ? 'var(--danger)' : 'var(--success)' }}>
+                  <div className="fin-modal-strip__label">
+                    {t('finance.totalOutstandingBal', { defaultValue: 'Outstanding Balance' })}
+                  </div>
+                  <div
+                    className="fin-modal-strip__value"
+                    style={{ color: selectedDoctorListBreakdown.totalOutstanding > 0 ? 'var(--danger)' : 'var(--success)' }}
+                  >
                     {formatCurrency(selectedDoctorListBreakdown.totalOutstanding)}
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}</div>
-                  <div style={{ fontSize: '1.375rem', fontWeight: 900, color: (selectedDoctorListBreakdown.totalCompletedOutstanding || 0) > 0 ? '#D97706' : 'var(--text-muted)' }}>
+                  <div className="fin-modal-strip__label">
+                    {t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}
+                  </div>
+                  <div
+                    className="fin-modal-strip__value"
+                    style={{
+                      color: (selectedDoctorListBreakdown.totalCompletedOutstanding || 0) > 0 ? '#D97706' : 'var(--text-muted)',
+                    }}
+                  >
                     {formatCurrency(selectedDoctorListBreakdown.totalCompletedOutstanding || 0)}
                   </div>
                 </div>
               </div>
 
-              {/* Members Table */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
                 <h4 style={{ fontSize: '0.9375rem', fontWeight: 700, margin: 0, color: 'var(--text-heading)' }}>
-                  {t('finance.listMembersBreakdown', { name: selectedDoctorListBreakdown.name, defaultValue: 'Member Doctors and Balances' })}
+                  {t('finance.listMembersBreakdown', {
+                    name: selectedDoctorListBreakdown.name,
+                    defaultValue: 'Member Doctors and Balances',
+                  })}
                 </h4>
 
                 {selectedDoctorListBreakdown.memberDetails.length === 0 ? (
-                  <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', border: '1px dashed var(--border)', borderRadius: '8px' }}>
-                    {t('doctors.lists.noDoctorsInList', { defaultValue: 'No doctors assigned to this list yet.' })}
+                  <div className="fin-empty-box">
+                    <Users size={28} style={{ opacity: 0.35 }} />
+                    <p>{t('doctors.lists.noDoctorsInList', { defaultValue: 'No doctors assigned to this list yet.' })}</p>
                   </div>
                 ) : (
-                  <div style={{ overflowX: 'auto', borderRadius: '8px', border: '1px solid var(--border)' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8125rem' }}>
-                      <thead>
-                        <tr style={{ borderBottom: '1px solid var(--border)', backgroundColor: 'rgba(111, 174, 217, 0.04)' }}>
-                          <th style={{ padding: '0.75rem 0.875rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('workOrders.doctor')}</th>
-                          <th style={{ padding: '0.75rem 0.875rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('doctors.clinic')}</th>
-                          <th style={{ padding: '0.75rem 0.875rem', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'center' }}>{t('finance.totalOrders', { defaultValue: 'Orders' })}</th>
-                          <th style={{ padding: '0.75rem 0.875rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.quoted')}</th>
-                          <th style={{ padding: '0.75rem 0.875rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.collected')}</th>
-                          <th style={{ padding: '0.75rem 0.875rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.totalOutstanding', { defaultValue: 'Total Outstanding' })}</th>
-                          <th style={{ padding: '0.75rem 0.875rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}</th>
-                          <th style={{ padding: '0.75rem 0.875rem', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right' }}>{t('common.actions')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {selectedDoctorListBreakdown.memberDetails.map((m: any, mIdx: number) => {
-                          const hasBal = m.pendingBalance > 0;
-                          return (
-                            <tr key={m.memberId || m.doctorId} style={{ borderBottom: mIdx < selectedDoctorListBreakdown.memberDetails.length - 1 ? '1px solid var(--border)' : 'none' }}>
-                              <td style={{ padding: '0.75rem 0.875rem' }}>
-                                <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{m.doctorName}</div>
-                                {m.phone && <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{m.phone}</div>}
-                              </td>
-                              <td style={{ padding: '0.75rem 0.875rem', color: 'var(--text-secondary)' }}>
-                                {m.clinicName || '—'}
-                              </td>
-                              <td style={{ padding: '0.75rem 0.875rem', textAlign: 'center' }}>
-                                <span style={{
-                                  padding: '2px 6px',
-                                  borderRadius: '4px',
-                                  backgroundColor: 'rgba(148, 163, 184, 0.1)',
-                                  fontSize: '0.725rem',
-                                  fontWeight: 600,
-                                }}>
-                                  {m.totalOrders}
-                                </span>
-                              </td>
-                              <td style={{ padding: '0.75rem 0.875rem', fontWeight: 600 }}>
-                                {formatCurrency(m.totalQuoted)}
-                              </td>
-                              <td style={{ padding: '0.75rem 0.875rem', color: 'var(--success)', fontWeight: 600 }}>
-                                {formatCurrency(m.totalPaid)}
-                              </td>
-                              <td style={{ padding: '0.75rem 0.875rem', fontWeight: 800, color: hasBal ? 'var(--danger)' : 'var(--success)' }}>
-                                {formatCurrency(m.pendingBalance)}
-                              </td>
-                              <td style={{ padding: '0.75rem 0.875rem', fontWeight: 700, color: (m.completedOutstanding || 0) > 0 ? '#D97706' : 'var(--text-muted)' }}>
-                                {formatCurrency(m.completedOutstanding || 0)}
-                              </td>
-                              <td style={{ padding: '0.75rem 0.875rem', textAlign: 'right' }}>
-                                {m.rawBalanceItem ? (
-                                  <button
-                                    className="btn btn--outline btn--sm"
-                                    onClick={() => {
-                                      setSelectedDoctorStatement(m.rawBalanceItem);
-                                      setStatementTab(m.rawBalanceItem.pendingBalance > 0 ? 'UNPAID' : 'ALL');
-                                    }}
-                                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.725rem', padding: '3px 8px' }}
-                                  >
-                                    <FileText size={12} />
-                                    <span>{t('finance.viewStatement', { defaultValue: 'View Orders' })}</span>
-                                  </button>
-                                ) : (
-                                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>—</span>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                  <div className="data-table-wrap">
+                    <div className="fin-modal-table-scroll">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>{t('workOrders.doctor')}</th>
+                            <th>{t('doctors.clinic')}</th>
+                            <th style={{ textAlign: 'center' }}>{t('finance.totalOrders', { defaultValue: 'Orders' })}</th>
+                            <th>{t('finance.quoted')}</th>
+                            <th>{t('finance.collected')}</th>
+                            <th>{t('finance.totalOutstanding', { defaultValue: 'Total Outstanding' })}</th>
+                            <th>{t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}</th>
+                            <th style={{ textAlign: 'right' }}>{t('common.actions')}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {selectedDoctorListBreakdown.memberDetails.map((m) => {
+                            const hasBal = m.pendingBalance > 0;
+                            return (
+                              <tr key={m.memberId || m.doctorId}>
+                                <td>
+                                  <div className="cell-primary">
+                                    <div className="cell-avatar" style={{ width: '30px', height: '30px', fontSize: '0.72rem' }}>
+                                      {getInitials(m.doctorName)}
+                                    </div>
+                                    <div>
+                                      <span className="cell-primary__name" style={{ fontSize: '0.8125rem' }}>
+                                        {m.doctorName}
+                                      </span>
+                                      {m.phone && <span className="cell-primary__meta">{m.phone}</span>}
+                                    </div>
+                                  </div>
+                                </td>
+                                <td>
+                                  <span className="cell-branch">{m.clinicName || '—'}</span>
+                                </td>
+                                <td style={{ textAlign: 'center' }}>
+                                  <span className="fin-chip fin-chip--blue">{m.totalOrders}</span>
+                                </td>
+                                <td style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                                  {formatCurrency(m.totalQuoted)}
+                                </td>
+                                <td style={{ color: 'var(--success)', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                                  {formatCurrency(m.totalPaid)}
+                                </td>
+                                <td
+                                  style={{
+                                    fontWeight: 800,
+                                    fontVariantNumeric: 'tabular-nums',
+                                    color: hasBal ? 'var(--danger)' : 'var(--success)',
+                                  }}
+                                >
+                                  {formatCurrency(m.pendingBalance)}
+                                </td>
+                                <td
+                                  style={{
+                                    fontWeight: 700,
+                                    fontVariantNumeric: 'tabular-nums',
+                                    color: (m.completedOutstanding || 0) > 0 ? '#D97706' : 'var(--text-muted)',
+                                  }}
+                                >
+                                  {formatCurrency(m.completedOutstanding || 0)}
+                                </td>
+                                <td style={{ textAlign: 'right' }}>
+                                  {m.rawBalanceItem ? (
+                                    <button
+                                      type="button"
+                                      className="btn-action btn-action--view"
+                                      onClick={() => {
+                                        if (!m.rawBalanceItem) return;
+                                        setSelectedDoctorStatement(m.rawBalanceItem);
+                                        setStatementTab(m.rawBalanceItem.pendingBalance > 0 ? 'UNPAID' : 'ALL');
+                                      }}
+                                    >
+                                      <FileText size={13} />
+                                      <span>{t('finance.viewStatement', { defaultValue: 'View Orders' })}</span>
+                                    </button>
+                                  ) : (
+                                    <span className="text-muted">—</span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 )}
+              </div>
+
+              <div className="modal__footer">
+                <button
+                  type="button"
+                  className="btn btn--secondary"
+                  onClick={() => setSelectedDoctorListBreakdown(null)}
+                >
+                  {t('common.close', { defaultValue: 'Close' })}
+                </button>
               </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* DOCTOR STATEMENT MODAL */}
+      {/* ═══════════════════════════════════════════════════════════
+          DOCTOR STATEMENT MODAL (WO MODAL & TABLE DESIGN)
+         ═══════════════════════════════════════════════════════════ */}
       {selectedDoctorStatement && (
         <div className="modal-overlay" onClick={() => setSelectedDoctorStatement(null)}>
-          <div className="modal" style={{ maxWidth: '840px', width: '95%' }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal__header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div>
-                <h3 className="modal__title" style={{ fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Users size={20} style={{ color: 'var(--accent-primary)' }} />
-                  <span>{selectedDoctorStatement.doctorName}</span>
-                </h3>
-                {selectedDoctorStatement.clinicName && (
-                  <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
-                    {selectedDoctorStatement.clinicName}
-                  </p>
-                )}
+          <div className="modal modal--xl" onClick={(e) => e.stopPropagation()}>
+            <div className="modal__header" style={{ paddingBottom: '1rem', borderBottom: '1px solid var(--border)' }}>
+              <div className="fin-panel__title-wrap">
+                <div className="fin-panel__icon fin-panel__icon--blue">
+                  <Users size={18} />
+                </div>
+                <div>
+                  <h3 className="modal__title">{selectedDoctorStatement.doctorName}</h3>
+                  {selectedDoctorStatement.clinicName && (
+                    <p className="modal__subtitle">{selectedDoctorStatement.clinicName}</p>
+                  )}
+                </div>
               </div>
               <button
-                className="btn-close"
+                type="button"
+                className="modal__close"
                 onClick={() => setSelectedDoctorStatement(null)}
+                aria-label={t('common.close', { defaultValue: 'Close' })}
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="modal__body" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              
-              {/* Financial Balance Strip */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))',
-                gap: '1rem',
-                backgroundColor: 'var(--bg-overlay, rgba(148, 163, 184, 0.06))',
-                border: '1px solid var(--border)',
-                borderRadius: '12px',
-                padding: '1rem',
-              }}>
+            <div className="modal__body">
+              <div className="fin-modal-strip">
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.quotedRevenue', { defaultValue: 'Total Quoted' })}</div>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>{formatCurrency(selectedDoctorStatement.totalQuoted)}</div>
+                  <div className="fin-modal-strip__label">{t('finance.quotedRevenue', { defaultValue: 'Total Quoted' })}</div>
+                  <div className="fin-modal-strip__value">{formatCurrency(selectedDoctorStatement.totalQuoted)}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('finance.totalCollected', { defaultValue: 'Total Collected' })}</div>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--success)' }}>{formatCurrency(selectedDoctorStatement.totalPaid)}</div>
+                  <div className="fin-modal-strip__label">{t('finance.totalCollected', { defaultValue: 'Total Collected' })}</div>
+                  <div className="fin-modal-strip__value" style={{ color: 'var(--success)' }}>
+                    {formatCurrency(selectedDoctorStatement.totalPaid)}
+                  </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.totalOutstandingBal', { defaultValue: 'Outstanding Balance' })}</div>
-                  <div style={{ fontSize: '1.375rem', fontWeight: 900, color: selectedDoctorStatement.pendingBalance > 0 ? 'var(--danger)' : 'var(--success)' }}>
+                  <div className="fin-modal-strip__label">
+                    {t('finance.totalOutstandingBal', { defaultValue: 'Outstanding Balance' })}
+                  </div>
+                  <div
+                    className="fin-modal-strip__value"
+                    style={{ color: selectedDoctorStatement.pendingBalance > 0 ? 'var(--danger)' : 'var(--success)' }}
+                  >
                     {formatCurrency(selectedDoctorStatement.pendingBalance)}
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}</div>
-                  <div style={{ fontSize: '1.375rem', fontWeight: 900, color: (selectedDoctorStatement.completedOutstanding || 0) > 0 ? '#D97706' : 'var(--text-muted)' }}>
+                  <div className="fin-modal-strip__label">
+                    {t('finance.completedWOOutstanding', { defaultValue: 'Completed WO Outstanding' })}
+                  </div>
+                  <div
+                    className="fin-modal-strip__value"
+                    style={{
+                      color: (selectedDoctorStatement.completedOutstanding || 0) > 0 ? '#D97706' : 'var(--text-muted)',
+                    }}
+                  >
                     {formatCurrency(selectedDoctorStatement.completedOutstanding || 0)}
                   </div>
                 </div>
               </div>
 
-              {/* Tabs inside modal */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <button
-                    className={`btn btn--sm ${statementTab === 'UNPAID' ? 'btn--primary' : 'btn--ghost'}`}
-                    onClick={() => setStatementTab('UNPAID')}
-                  >
-                    <span>{t('workOrders.pending')} ({selectedDoctorStatement.unpaidOrdersCount})</span>
-                  </button>
-                  <button
-                    className={`btn btn--sm ${statementTab === 'ALL' ? 'btn--primary' : 'btn--ghost'}`}
-                    onClick={() => setStatementTab('ALL')}
-                  >
-                    <span>{t('common.all')} ({selectedDoctorStatement.totalOrders})</span>
-                  </button>
-                </div>
+              <div className="fin-tabs-track" style={{ alignSelf: 'flex-start' }}>
+                <button
+                  type="button"
+                  className={`fin-tab-btn ${statementTab === 'UNPAID' ? 'fin-tab-btn--active' : ''}`}
+                  onClick={() => setStatementTab('UNPAID')}
+                >
+                  <span>{t('workOrders.pending')}</span>
+                  <span className="fin-tab-count fin-tab-count--rose">
+                    {selectedDoctorStatement.unpaidOrdersCount}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`fin-tab-btn ${statementTab === 'ALL' ? 'fin-tab-btn--active' : ''}`}
+                  onClick={() => setStatementTab('ALL')}
+                >
+                  <span>{t('common.all')}</span>
+                  <span className="fin-tab-count fin-tab-count--blue">{selectedDoctorStatement.totalOrders}</span>
+                </button>
               </div>
 
-              {/* Work Orders Statement List */}
               {(() => {
-                const listToDisplay = statementTab === 'UNPAID' ? selectedDoctorStatement.pendingWorkOrders : selectedDoctorStatement.allWorkOrders;
+                const listToDisplay =
+                  statementTab === 'UNPAID'
+                    ? selectedDoctorStatement.pendingWorkOrders
+                    : selectedDoctorStatement.allWorkOrders;
+
                 if (listToDisplay.length === 0) {
                   return (
-                    <div style={{ padding: '2.5rem 1rem', textAlign: 'center', border: '1px dashed var(--border)', borderRadius: '10px', color: 'var(--text-muted)' }}>
-                      <CheckCircle2 size={32} style={{ color: 'var(--success)', marginBottom: '0.5rem' }} />
-                      <p style={{ fontSize: '0.875rem', fontWeight: 600, margin: 0 }}>
+                    <div className="fin-empty-box">
+                      <CheckCircle2 size={30} style={{ color: 'var(--success)' }} />
+                      <p style={{ fontWeight: 600 }}>
                         {t('finance.noPendingWOs', { defaultValue: 'No work orders with pending balance.' })}
                       </p>
                     </div>
                   );
                 }
 
-                const statusLabels: Record<string, string> = {
-                  CREATED: t('enums.workOrderStatus.CREATED', { defaultValue: 'Created' }),
-                  ASSIGNED: t('enums.workOrderStatus.ASSIGNED', { defaultValue: 'Assigned' }),
-                  IN_PROGRESS: t('enums.workOrderStatus.IN_PROGRESS', { defaultValue: 'In Progress' }),
-                  INTERNAL_VERIFICATION: t('enums.workOrderStatus.INTERNAL_VERIFICATION', { defaultValue: 'Internal Verification' }),
-                  EXTERNAL_VERIFICATION: t('enums.workOrderStatus.EXTERNAL_VERIFICATION', { defaultValue: 'External Verification' }),
-                  COMPLETED: t('enums.workOrderStatus.COMPLETED', { defaultValue: 'Completed' }),
-                  FAILED: t('enums.workOrderStatus.FAILED', { defaultValue: 'Failed' }),
-                  CANCELLED: t('enums.workOrderStatus.CANCELLED', { defaultValue: 'Cancelled' }),
-                };
-
                 return (
-                  <div style={{ maxHeight: '380px', overflowY: 'auto', borderRadius: '10px', border: '1px solid var(--border)' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8125rem' }}>
-                      <thead style={{ position: 'sticky', top: 0, backgroundColor: 'var(--bg-surface)', zIndex: 10 }}>
-                        <tr style={{ borderBottom: '1px solid var(--border)' }}>
-                          <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)' }}>{t('workOrders.folio')}</th>
-                          <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)' }}>{t('workOrders.patient')}</th>
-                          <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)' }}>{t('workOrders.status', { defaultValue: 'WO Status' })}</th>
-                          <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)' }}>{t('finance.quoted')}</th>
-                          <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)' }}>{t('finance.collected')}</th>
-                          <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('finance.outstanding')}</th>
-                          <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)', textAlign: 'right' }}>{t('common.actions')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {listToDisplay.map((wo, i) => {
-                          let badgeColor = 'var(--text-muted)';
-                          let badgeBg = 'rgba(148, 163, 184, 0.08)';
-
-                          if (wo.status === 'COMPLETED') {
-                            badgeColor = 'var(--success)';
-                            badgeBg = 'var(--success-bg)';
-                          } else if (['IN_PROGRESS', 'ASSIGNED', 'CREATED'].includes(wo.status)) {
-                            badgeColor = 'var(--accent-primary)';
-                            badgeBg = 'rgba(111, 174, 217, 0.12)';
-                          } else if (['INTERNAL_VERIFICATION', 'EXTERNAL_VERIFICATION'].includes(wo.status)) {
-                            badgeColor = 'var(--warning)';
-                            badgeBg = 'var(--warning-bg)';
-                          } else if (wo.status === 'FAILED' || wo.status === 'CANCELLED') {
-                            badgeColor = 'var(--danger)';
-                            badgeBg = 'var(--danger-bg)';
-                          }
-
-                          return (
-                            <tr key={wo.id} style={{ borderBottom: i < listToDisplay.length - 1 ? '1px solid var(--border)' : 'none' }}>
-                              <td style={{ padding: '0.75rem 1rem', fontFamily: 'monospace', fontWeight: 700 }}>{wo.folioNumber}</td>
-                              <td style={{ padding: '0.75rem 1rem', color: 'var(--text-primary)' }}>{wo.patient || '—'}</td>
-                              <td style={{ padding: '0.75rem 1rem' }}>
-                                <span style={{
-                                  padding: '2px 8px',
-                                  borderRadius: '100px',
-                                  backgroundColor: badgeBg,
-                                  color: badgeColor,
-                                  fontSize: '0.75rem',
-                                  fontWeight: 700,
-                                  display: 'inline-block',
-                                  whiteSpace: 'nowrap',
-                                }}>
-                                  {statusLabels[wo.status] || wo.status}
-                                </span>
-                              </td>
-                              <td style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>{formatCurrency(wo.totalQuote)}</td>
-                              <td style={{ padding: '0.75rem 1rem', color: 'var(--success)', fontWeight: 600 }}>{formatCurrency(wo.initialPayment)}</td>
-                              <td style={{ padding: '0.75rem 1rem', fontWeight: 800, color: wo.balance > 0 ? 'var(--danger)' : 'var(--success)' }}>
-                                {formatCurrency(wo.balance)}
-                              </td>
-                              <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
-                                {wo.balance > 0 ? (
-                                  <button
-                                    className="btn btn--sm"
-                                    style={{
-                                      backgroundColor: 'var(--success, #10B981)',
-                                      color: '#ffffff',
-                                      fontSize: '0.75rem',
-                                      padding: '3px 10px',
-                                      borderRadius: '6px',
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      gap: '4px',
-                                    }}
-                                    onClick={() => handleStatementMarkAsPaid(wo)}
-                                    disabled={statementProcessingId === wo.id}
-                                  >
-                                    {statementProcessingId === wo.id ? (
-                                      <><Loader2 size={12} className="spinner" /><span>{t('common.saving')}</span></>
-                                    ) : (
-                                      <><CreditCard size={12} /><span>{t('workOrders.markAsPaid')}</span></>
-                                    )}
-                                  </button>
-                                ) : (
-                                  <span style={{ color: 'var(--success)', fontWeight: 700, fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                                    <Check size={12} strokeWidth={2.5} /> {t('financePage.settled', { defaultValue: 'Settled' })}
+                  <div className="data-table-wrap">
+                    <div className="fin-modal-table-scroll">
+                      <table className="data-table">
+                        <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
+                          <tr>
+                            <th>{t('workOrders.folio')}</th>
+                            <th>{t('workOrders.patient')}</th>
+                            <th>{t('workOrders.status', { defaultValue: 'WO Status' })}</th>
+                            <th>{t('finance.quoted')}</th>
+                            <th>{t('finance.collected')}</th>
+                            <th>{t('finance.outstanding')}</th>
+                            <th style={{ textAlign: 'right' }}>{t('common.actions')}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {listToDisplay.map((wo) => {
+                            const badgeStyle = WO_STATUS_BADGE_MAP[wo.status] || WO_STATUS_BADGE_MAP.CREATED;
+                            return (
+                              <tr key={wo.id}>
+                                <td style={{ fontFamily: 'monospace', fontWeight: 700 }}>{wo.folioNumber}</td>
+                                <td>
+                                  <span className="cell-primary__name" style={{ fontSize: '0.8125rem' }}>
+                                    {wo.patient || '—'}
                                   </span>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                                </td>
+                                <td>
+                                  <span
+                                    className="wo-status-badge"
+                                    style={{ backgroundColor: badgeStyle.bg, color: badgeStyle.color }}
+                                  >
+                                    <span
+                                      style={{
+                                        width: '6px',
+                                        height: '6px',
+                                        borderRadius: '50%',
+                                        backgroundColor: badgeStyle.dot,
+                                      }}
+                                    />
+                                    {woStatusLabels[wo.status] || wo.status}
+                                  </span>
+                                </td>
+                                <td style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                                  {formatCurrency(wo.totalQuote)}
+                                </td>
+                                <td style={{ color: 'var(--success)', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                                  {formatCurrency(wo.initialPayment)}
+                                </td>
+                                <td
+                                  style={{
+                                    fontWeight: 800,
+                                    fontVariantNumeric: 'tabular-nums',
+                                    color: wo.balance > 0 ? 'var(--danger)' : 'var(--success)',
+                                  }}
+                                >
+                                  {formatCurrency(wo.balance)}
+                                </td>
+                                <td style={{ textAlign: 'right' }}>
+                                  {wo.balance > 0 ? (
+                                    <button
+                                      type="button"
+                                      className="btn-action btn-action--success"
+                                      onClick={() => handleStatementMarkAsPaid(wo)}
+                                      disabled={statementProcessingId === wo.id}
+                                    >
+                                      {statementProcessingId === wo.id ? (
+                                        <>
+                                          <Loader2 size={12} className="spinner" />
+                                          <span>{t('common.saving')}</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <CreditCard size={12} />
+                                          <span>{t('workOrders.markAsPaid')}</span>
+                                        </>
+                                      )}
+                                    </button>
+                                  ) : (
+                                    <span
+                                      className="wo-status-badge"
+                                      style={{ backgroundColor: 'var(--success-bg)', color: 'var(--success)' }}
+                                    >
+                                      <Check size={12} strokeWidth={2.5} />
+                                      {t('financePage.settled', { defaultValue: 'Settled' })}
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 );
               })()}
 
-            </div>
-
-            <div className="modal__footer" style={{ padding: '1rem 1.5rem', display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid var(--border)' }}>
-              <button
-                type="button"
-                className="btn btn--secondary"
-                onClick={() => setSelectedDoctorStatement(null)}
-              >
-                {t('common.close', { defaultValue: 'Close' })}
-              </button>
+              <div className="modal__footer">
+                <button
+                  type="button"
+                  className="btn btn--secondary"
+                  onClick={() => setSelectedDoctorStatement(null)}
+                >
+                  {t('common.close', { defaultValue: 'Close' })}
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
-
     </div>
   );
 }

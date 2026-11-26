@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-interface PaginationProps {
+export interface PaginationProps {
   currentPage: number; // 0-indexed
   totalItems: number;
   pageSize: number;
@@ -10,7 +10,6 @@ interface PaginationProps {
 
 export function Pagination({ currentPage, totalItems, pageSize, onPageChange }: PaginationProps) {
   const totalPages = Math.ceil(totalItems / pageSize);
-
   const { t } = useTranslation();
 
   if (totalItems === 0) return null;
@@ -18,7 +17,6 @@ export function Pagination({ currentPage, totalItems, pageSize, onPageChange }: 
   const startItem = currentPage * pageSize + 1;
   const endItem = Math.min((currentPage + 1) * pageSize, totalItems);
 
-  // Generate page numbers with ellipses
   const getPageNumbers = () => {
     const pages: (number | string)[] = [];
     const maxVisible = 5;
@@ -58,56 +56,28 @@ export function Pagination({ currentPage, totalItems, pageSize, onPageChange }: 
   };
 
   return (
-    <div className="data-pagination">
-      {/* Entries Info */}
-      <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', justifySelf: 'start' }}>
-        {t('pagination.showing')} <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{startItem}</span> {t('pagination.to')}{' '}
-        <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{endItem}</span> {t('pagination.of')}{' '}
-        <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{totalItems}</span> {t('pagination.entries')}
+    <div className="data-pagination ui-pagination">
+      <div className="ui-pagination__info">
+        {t('pagination.showing')} <strong>{startItem}</strong> {t('pagination.to')}{' '}
+        <strong>{endItem}</strong> {t('pagination.of')} <strong>{totalItems}</strong>{' '}
+        {t('pagination.entries')}
       </div>
 
-      {/* Navigation Buttons */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', justifySelf: 'center' }}>
-        {/* Previous Button */}
+      <div className="ui-pagination__controls">
         <button
           type="button"
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 0}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '32px',
-            height: '32px',
-            borderRadius: '8px',
-            border: '1px solid var(--border)',
-            backgroundColor: 'transparent',
-            color: currentPage === 0 ? 'var(--text-muted)' : 'var(--text-secondary)',
-            cursor: currentPage === 0 ? 'not-allowed' : 'pointer',
-            opacity: currentPage === 0 ? 0.4 : 1,
-            transition: 'all 0.2s',
-          }}
-          className="pagination-btn"
+          className="pagination-btn ui-pagination__nav"
+          aria-label={t('common.previous', { defaultValue: 'Previous' })}
         >
           <ChevronLeft size={16} />
         </button>
 
-        {/* Page Numbers */}
         {getPageNumbers().map((page, index) => {
           if (typeof page === 'string') {
             return (
-              <span
-                key={`ellipsis-${index}`}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: '32px',
-                  height: '32px',
-                  fontSize: '0.8125rem',
-                  color: 'var(--text-muted)',
-                }}
-              >
+              <span key={`ellipsis-${index}`} className="ui-pagination__ellipsis">
                 &bull;&bull;&bull;
               </span>
             );
@@ -120,48 +90,20 @@ export function Pagination({ currentPage, totalItems, pageSize, onPageChange }: 
               key={page}
               type="button"
               onClick={() => onPageChange(page)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
-                fontSize: '0.8125rem',
-                fontWeight: isActive ? 700 : 500,
-                border: isActive ? '1px solid var(--accent-primary)' : '1px solid transparent',
-                backgroundColor: isActive ? 'var(--accent-primary-glow)' : 'transparent',
-                color: isActive ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                cursor: 'pointer',
-                transition: 'all 0.2s',
-              }}
-              className={`pagination-num-btn ${isActive ? 'active' : ''}`}
+              className={`pagination-num-btn ui-pagination__num ${isActive ? 'active' : ''}`}
+              aria-current={isActive ? 'page' : undefined}
             >
               {page + 1}
             </button>
           );
         })}
 
-        {/* Next Button */}
         <button
           type="button"
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages - 1}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '32px',
-            height: '32px',
-            borderRadius: '8px',
-            border: '1px solid var(--border)',
-            backgroundColor: 'transparent',
-            color: currentPage === totalPages - 1 ? 'var(--text-muted)' : 'var(--text-secondary)',
-            cursor: currentPage === totalPages - 1 ? 'not-allowed' : 'pointer',
-            opacity: currentPage === totalPages - 1 ? 0.4 : 1,
-            transition: 'all 0.2s',
-          }}
-          className="pagination-btn"
+          className="pagination-btn ui-pagination__nav"
+          aria-label={t('common.next', { defaultValue: 'Next' })}
         >
           <ChevronRight size={16} />
         </button>

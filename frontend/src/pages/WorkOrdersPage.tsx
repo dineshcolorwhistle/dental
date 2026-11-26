@@ -27,6 +27,7 @@ import {
   Check,
   CreditCard,
   Stethoscope,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
@@ -54,7 +55,6 @@ import { useTranslation } from 'react-i18next';
 import { useAuth, useSocket } from '../context';
 import { useAppDate } from '../hooks';
 import { Pagination, SearchableSelect, ViewWorkOrderModal, QRLabelModal, ToothIcon, RoleBadge } from '../components';
-import { formatDate } from '../utils/dateUtils';
 
 type StatusFilter = 'ALL' | 'CREATED' | 'ASSIGNED' | 'IN_PROGRESS' | 'INTERNAL_VERIFICATION' | 'EXTERNAL_VERIFICATION' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
 
@@ -196,7 +196,7 @@ import { NoteHistoryThread } from '../components/NoteHistoryThread';
 export function WorkOrdersPage() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
-  const { formatDateTime: appFormatDateTime } = useAppDate();
+  const { formatDateTime: appFormatDateTime, formatDate: appFormatDate, formatCurrency } = useAppDate();
   const { socket, isConnected } = useSocket();
   const location = useLocation();
   const navigate = useNavigate();
@@ -207,15 +207,9 @@ export function WorkOrdersPage() {
   const canCreate = isAdmin;
   const canEdit = isAdmin;
 
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat(i18n.language?.startsWith('es') ? 'es-MX' : 'en-US', {
-      style: 'currency',
-      currency: i18n.language?.startsWith('es') ? 'MXN' : 'MXN',
-      maximumFractionDigits: 0,
-    }).format(val);
-  };
   const [workOrders, setWorkOrders] = useState<WorkOrderListItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [compactView, setCompactView] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedBranchFilter, setSelectedBranchFilter] = useState<string>('ALL');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<StatusFilter>('ALL');
@@ -661,13 +655,45 @@ export function WorkOrdersPage() {
 
   const paginated = filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
 
-  // ─── Stats ──────────────────────────
+  // ─── Stats & Filter Helpers ─────────────────
+  const statusCounts = useMemo<Record<StatusFilter, number>>(
+    () => ({
+      ALL: workOrders.length,
+      CREATED: workOrders.filter((wo) => wo.status === 'CREATED').length,
+      ASSIGNED: workOrders.filter((wo) => wo.status === 'ASSIGNED').length,
+      IN_PROGRESS: workOrders.filter((wo) => wo.status === 'IN_PROGRESS').length,
+      INTERNAL_VERIFICATION: workOrders.filter((wo) => wo.status === 'INTERNAL_VERIFICATION').length,
+      EXTERNAL_VERIFICATION: workOrders.filter((wo) => wo.status === 'EXTERNAL_VERIFICATION').length,
+      COMPLETED: workOrders.filter((wo) => wo.status === 'COMPLETED').length,
+      FAILED: workOrders.filter((wo) => wo.status === 'FAILED').length,
+      CANCELLED: workOrders.filter((wo) => wo.status === 'CANCELLED').length,
+    }),
+    [workOrders],
+  );
+
   const stats = {
-    total: workOrders.length,
-    created: workOrders.filter((wo) => wo.status === 'CREATED').length,
-    assigned: workOrders.filter((wo) => wo.status === 'ASSIGNED').length,
-    inProgress: workOrders.filter((wo) => wo.status === 'IN_PROGRESS').length,
-    completed: workOrders.filter((wo) => wo.status === 'COMPLETED').length,
+    total: statusCounts.ALL,
+    created: statusCounts.CREATED,
+    assigned: statusCounts.ASSIGNED,
+    inProgress: statusCounts.IN_PROGRESS,
+    completed: statusCounts.COMPLETED,
+    inVerification: statusCounts.INTERNAL_VERIFICATION + statusCounts.EXTERNAL_VERIFICATION,
+  };
+
+  const hasActiveFilters =
+    Boolean(search.trim()) ||
+    selectedBranchFilter !== 'ALL' ||
+    selectedStatusFilter !== 'ALL' ||
+    selectedPaymentFilter !== 'ALL' ||
+    onlyUnreadFilter;
+
+  const resetFilters = () => {
+    setSearch('');
+    setSelectedBranchFilter('ALL');
+    setSelectedStatusFilter('ALL');
+    setSelectedPaymentFilter('ALL');
+    setOnlyUnreadFilter(false);
+    setCurrentPage(0);
   };
 
 
@@ -1410,206 +1436,281 @@ export function WorkOrdersPage() {
     }
   };
 
+  const totalForPct = Math.max(1, stats.total);
+  const assignedPct = Math.round((stats.assigned / totalForPct) * 100);
+  const completedPct = Math.round((stats.completed / totalForPct) * 100);
+
   return (
-    <div className="admins-page">
-      {/* Page Header */}
-      <div className="page-header">
-        <div className="page-header__left">
-          <h1 className="page-header__title">{t('workOrders.title', { defaultValue: 'Work Orders' })}</h1>
-          <p className="page-header__subtitle">{t('workOrders.subtitle', { defaultValue: 'Manage dental lab work orders and workflows' })}</p>
+    <div className="wo-container animate-fade-in">
+      {/* Floating Hero Header */}
+      <header className="wo-hero">
+        <div className="wo-hero__left">
+          <div className="wo-hero__title-row">
+            <h1 className="wo-hero__title">{t('workOrders.title', { defaultValue: 'Work Orders' })}</h1>
+            <span className={`wo-hero__live-pill ${isConnected ? 'wo-hero__live-pill--on' : 'wo-hero__live-pill--off'}`}>
+              <span className="wo-hero__live-dot" aria-hidden="true" />
+              {isConnected
+                ? t('workOrders.liveCore', { defaultValue: 'Live Production Core' })
+                : t('workOrders.syncOffline', { defaultValue: 'Offline' })}
+            </span>
+          </div>
+          <p className="wo-hero__subtitle">
+            {t('workOrders.subtitle', { defaultValue: 'Manage dental lab work orders and workflows' })}
+          </p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+
+        <div className="wo-hero__actions">
           <button
-            className="btn btn-outline"
+            type="button"
+            className="wo-btn-calendar"
             onClick={() => navigate('/calendar')}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
           >
-            <Calendar size={18} />
+            <Calendar size={16} />
             <span>{t('calendar.calendarView', { defaultValue: 'Calendar View' })}</span>
           </button>
           {canCreate && (
             <button
+              type="button"
               id="btn-add-work-order"
-              className="btn btn--primary"
+              className="wo-btn-cta"
               onClick={handleCreateOpen}
             >
-              <Plus size={18} />
+              <Plus size={16} strokeWidth={2.25} />
               <span>{t('workOrders.newWorkOrder', { defaultValue: 'New Work Order' })}</span>
+              <span className="wo-btn-cta__badge">{stats.total}</span>
             </button>
           )}
         </div>
+      </header>
+
+      {/* 4 KPI Cards Row (Urgent/Overdue Removed per Plan) */}
+      <div className="wo-kpi-grid">
+        <div className="wo-kpi-card">
+          <div className="wo-kpi-card__top">
+            <span className="wo-kpi-card__label">
+              {t('workOrders.totalOrders', { defaultValue: 'Total Orders' })}
+            </span>
+            <div className="wo-kpi-card__icon wo-kpi-card__icon--blue">
+              <ClipboardList size={16} />
+            </div>
+          </div>
+          <div className="wo-kpi-card__main">
+            <span className="wo-kpi-card__value">{stats.total}</span>
+            <span className="wo-kpi-chip wo-kpi-chip--blue">
+              {t('enums.workOrderStatus.CREATED')}: {stats.created}
+            </span>
+          </div>
+          <div className="wo-kpi-card__footer">
+            <span>{t('enums.workOrderStatus.IN_PROGRESS')}</span>
+            <strong>{stats.assigned + stats.inProgress}</strong>
+          </div>
+        </div>
+
+        <div className="wo-kpi-card">
+          <div className="wo-kpi-card__top">
+            <span className="wo-kpi-card__label">{t('enums.workOrderStatus.ASSIGNED')}</span>
+            <div className="wo-kpi-card__icon wo-kpi-card__icon--indigo">
+              <Clock size={16} />
+            </div>
+          </div>
+          <div className="wo-kpi-card__main">
+            <span className="wo-kpi-card__value">{stats.assigned}</span>
+            <span className="wo-kpi-chip wo-kpi-chip--indigo">
+              {t('workOrders.ofTotalOrders', { pct: assignedPct, defaultValue: `${assignedPct}% of total` })}
+            </span>
+          </div>
+          <div className="wo-kpi-card__footer">
+            <span>
+              {t('workOrders.readyToAssign', {
+                count: stats.created,
+                defaultValue: `${stats.created} awaiting assign`,
+              })}
+            </span>
+          </div>
+        </div>
+
+        <div className="wo-kpi-card">
+          <div className="wo-kpi-card__top">
+            <span className="wo-kpi-card__label">{t('enums.workOrderStatus.IN_PROGRESS')}</span>
+            <div className="wo-kpi-card__icon wo-kpi-card__icon--amber">
+              <PlayCircle size={16} />
+            </div>
+          </div>
+          <div className="wo-kpi-card__main">
+            <span className="wo-kpi-card__value">{stats.inProgress}</span>
+            <span className="wo-kpi-chip wo-kpi-chip--amber">
+              {t('enums.workOrderStatus.IN_PROGRESS')}
+            </span>
+          </div>
+          <div className="wo-kpi-card__footer">
+            <span>
+              {t('workOrders.inVerification', {
+                count: stats.inVerification,
+                defaultValue: `${stats.inVerification} in verification`,
+              })}
+            </span>
+          </div>
+        </div>
+
+        <div className="wo-kpi-card">
+          <div className="wo-kpi-card__top">
+            <span className="wo-kpi-card__label">{t('enums.workOrderStatus.COMPLETED')}</span>
+            <div className="wo-kpi-card__icon wo-kpi-card__icon--emerald">
+              <CheckCircle2 size={16} />
+            </div>
+          </div>
+          <div className="wo-kpi-card__main">
+            <span className="wo-kpi-card__value">{stats.completed}</span>
+            <span className="wo-kpi-chip wo-kpi-chip--emerald">
+              {t('workOrders.completionRate', { pct: completedPct, defaultValue: `${completedPct}% completed` })}
+            </span>
+          </div>
+          <div className="wo-kpi-card__footer">
+            <span>{t('enums.workOrderStatus.FAILED')}: <strong>{statusCounts.FAILED}</strong></span>
+            <span>{t('enums.workOrderStatus.CANCELLED')}: <strong>{statusCounts.CANCELLED}</strong></span>
+          </div>
+        </div>
       </div>
 
-      {/* Stats */}
-      <div className="tenants-page__stats">
-        <div className="stat-card">
-          <div className="stat-card__icon stat-card__icon--primary">
-            <ClipboardList size={24} />
+      {/* Filter & Search Toolbar */}
+      <section className="wo-toolbar-panel">
+        <div className="wo-toolbar__top">
+          <div className="wo-search-box">
+            <Search size={15} className="wo-search-box__icon" />
+            <input
+              id="input-wo-search"
+              type="text"
+              className="wo-search-box__input"
+              placeholder={t('workOrders.searchPlaceholder', { defaultValue: 'Search by folio, patient, doctor...' })}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button type="button" className="wo-search-box__clear" onClick={() => setSearch('')}>
+                <X size={14} />
+              </button>
+            )}
           </div>
-          <div className="stat-card__content">
-            <span className="stat-card__value">{stats.total}</span>
-            <span className="stat-card__label">{t('workOrders.totalOrders', { defaultValue: 'Total Orders' })}</span>
-          </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-card__icon" style={{ backgroundColor: '#EFF6FF', color: '#3B82F6' }}>
-            <Clock size={24} />
-          </div>
-          <div className="stat-card__content">
-            <span className="stat-card__value">{stats.assigned}</span>
-            <span className="stat-card__label">{t('enums.workOrderStatus.ASSIGNED')}</span>
-          </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-card__icon" style={{ backgroundColor: '#FFFBEB', color: '#F59E0B' }}>
-            <PlayCircle size={24} />
-          </div>
-          <div className="stat-card__content">
-            <span className="stat-card__value">{stats.inProgress}</span>
-            <span className="stat-card__label">{t('enums.workOrderStatus.IN_PROGRESS')}</span>
-          </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-card__icon stat-card__icon--success">
-            <CheckCircle2 size={24} />
-          </div>
-          <div className="stat-card__content">
-            <span className="stat-card__value">{stats.completed}</span>
-            <span className="stat-card__label">{t('enums.workOrderStatus.COMPLETED')}</span>
-          </div>
-        </div>
-      </div>
 
-      {/* Toolbar */}
-      <div className="table-toolbar" style={{ gap: '1rem' }}>
-        <div className="search-input-wrap">
-          <Search size={16} className="search-input__icon" />
-          <input
-            id="input-wo-search"
-            type="text"
-            className="form-input search-input"
-            placeholder={t('workOrders.searchPlaceholder', { defaultValue: 'Search by folio, patient, doctor...' })}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button className="search-input__clear" onClick={() => setSearch('')}>
-              <X size={14} />
+          <div className="wo-toolbar__top-right">
+            <button
+              type="button"
+              className={`wo-unread-btn ${
+                onlyUnreadFilter
+                  ? 'wo-unread-btn--active'
+                  : unreadWOCount > 0
+                    ? 'wo-unread-btn--has-unread'
+                    : ''
+              }`}
+              onClick={() => {
+                setOnlyUnreadFilter((prev) => !prev);
+                setCurrentPage(0);
+              }}
+              title={t('workOrders.filterUnreadChats', { defaultValue: 'Filter by Work Orders with unread messages' })}
+            >
+              <MessageCircle size={15} />
+              <span>{t('workOrders.unreadChats', { defaultValue: 'Unread Chats' })}</span>
+              {unreadWOCount > 0 && <span className="wo-unread-btn__badge">{unreadWOCount}</span>}
             </button>
-          )}
+          </div>
         </div>
 
-        <div className="table-toolbar__filters" style={{ flexGrow: 1, display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-          {/* Branch Filter (Owner only) */}
-          {isOwner && branches.length > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 500 }}>{t('common.branch')}:</span>
+        {/* Status Filter Pills */}
+        <div className="wo-status-pills">
+          {(
+            [
+              'ALL',
+              'CREATED',
+              'ASSIGNED',
+              'IN_PROGRESS',
+              'INTERNAL_VERIFICATION',
+              'EXTERNAL_VERIFICATION',
+              'COMPLETED',
+              'FAILED',
+              'CANCELLED',
+            ] as StatusFilter[]
+          ).map((s) => (
+            <button
+              key={s}
+              type="button"
+              className={`wo-status-pill ${selectedStatusFilter === s ? 'wo-status-pill--active' : ''}`}
+              onClick={() => setSelectedStatusFilter(s)}
+            >
+              <span>
+                {s === 'ALL'
+                  ? t('workOrders.allOrdersTab', { defaultValue: 'All Orders' })
+                  : t(`enums.workOrderStatus.${s}`, { defaultValue: s })}
+              </span>
+              <span className="wo-status-pill__count">{statusCounts[s]}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Dropdown Filters, Reset & Row Density */}
+        <div className="wo-toolbar__bottom">
+          <div className="wo-filters-row">
+            {isOwner && branches.length > 0 && (
+              <div className="wo-filter-group">
+                <span className="wo-filter-group__label">{t('common.branch')}:</span>
+                <select
+                  className="wo-select"
+                  value={selectedBranchFilter}
+                  onChange={(e) => setSelectedBranchFilter(e.target.value)}
+                >
+                  <option value="ALL">{t('common.allBranches')}</option>
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="wo-filter-group">
+              <span className="wo-filter-group__label">
+                {t('workOrders.filterByPayment', { defaultValue: 'Payment' })}:
+              </span>
               <select
-                className="form-input"
-                style={{ width: '160px', height: '36px', padding: '0 0.75rem', borderRadius: '8px', fontSize: '0.8125rem' }}
-                value={selectedBranchFilter}
-                onChange={(e) => setSelectedBranchFilter(e.target.value)}
+                className="wo-select"
+                value={selectedPaymentFilter}
+                onChange={(e) => setSelectedPaymentFilter(e.target.value as PaymentStatusFilter)}
               >
-                <option value="ALL">{t('common.allBranches')}</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>{b.name}</option>
-                ))}
+                <option value="ALL">{t('workOrders.allPayments', { defaultValue: 'All Payments' })}</option>
+                <option value="PAID">{t('financePage.paidInFull', { defaultValue: 'Paid in Full' })}</option>
+                <option value="PARTIAL">{t('financePage.partiallyPaid', { defaultValue: 'Partially Paid' })}</option>
+                <option value="UNPAID">{t('financePage.unpaid', { defaultValue: 'Unpaid' })}</option>
               </select>
             </div>
-          )}
 
-          {/* Payment Status Filter */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 500 }}>{t('workOrders.filterByPayment', { defaultValue: 'Payment' })}:</span>
-            <select
-              className="form-input"
-              style={{ width: '150px', height: '36px', padding: '0 0.75rem', borderRadius: '8px', fontSize: '0.8125rem' }}
-              value={selectedPaymentFilter}
-              onChange={(e) => setSelectedPaymentFilter(e.target.value as any)}
-            >
-              <option value="ALL">{t('workOrders.allPayments', { defaultValue: 'All Payments' })}</option>
-              <option value="PAID">{t('financePage.paidInFull', { defaultValue: 'Paid in Full' })}</option>
-              <option value="PARTIAL">{t('financePage.partiallyPaid', { defaultValue: 'Partially Paid' })}</option>
-              <option value="UNPAID">{t('financePage.unpaid', { defaultValue: 'Unpaid' })}</option>
-            </select>
+            {hasActiveFilters && (
+              <button type="button" className="wo-reset-btn" onClick={resetFilters}>
+                <RotateCcw size={13} />
+                <span>{t('workOrders.resetFilters', { defaultValue: 'Reset' })}</span>
+              </button>
+            )}
           </div>
 
-          {/* Unread Chats Filter */}
-          <button
-            type="button"
-            className={`filter-chip ${onlyUnreadFilter ? 'filter-chip--active' : ''}`}
-            onClick={() => {
-              setOnlyUnreadFilter((prev) => !prev);
-              setCurrentPage(0);
-            }}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              fontWeight: 500,
-              padding: '0 0.85rem',
-              height: '36px',
-              borderRadius: '8px',
-              border: onlyUnreadFilter
-                ? '1px solid #7C3AED'
-                : unreadWOCount > 0
-                ? '1px solid #C4B5FD'
-                : '1px solid var(--border-color, #E2E8F0)',
-              backgroundColor: onlyUnreadFilter
-                ? '#7C3AED'
-                : unreadWOCount > 0
-                ? '#F5F3FF'
-                : 'var(--bg-surface, #fff)',
-              color: onlyUnreadFilter
-                ? '#ffffff'
-                : unreadWOCount > 0
-                ? '#6D28D9'
-                : 'var(--text-muted, #64748B)',
-              transition: 'all 0.2s ease',
-              cursor: 'pointer',
-            }}
-            title={t('workOrders.filterUnreadChats', { defaultValue: 'Filter by Work Orders with unread messages' })}
-          >
-            <MessageCircle size={15} style={{ color: onlyUnreadFilter ? '#fff' : unreadWOCount > 0 ? '#7C3AED' : 'inherit' }} />
-            <span>{t('workOrders.unreadChats', { defaultValue: 'Unread Chats' })}</span>
-            {unreadWOCount > 0 && (
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  minWidth: '18px',
-                  height: '18px',
-                  padding: '0 5px',
-                  borderRadius: '9999px',
-                  fontSize: '0.7rem',
-                  fontWeight: 700,
-                  backgroundColor: onlyUnreadFilter ? '#ffffff' : '#EF4444',
-                  color: onlyUnreadFilter ? '#7C3AED' : '#ffffff',
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.1)',
-                }}
-              >
-                {unreadWOCount}
-              </span>
-            )}
-          </button>
-
-          {/* Status Chips */}
-          <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
-            {(['ALL', 'CREATED', 'ASSIGNED', 'IN_PROGRESS', 'INTERNAL_VERIFICATION', 'EXTERNAL_VERIFICATION', 'COMPLETED', 'FAILED', 'CANCELLED'] as StatusFilter[]).map((s) => (
-              <button
-                key={s}
-                className={`filter-chip ${selectedStatusFilter === s ? 'filter-chip--active' : ''}`}
-                onClick={() => setSelectedStatusFilter(s)}
-              >
-                {s === 'ALL' ? t('common.all') : t(`enums.workOrderStatus.${s}`, { defaultValue: s })}
-              </button>
-            ))}
+          <div className="wo-density-switch" role="group">
+            <button
+              type="button"
+              className={`wo-density-switch__btn ${!compactView ? 'wo-density-switch__btn--active' : ''}`}
+              onClick={() => setCompactView(false)}
+            >
+              {t('workOrders.standardDensity', { defaultValue: 'Standard' })}
+            </button>
+            <button
+              type="button"
+              className={`wo-density-switch__btn ${compactView ? 'wo-density-switch__btn--active' : ''}`}
+              onClick={() => setCompactView(true)}
+            >
+              {t('workOrders.compactDensity', { defaultValue: 'Compact' })}
+            </button>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Table */}
+      {/* Work Orders Table (All Existing Columns & Action Icons, Zero Horizontal Scroll on Desktop) */}
       {loading ? (
         <div className="table-loading">
           <Loader2 size={32} className="spinner" />
@@ -1624,352 +1725,307 @@ export function WorkOrdersPage() {
             {workOrders.length === 0
               ? t('workOrders.noWorkOrders', { defaultValue: 'No work orders yet' })
               : onlyUnreadFilter
-              ? t('workOrders.noUnreadChats', { defaultValue: 'No unread messages' })
-              : t('workOrders.noMatching', { defaultValue: 'No matching work orders' })}
+                ? t('workOrders.noUnreadChats', { defaultValue: 'No unread messages' })
+                : t('workOrders.noMatching', { defaultValue: 'No matching work orders' })}
           </h3>
           <p className="empty-state__text">
             {workOrders.length === 0
               ? t('workOrders.createDesc', { defaultValue: 'Create your first work order to start managing lab workflows.' })
               : onlyUnreadFilter
-              ? t('workOrders.noUnreadChatsDesc', { defaultValue: 'All work orders are up to date with no pending unread messages.' })
-              : t('processesPage.adjustFilters', { defaultValue: 'Try adjusting your search or filter criteria.' })}
+                ? t('workOrders.noUnreadChatsDesc', { defaultValue: 'All work orders are up to date with no pending unread messages.' })
+                : t('processesPage.adjustFilters', { defaultValue: 'Try adjusting your search or filter criteria.' })}
           </p>
           {onlyUnreadFilter && (
-            <button className="btn btn--outline" onClick={() => setOnlyUnreadFilter(false)}>
+            <button type="button" className="btn btn--outline" onClick={() => setOnlyUnreadFilter(false)}>
               {t('common.viewAll', { defaultValue: 'View All Work Orders' })}
             </button>
           )}
           {workOrders.length === 0 && canCreate && (
-            <button className="btn btn--primary" onClick={handleCreateOpen}>
-              <Plus size={18} />
+            <button type="button" className="wo-btn-cta" onClick={handleCreateOpen}>
+              <Plus size={16} />
               <span>{t('workOrders.newWorkOrder', { defaultValue: 'New Work Order' })}</span>
             </button>
           )}
         </div>
       ) : (
-        <div className="data-table-wrap">
-          <div className="data-table-scroll">
-            <table className="data-table" id="work-orders-table">
-            <thead>
-              <tr>
-                <th>
-                  <button className="th-sort" onClick={() => toggleSort('folioNumber')}>
-                    {t('workOrders.folioNumber', { defaultValue: 'Folio #' })} <ArrowUpDown size={14} />
-                  </button>
-                </th>
-                <th>
-                  <button className="th-sort" onClick={() => toggleSort('patient')}>
-                    {t('workOrders.patient')} <ArrowUpDown size={14} />
-                  </button>
-                </th>
-                <th>{t('workOrders.doctor', { defaultValue: 'Doctor' })}</th>
-                {isOwner && <th>{t('common.branch')}</th>}
-                <th>{t('finance.quoted')}</th>
-                <th>{t('workOrders.filterByPayment', { defaultValue: 'Payment' })}</th>
-                <th>{t('workOrders.createdBy', { defaultValue: 'Created By' })}</th>
-                <th>{t('common.status')}</th>
-                <th>
-                  <button className="th-sort" onClick={() => toggleSort('createdAt')}>
-                    {t('common.created')} <ArrowUpDown size={14} />
-                  </button>
-                </th>
-                <th>{t('common.actions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paginated.map((wo) => {
-                const sc = STATUS_CONFIG[wo.status] || STATUS_CONFIG.CREATED;
-                return (
-                  <tr key={wo.id}>
-                    <td>
-                      <div className="cell-primary">
-                        <div className="cell-avatar" style={{ background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))', fontSize: '0.6rem' }}>
-                          <FileText size={14} />
-                        </div>
-                        <div>
-                          <span className="cell-primary__name" style={{ fontFamily: 'monospace', fontWeight: 700, letterSpacing: '0.03em', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            {wo.folioNumber}
-                            <span style={{
-                              fontSize: '0.6rem',
-                              fontWeight: 700,
-                              padding: '1px 5px',
-                              borderRadius: '4px',
-                              backgroundColor: wo.isExternal ? 'rgba(99, 102, 241, 0.1)' : 'rgba(16, 185, 129, 0.1)',
-                              color: wo.isExternal ? '#6366F1' : '#10B981',
-                              textTransform: 'uppercase',
-                              letterSpacing: '0.02em',
-                              display: 'inline-block'
-                            }}>
-                              {wo.isExternal ? t('workOrders.external') : t('workOrders.internal')}
-                            </span>
-                          </span>
-                          {wo.boxNumber && (
-                            <span className="cell-primary__meta">{t('workOrders.boxNumber', { defaultValue: 'Box' })}: {wo.boxNumber}</span>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <span className="cell-primary__name">{wo.patient || '—'}</span>
-                    </td>
-                    <td>
-                      {wo.doctor ? (
-                        <div>
-                          <span className="cell-primary__name" style={{ fontSize: '0.8125rem' }}>{wo.doctor.name}</span>
-                          {wo.doctor.clinicName && (
-                            <span className="cell-primary__meta">{wo.doctor.clinicName}</span>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="text-muted">—</span>
-                      )}
-                    </td>
-                    {isOwner && (
+        <div className="wo-table-wrap">
+          <div className="wo-table-scroll">
+            <table className={`wo-table ${compactView ? 'wo-table--compact' : ''}`} id="work-orders-table">
+              <colgroup>
+                {isOwner ? (
+                  <>
+                    <col style={{ width: 'calc((100% - 162px) * 0.16)' }} />
+                    <col style={{ width: 'calc((100% - 162px) * 0.11)' }} />
+                    <col style={{ width: 'calc((100% - 162px) * 0.13)' }} />
+                    <col style={{ width: 'calc((100% - 162px) * 0.09)' }} />
+                    <col style={{ width: 'calc((100% - 162px) * 0.09)' }} />
+                    <col style={{ width: 'calc((100% - 162px) * 0.10)' }} />
+                    <col style={{ width: 'calc((100% - 162px) * 0.11)' }} />
+                    <col style={{ width: 'calc((100% - 162px) * 0.12)' }} />
+                    <col style={{ width: 'calc((100% - 162px) * 0.09)' }} />
+                    <col style={{ width: '162px' }} />
+                  </>
+                ) : (
+                  <>
+                    <col style={{ width: 'calc((100% - 190px) * 0.18)' }} />
+                    <col style={{ width: 'calc((100% - 190px) * 0.13)' }} />
+                    <col style={{ width: 'calc((100% - 190px) * 0.15)' }} />
+                    <col style={{ width: 'calc((100% - 190px) * 0.10)' }} />
+                    <col style={{ width: 'calc((100% - 190px) * 0.11)' }} />
+                    <col style={{ width: 'calc((100% - 190px) * 0.12)' }} />
+                    <col style={{ width: 'calc((100% - 190px) * 0.12)' }} />
+                    <col style={{ width: 'calc((100% - 190px) * 0.09)' }} />
+                    <col style={{ width: '190px' }} />
+                  </>
+                )}
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>
+                    <button type="button" className="th-sort" onClick={() => toggleSort('folioNumber')}>
+                      {t('workOrders.folioNumber', { defaultValue: 'Folio #' })} <ArrowUpDown size={12} />
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" className="th-sort" onClick={() => toggleSort('patient')}>
+                      {t('workOrders.patient')} <ArrowUpDown size={12} />
+                    </button>
+                  </th>
+                  <th>{t('workOrders.doctor', { defaultValue: 'Doctor' })}</th>
+                  {isOwner && <th>{t('common.branch')}</th>}
+                  <th>{t('finance.quoted')}</th>
+                  <th>{t('workOrders.filterByPayment', { defaultValue: 'Payment' })}</th>
+                  <th>{t('workOrders.createdBy', { defaultValue: 'Created By' })}</th>
+                  <th>{t('common.status')}</th>
+                  <th>
+                    <button type="button" className="th-sort" onClick={() => toggleSort('createdAt')}>
+                      {t('common.created')} <ArrowUpDown size={12} />
+                    </button>
+                  </th>
+                  <th style={{ textAlign: 'right' }}>{t('workOrders.actions', { defaultValue: 'Actions' })}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paginated.map((wo) => {
+                  const sc = STATUS_CONFIG[wo.status] || STATUS_CONFIG.CREATED;
+                  const quote = wo.totalQuote || 0;
+                  const paid = wo.initialPayment || 0;
+                  const balance = Math.max(0, quote - paid);
+                  const isPaid = quote > 0 && paid >= quote;
+                  const isPartial = paid > 0 && paid < quote;
+                  const isUnpaid = quote > 0 && (!paid || paid === 0);
+
+                  return (
+                    <tr key={wo.id}>
                       <td>
-                        {wo.branch ? (
-                          <span className="cell-branch" style={{ fontSize: '0.8125rem', fontWeight: 600 }}>
-                            {wo.branch.name}
+                        <div className="wo-folio-cell">
+                          <div className="wo-folio-avatar" aria-hidden="true">
+                            <FileText size={13} />
+                          </div>
+                          <div className="wo-folio-info">
+                            <div className="wo-folio-top">
+                              <span className="wo-folio-code">{wo.folioNumber}</span>
+                              <span className={`wo-origin-tag ${wo.isExternal ? 'wo-origin-tag--ext' : 'wo-origin-tag--int'}`}>
+                                {wo.isExternal ? t('workOrders.external') : t('workOrders.internal')}
+                              </span>
+                            </div>
+                            {wo.boxNumber && (
+                              <span className="wo-cell-sub">
+                                {t('workOrders.boxNumber', { defaultValue: 'Box' })}: {wo.boxNumber}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+
+                      <td>
+                        <span className="wo-cell-main">{wo.patient || '—'}</span>
+                        {wo.prosthesisType?.name && (
+                          <span className="wo-cell-sub">{wo.prosthesisType.name}</span>
+                        )}
+                      </td>
+
+                      <td>
+                        {wo.doctor ? (
+                          <div>
+                            <span className="wo-cell-main">{wo.doctor.name}</span>
+                            {wo.doctor.clinicName && <span className="wo-cell-sub">{wo.doctor.clinicName}</span>}
+                          </div>
+                        ) : (
+                          <span className="text-muted">—</span>
+                        )}
+                      </td>
+
+                      {isOwner && (
+                        <td>
+                          {wo.branch ? (
+                            <span className="wo-cell-main">{wo.branch.name}</span>
+                          ) : (
+                            <span className="text-muted">—</span>
+                          )}
+                        </td>
+                      )}
+
+                      <td style={{ fontVariantNumeric: 'tabular-nums' }}>
+                        {wo.totalQuote != null ? (
+                          <span className="wo-cell-main">{formatCurrency(wo.totalQuote)}</span>
+                        ) : (
+                          <span className="text-muted">—</span>
+                        )}
+                      </td>
+
+                      <td>
+                        {isPaid ? (
+                          <span className="wo-pay-pill wo-pay-pill--paid" title={t('financePage.paidInFull')}>
+                            <Check size={11} strokeWidth={2.5} />
+                            <span>{t('financePage.paidInFull', { defaultValue: 'Paid' })}</span>
+                          </span>
+                        ) : isPartial ? (
+                          <div>
+                            <span className="wo-pay-pill wo-pay-pill--partial">
+                              {t('financePage.partiallyPaid', { defaultValue: 'Partial' })}
+                            </span>
+                            <span className="wo-pay-balance">-{formatCurrency(balance)}</span>
+                          </div>
+                        ) : isUnpaid ? (
+                          <span className="wo-pay-pill wo-pay-pill--unpaid">
+                            {t('financePage.unpaid', { defaultValue: 'Unpaid' })}
                           </span>
                         ) : (
                           <span className="text-muted">—</span>
                         )}
                       </td>
-                    )}
-                    <td>
-                      {wo.totalQuote != null ? (
-                        <span style={{ fontWeight: 600, fontSize: '0.8125rem' }}>
-                          {formatCurrency(wo.totalQuote)}
-                        </span>
-                      ) : (
-                        <span className="text-muted">—</span>
-                      )}
-                    </td>
-                    <td>
-                      {(() => {
-                        const quote = wo.totalQuote || 0;
-                        const paid = wo.initialPayment || 0;
-                        const balance = Math.max(0, quote - paid);
-                        const isPaid = quote > 0 && paid >= quote;
-                        const isPartial = paid > 0 && paid < quote;
-                        const isUnpaid = quote > 0 && (!paid || paid === 0);
 
-                        if (isPaid) {
-                          return (
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                padding: '3px 8px',
-                                borderRadius: '6px',
-                                fontSize: '0.75rem',
-                                fontWeight: 700,
-                                color: 'var(--success, #10B981)',
-                                backgroundColor: 'var(--success-bg, rgba(16, 185, 129, 0.1))',
-                                border: '1px solid rgba(16, 185, 129, 0.25)',
-                                whiteSpace: 'nowrap',
-                              }}
-                              title={t('financePage.paidInFull')}
-                            >
-                              <Check size={12} strokeWidth={2.5} />
-                              {t('financePage.paidInFull', { defaultValue: 'Paid' })}
+                      <td>
+                        {wo.createdBy ? (
+                          <div>
+                            <span className="wo-cell-main">
+                              {wo.createdBy.firstName} {wo.createdBy.lastName}
                             </span>
-                          );
-                        }
-                        if (isPartial) {
-                          return (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                              <span
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                  padding: '2px 7px',
-                                  borderRadius: '6px',
-                                  fontSize: '0.72rem',
-                                  fontWeight: 700,
-                                  color: '#D97706',
-                                  backgroundColor: 'rgba(245, 158, 11, 0.1)',
-                                  border: '1px solid rgba(245, 158, 11, 0.25)',
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {t('financePage.partiallyPaid', { defaultValue: 'Partial' })}
-                              </span>
-                              <span style={{ fontSize: '0.6875rem', color: 'var(--danger)', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                                -{formatCurrency(balance)}
-                              </span>
-                            </div>
-                          );
-                        }
-                        if (isUnpaid) {
-                          return (
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                padding: '3px 8px',
-                                borderRadius: '6px',
-                                fontSize: '0.75rem',
-                                fontWeight: 600,
-                                color: 'var(--text-muted, #64748B)',
-                                backgroundColor: 'rgba(148, 163, 184, 0.1)',
-                                border: '1px solid rgba(148, 163, 184, 0.25)',
-                                whiteSpace: 'nowrap',
-                              }}
-                            >
-                              {t('financePage.unpaid', { defaultValue: 'Unpaid' })}
+                            <span className="wo-cell-sub">
+                              {t(`enums.userRole.${wo.createdBy.role}`, { defaultValue: wo.createdBy.role })}
                             </span>
-                          );
-                        }
-                        return <span className="text-muted">—</span>;
-                      })()}
-                    </td>
-                    <td>
-                      {wo.createdBy ? (
-                        <div>
-                          <span className="cell-primary__name" style={{ fontSize: '0.8125rem' }}>
-                            {wo.createdBy.firstName} {wo.createdBy.lastName}
-                          </span>
-                          <span className="cell-primary__meta" style={{ fontSize: '0.75rem' }}>
-                            {t(`enums.userRole.${wo.createdBy.role}`, { defaultValue: wo.createdBy.role })}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-muted">—</span>
-                      )}
-                    </td>
-                    <td>
-                      <span
-                        className="wo-status-badge"
-                        style={{
-                          color: sc.color,
-                          backgroundColor: sc.bg,
-                        }}
-                      >
-                        {sc.icon}
-                        {t(`enums.workOrderStatus.${wo.status}`, { defaultValue: sc.label })}
-                      </span>
-                    </td>
-                    <td>
-                      <span className="cell-date">
-                        {formatDate(wo.createdAt, i18n.language, user?.timezone, {
-                          day: 'numeric',
-                          month: 'short',
-                          year: '2-digit',
-                        })}
-                      </span>
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', gap: '0.5rem' }}>
-                        <button
-                          className="btn-action"
-                          style={{ color: 'var(--accent-primary, #3B82F6)', backgroundColor: '#EFF6FF' }}
-                          onClick={() => handleViewOpen(wo)}
-                          title={t('workOrders.viewWorkOrder', { defaultValue: 'View Work Order' })}
-                        >
-                          <Eye size={15} />
-                        </button>
-                        {(user?.role === 'OWNER' || user?.role === 'ADMIN') && (
-                          <button
-                            className="btn-action"
-                            style={{ color: '#0284C7', backgroundColor: '#E0F2FE' }}
-                            onClick={() => navigate(`/work-orders/${wo.id}/odontogram`)}
-                            title={t('odontogram.actionTitle', { defaultValue: 'Odontogram' })}
-                          >
-                            <ToothIcon size={15} />
-                          </button>
+                          </div>
+                        ) : (
+                          <span className="text-muted">—</span>
                         )}
-                        {user?.role !== 'OWNER' && (
-                        <button
-                          className="btn-action"
-                          style={{ color: '#8B5CF6', backgroundColor: '#F5F3FF', position: 'relative' }}
-                          onClick={() => {
-                            setSelectedWO(wo);
-                            setViewModalInitialTab('chat');
-                            setShowViewModal(true);
-                            setUnreadChatCounts((prev) => ({
-                              ...prev,
-                              [wo.id]: 0,
-                            }));
-                          }}
-                          title={t('workOrderChat.title')}
-                        >
-                          <MessageCircle size={15} />
-                          {unreadChatCounts[wo.id] > 0 && (
-                            <span style={{
-                              position: 'absolute',
-                              top: '-3px',
-                              right: '-3px',
-                              width: '9px',
-                              height: '9px',
-                              borderRadius: '50%',
-                              backgroundColor: '#EF4444',
-                              border: '1.5px solid var(--bg-surface)'
-                            }} />
+                      </td>
+
+                      <td>
+                        <span className={`wo-badge wo-badge--${wo.status}`}>
+                          {sc.icon}
+                          <span>{t(`enums.workOrderStatus.${wo.status}`, { defaultValue: sc.label })}</span>
+                        </span>
+                      </td>
+
+                      <td>
+                        <span className="cell-date" style={{ fontSize: '0.75rem' }}>
+                          {appFormatDate(wo.createdAt, {
+                            day: 'numeric',
+                            month: 'short',
+                            year: '2-digit',
+                          })}
+                        </span>
+                      </td>
+
+                      <td style={{ textAlign: 'right' }}>
+                        <div className="wo-actions-row">
+                          <button
+                            type="button"
+                            className="wo-act-btn wo-act-btn--view"
+                            onClick={() => handleViewOpen(wo)}
+                            title={t('workOrders.viewWorkOrder', { defaultValue: 'View Work Order' })}
+                          >
+                            <Eye size={13} />
+                          </button>
+                          {(user?.role === 'OWNER' || user?.role === 'ADMIN') && (
+                            <button
+                              type="button"
+                              className="wo-act-btn wo-act-btn--tooth"
+                              onClick={() => navigate(`/work-orders/${wo.id}/odontogram`)}
+                              title={t('odontogram.actionTitle', { defaultValue: 'Odontogram' })}
+                            >
+                              <ToothIcon size={13} />
+                            </button>
                           )}
-                        </button>
-                        )}
-                        <button
-                          className="btn-action"
-                          style={{ color: '#0F766E', backgroundColor: '#F0FDFA', borderColor: '#99F6E4' }}
-                          onClick={() => {
-                            setQrWO(wo);
-                            setShowQrModal(true);
-                          }}
-                          title={t('workOrders.printQRLabel', { defaultValue: 'Print QR Label' })}
-                        >
-                          <QrCode size={15} />
-                        </button>
-                        {canEdit && (wo.totalQuote || 0) > 0 && (wo.initialPayment || 0) < (wo.totalQuote || 0) && (
+                          {user?.role !== 'OWNER' && (
+                            <button
+                              type="button"
+                              className="wo-act-btn wo-act-btn--chat"
+                              onClick={() => {
+                                setSelectedWO(wo);
+                                setViewModalInitialTab('chat');
+                                setShowViewModal(true);
+                                setUnreadChatCounts((prev) => ({
+                                  ...prev,
+                                  [wo.id]: 0,
+                                }));
+                              }}
+                              title={t('workOrderChat.title')}
+                            >
+                              <MessageCircle size={13} />
+                              {unreadChatCounts[wo.id] > 0 && <span className="wo-act-btn__dot" />}
+                            </button>
+                          )}
                           <button
-                            className="btn-action"
-                            style={{ color: 'var(--success, #10B981)', backgroundColor: 'var(--success-bg, rgba(16, 185, 129, 0.1))' }}
-                            onClick={() => setQuickPayWO(wo)}
-                            title={t('workOrders.markAsPaid', { defaultValue: 'Mark as Paid' })}
-                          >
-                            <CreditCard size={15} />
-                          </button>
-                        )}
-                        {canEdit && (
-                          <button
-                            className="btn-action"
-                            style={
-                              wo.status === 'COMPLETED'
-                                ? { color: 'var(--text-muted, #9CA3AF)', backgroundColor: 'var(--bg-muted, #F3F4F6)', cursor: 'not-allowed', opacity: 0.6 }
-                                : { color: '#D97706', backgroundColor: '#FEF3C7' }
-                            }
+                            type="button"
+                            className="wo-act-btn wo-act-btn--qr"
                             onClick={() => {
-                              if (wo.status !== 'COMPLETED') {
-                                handleEditOpen(wo);
-                              }
+                              setQrWO(wo);
+                              setShowQrModal(true);
                             }}
-                            disabled={wo.status === 'COMPLETED'}
-                            title={
-                              wo.status === 'COMPLETED'
-                                ? t('workOrders.completedCannotEdit', { defaultValue: 'Completed work orders cannot be modified' })
-                                : t('workOrders.editWorkOrder')
-                            }
+                            title={t('workOrders.printQRLabel', { defaultValue: 'Print QR Label' })}
                           >
-                            <Pencil size={15} />
+                            <QrCode size={13} />
                           </button>
-                        )}
-                        {canDelete && (
-                          <button
-                            className="btn-action btn-action--danger"
-                            onClick={() => confirmDelete(wo)}
-                            title={t('workOrders.deleteConfirm')}
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                          {canEdit && (wo.totalQuote || 0) > 0 && (wo.initialPayment || 0) < (wo.totalQuote || 0) && (
+                            <button
+                              type="button"
+                              className="wo-act-btn wo-act-btn--pay"
+                              onClick={() => setQuickPayWO(wo)}
+                              title={t('workOrders.markAsPaid', { defaultValue: 'Mark as Paid' })}
+                            >
+                              <CreditCard size={13} />
+                            </button>
+                          )}
+                          {canEdit && (
+                            <button
+                              type="button"
+                              className="wo-act-btn wo-act-btn--edit"
+                              onClick={() => {
+                                if (wo.status !== 'COMPLETED') {
+                                  handleEditOpen(wo);
+                                }
+                              }}
+                              disabled={wo.status === 'COMPLETED'}
+                              title={
+                                wo.status === 'COMPLETED'
+                                  ? t('workOrders.completedCannotEdit', {
+                                      defaultValue: 'Completed work orders cannot be modified',
+                                    })
+                                  : t('workOrders.editWorkOrder')
+                              }
+                            >
+                              <Pencil size={13} />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              className="wo-act-btn wo-act-btn--delete"
+                              onClick={() => confirmDelete(wo)}
+                              title={t('workOrders.deleteConfirm')}
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
           <Pagination
             currentPage={currentPage}
@@ -2936,11 +2992,11 @@ export function WorkOrdersPage() {
             <div className="modal__body">
               <div style={{
                 padding: '1rem',
-                borderRadius: '8px',
-                backgroundColor: 'var(--danger-light, #FEF2F2)',
-                border: '1px solid var(--danger, #EF4444)',
+                borderRadius: '10px',
+                backgroundColor: 'var(--danger-bg)',
+                border: '1px solid var(--danger-border)',
                 fontSize: '0.875rem',
-                color: 'var(--danger, #EF4444)',
+                color: 'var(--danger-text)',
               }}>
                 <strong>{t('common.warning', { defaultValue: 'Warning' })}:</strong> {t('workOrders.deleteWarningText', { defaultValue: 'This action cannot be undone. All process steps and data associated with this work order will be permanently removed.' })}
               </div>
@@ -4222,9 +4278,11 @@ export function WorkOrdersPage() {
                 </h3>
               </div>
               <button
-                className="btn-close"
+                type="button"
+                className="modal__close"
                 onClick={() => !quickPaying && setQuickPayWO(null)}
                 disabled={quickPaying}
+                aria-label={t('common.close', { defaultValue: 'Close' })}
               >
                 <X size={18} />
               </button>
