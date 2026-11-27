@@ -16,6 +16,7 @@ import {
   Layers,
   ShieldCheck,
   ShieldAlert,
+  RotateCcw,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -423,9 +424,9 @@ export function ProsthesisTypesPage() {
         )}
       </div>
 
-      {/* Stats */}
-      <div className="tenants-page__stats">
-        <div className="stat-card">
+      {/* Stats & Search Toolbar */}
+      <section className="stat-toolbar-card">
+        <div className="stat-toolbar-card__stat">
           <div className="stat-card__icon stat-card__icon--primary">
             <Sparkles size={24} style={{ color: 'var(--accent-primary)' }} />
           </div>
@@ -434,35 +435,14 @@ export function ProsthesisTypesPage() {
             <span className="stat-card__label">{t('prosthesisTypes.totalItems', { defaultValue: 'Total Catalog Items' })}</span>
           </div>
         </div>
-      </div>
 
-      {/* Toolbar */}
-      <div className="table-toolbar" style={{ gap: '1rem' }}>
-        <div className="search-input-wrap">
-          <Search size={16} className="search-input__icon" />
-          <input
-            id="input-prosthesis-search"
-            type="text"
-            className="form-input search-input"
-            placeholder={t('prosthesisTypes.searchPlaceholder', { defaultValue: 'Search prosthesis types...' })}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button className="search-input__clear" onClick={() => setSearch('')}>
-              <X size={14} />
-            </button>
-          )}
-        </div>
-
-        <div className="table-toolbar__filters" style={{ flexGrow: 1, display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="stat-toolbar-card__controls">
           {/* Branch Filter dropdown (Only for OWNER) */}
           {!isAdmin && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 500 }}>{t('common.branch')}:</span>
+            <div className="wo-filter-group">
+              <span className="wo-filter-group__label">{t('common.branch')}:</span>
               <select
-                className="form-input"
-                style={{ width: '160px', height: '36px', padding: '0 0.75rem', borderRadius: '8px', fontSize: '0.8125rem' }}
+                className="wo-select"
                 value={selectedBranchFilter}
                 onChange={(e) => setSelectedBranchFilter(e.target.value)}
               >
@@ -475,8 +455,39 @@ export function ProsthesisTypesPage() {
               </select>
             </div>
           )}
+
+          {(search || selectedBranchFilter !== 'ALL') && (
+            <button
+              type="button"
+              className="wo-reset-btn"
+              onClick={() => {
+                setSearch('');
+                setSelectedBranchFilter('ALL');
+              }}
+            >
+              <RotateCcw size={13} />
+              <span>{t('workOrders.resetFilters', { defaultValue: 'Reset' })}</span>
+            </button>
+          )}
+
+          <div className="wo-search-box">
+            <Search size={15} className="wo-search-box__icon" />
+            <input
+              id="input-prosthesis-search"
+              type="text"
+              className="wo-search-box__input"
+              placeholder={t('prosthesisTypes.searchPlaceholder', { defaultValue: 'Search prosthesis types...' })}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button type="button" className="wo-search-box__clear" onClick={() => setSearch('')}>
+                <X size={14} />
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      </section>
 
       {/* Table */}
       {loading ? (
@@ -535,7 +546,7 @@ export function ProsthesisTypesPage() {
                 <tr key={item.id}>
                   <td>
                     <div className="cell-primary">
-                      <div className="cell-avatar" style={{ background: 'linear-gradient(135deg, #0284C7, #2563EB)' }}>
+                      <div className="cell-avatar">
                         {item.name.charAt(0).toUpperCase()}
                       </div>
                       <div>
@@ -544,7 +555,7 @@ export function ProsthesisTypesPage() {
                     </div>
                   </td>
                   <td>
-                    <span className="cell-primary__name" style={{ fontWeight: 600, color: 'var(--accent-primary)' }}>
+                    <span className="cell-primary__name" style={{ fontWeight: 600, color: 'var(--primary-text)' }}>
                       {formatCurrency(item.price)}
                     </span>
                   </td>
@@ -589,14 +600,7 @@ export function ProsthesisTypesPage() {
                           <span>{t('common.edit')}</span>
                         </button>
                         <button
-                          className="btn-action"
-                          style={{
-                            borderColor: 'var(--accent-primary)',
-                            color: 'var(--accent-primary)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                          }}
+                          className="btn-action btn-action--primary"
                           onClick={() => handleReorderOpen(item)}
                           title={t('prosthesisTypes.manageSequence', { defaultValue: 'Manage Sequence' })}
                         >

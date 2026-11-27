@@ -19,6 +19,7 @@ import {
   Loader2,
   User,
   GitBranch,
+  RotateCcw,
 } from 'lucide-react';
 import {
   workOrderService,
@@ -328,7 +329,7 @@ export function CalendarPage() {
       <div className="page-header">
         <div className="page-header__left">
           <h1 className="page-header__title" style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
-            <CalendarIcon size={26} className="text-primary" style={{ color: 'var(--primary, #3B82F6)' }} />
+            <CalendarIcon size={26} style={{ color: 'var(--primary-text)' }} />
             {t('calendar.title')}
           </h1>
           <p className="page-header__subtitle">
@@ -395,7 +396,7 @@ export function CalendarPage() {
                   border: 'none',
                   borderRadius: '6px',
                   backgroundColor: viewMode === mode ? 'var(--bg-surface)' : 'transparent',
-                  color: viewMode === mode ? 'var(--primary, #3B82F6)' : 'var(--text-secondary)',
+                  color: viewMode === mode ? 'var(--primary-text)' : 'var(--text-secondary)',
                   cursor: 'pointer',
                   boxShadow: viewMode === mode ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
                   transition: 'all 0.15s ease',
@@ -413,77 +414,93 @@ export function CalendarPage() {
         <span>{stats.total} {stats.pending} {stats.completed} {stats.overdue}</span>
       </div>
 
-      {/* Professional Search & Searchable Filters Toolbar */}
-      <div className="table-toolbar" style={{ gap: '0.875rem' }}>
-        {/* Search input wrap */}
-        <div className="search-input-wrap">
-          <Search size={16} className="search-input__icon" />
-          <input
-            id="input-calendar-search"
-            type="text"
-            className="form-input search-input"
-            placeholder={t('calendar.searchPlaceholder')}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-          {searchTerm && (
-            <button className="search-input__clear" onClick={() => setSearchTerm('')}>
-              <X size={14} />
-            </button>
-          )}
-        </div>
-
-        {/* Dropdown Filters with Search */}
-        <div className="table-toolbar__filters" style={{ flexGrow: 1, display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', flexWrap: 'wrap', alignItems: 'center' }}>
-          {/* Status Searchable Filter */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', width: '180px' }}>
-            <Filter size={15} style={{ color: 'var(--text-secondary)' }} />
-            <div style={{ flex: 1 }}>
-              <SearchableSelect
-                options={statusOptions}
-                value={selectedStatus}
-                onChange={setSelectedStatus}
-                placeholder={t('calendar.allStatuses')}
-              />
-            </div>
+      {/* Professional Search & Searchable Filters Toolbar (Aligned with Reference WO Filter Design) */}
+      <section className="wo-toolbar-panel">
+        <div className="wo-toolbar__top">
+          <div className="wo-search-box">
+            <Search size={15} className="wo-search-box__icon" />
+            <input
+              id="input-calendar-search"
+              type="text"
+              className="wo-search-box__input"
+              placeholder={t('calendar.searchPlaceholder')}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+            {searchTerm && (
+              <button type="button" className="wo-search-box__clear" onClick={() => setSearchTerm('')}>
+                <X size={14} />
+              </button>
+            )}
           </div>
 
-          {/* Doctor Searchable Filter */}
-          {doctors.length > 0 && (
+          <div className="wo-filters-row">
+            {/* Status Searchable Filter */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', width: '180px' }}>
-              <User size={15} style={{ color: 'var(--text-secondary)' }} />
+              <Filter size={15} style={{ color: 'var(--text-secondary)' }} />
               <div style={{ flex: 1 }}>
                 <SearchableSelect
-                  options={doctorOptions}
-                  value={selectedDoctorId}
-                  onChange={setSelectedDoctorId}
-                  placeholder={t('calendar.allDoctors')}
+                  options={statusOptions}
+                  value={selectedStatus}
+                  onChange={setSelectedStatus}
+                  placeholder={t('calendar.allStatuses')}
                 />
               </div>
             </div>
-          )}
 
-          {/* Branch Searchable Filter */}
-          {branches.length > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', width: '180px' }}>
-              <GitBranch size={15} style={{ color: 'var(--text-secondary)' }} />
-              <div style={{ flex: 1 }}>
-                <SearchableSelect
-                  options={branchOptions}
-                  value={selectedBranchId}
-                  onChange={setSelectedBranchId}
-                  placeholder={t('calendar.allBranches')}
-                />
+            {/* Doctor Searchable Filter */}
+            {doctors.length > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', width: '180px' }}>
+                <User size={15} style={{ color: 'var(--text-secondary)' }} />
+                <div style={{ flex: 1 }}>
+                  <SearchableSelect
+                    options={doctorOptions}
+                    value={selectedDoctorId}
+                    onChange={setSelectedDoctorId}
+                    placeholder={t('calendar.allDoctors')}
+                  />
+                </div>
               </div>
-            </div>
-          )}
+            )}
+
+            {/* Branch Searchable Filter */}
+            {branches.length > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', width: '180px' }}>
+                <GitBranch size={15} style={{ color: 'var(--text-secondary)' }} />
+                <div style={{ flex: 1 }}>
+                  <SearchableSelect
+                    options={branchOptions}
+                    value={selectedBranchId}
+                    onChange={setSelectedBranchId}
+                    placeholder={t('calendar.allBranches')}
+                  />
+                </div>
+              </div>
+            )}
+
+            {(searchTerm || selectedStatus !== 'ALL' || selectedDoctorId !== 'ALL' || selectedBranchId !== 'ALL') && (
+              <button
+                type="button"
+                className="wo-reset-btn"
+                onClick={() => {
+                  setSearchTerm('');
+                  setSelectedStatus('ALL');
+                  setSelectedDoctorId('ALL');
+                  setSelectedBranchId('ALL');
+                }}
+              >
+                <RotateCcw size={13} />
+                <span>{t('workOrders.resetFilters', { defaultValue: 'Reset' })}</span>
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      </section>
 
       {/* Main Calendar Container */}
       {loading ? (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '400px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: '2rem' }}>
-          <Loader2 size={36} className="spinner" style={{ color: 'var(--primary, #3B82F6)', marginBottom: '1rem' }} />
+          <Loader2 size={36} className="spinner" style={{ color: 'var(--primary-text)', marginBottom: '1rem' }} />
           <p style={{ color: 'var(--text-secondary)', margin: 0, fontSize: '0.875rem' }}>{t('common.loading')}</p>
         </div>
       ) : (
@@ -528,7 +545,7 @@ export function CalendarPage() {
                         padding: '0.5rem',
                         borderRight: (idx + 1) % 7 === 0 ? 'none' : '1px solid var(--border)',
                         borderBottom: '1px solid var(--border)',
-                        backgroundColor: isToday ? 'rgba(59, 130, 246, 0.04)' : cell.isCurrentMonth ? 'var(--bg-surface)' : 'var(--bg-muted)',
+                        backgroundColor: isToday ? 'rgba(37, 99, 235, 0.05)' : cell.isCurrentMonth ? 'var(--bg-surface)' : 'var(--bg-muted)',
                         opacity: cell.isCurrentMonth ? 1 : 0.45,
                         minHeight: '125px',
                         display: 'flex',
@@ -549,9 +566,9 @@ export function CalendarPage() {
                             width: '26px',
                             height: '26px',
                             borderRadius: '50%',
-                            backgroundColor: isToday ? 'var(--primary, #3B82F6)' : 'transparent',
+                            backgroundColor: isToday ? 'var(--primary)' : 'transparent',
                             color: isToday ? '#FFFFFF' : 'var(--text-primary)',
-                            boxShadow: isToday ? '0 2px 6px rgba(59,130,246,0.3)' : 'none',
+                            boxShadow: isToday ? '0 2px 6px rgba(37, 99, 235, 0.3)' : 'none',
                           }}
                         >
                           {cell.date.getDate()}
@@ -563,12 +580,12 @@ export function CalendarPage() {
                             style={{
                               fontSize: '0.7rem',
                               fontWeight: 700,
-                              color: 'var(--primary, #3B82F6)',
+                              color: 'var(--primary-text)',
                               cursor: 'pointer',
                               padding: '1px 6px',
                               borderRadius: '10px',
-                              backgroundColor: 'rgba(59, 130, 246, 0.12)',
-                              border: '1px solid rgba(59, 130, 246, 0.2)',
+                              backgroundColor: 'var(--primary-light)',
+                              border: '1px solid rgba(37, 99, 235, 0.22)',
                             }}
                             title={t('calendar.ordersScheduled', { count: dayOrders.length })}
                           >
@@ -629,7 +646,7 @@ export function CalendarPage() {
                             style={{
                               background: 'none',
                               border: 'none',
-                              color: 'var(--primary, #3B82F6)',
+                              color: 'var(--primary-text)',
                               fontSize: '0.7188rem',
                               fontWeight: 600,
                               cursor: 'pointer',
@@ -666,11 +683,11 @@ export function CalendarPage() {
                         padding: '0.75rem',
                         textAlign: 'center',
                         borderRight: idx === 6 ? 'none' : '1px solid var(--border)',
-                        backgroundColor: isToday ? 'rgba(59, 130, 246, 0.08)' : 'transparent',
+                        backgroundColor: isToday ? 'var(--primary-light)' : 'transparent',
                       }}
                     >
                       <div style={{ fontSize: '0.7188rem', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>{dayName}</div>
-                      <div style={{ fontSize: '1.25rem', fontWeight: 700, color: isToday ? 'var(--primary, #3B82F6)' : 'var(--text-primary)', marginTop: '2px' }}>{wDate.getDate()}</div>
+                      <div style={{ fontSize: '1.25rem', fontWeight: 700, color: isToday ? 'var(--primary-text)' : 'var(--text-primary)', marginTop: '2px' }}>{wDate.getDate()}</div>
                     </div>
                   );
                 })}

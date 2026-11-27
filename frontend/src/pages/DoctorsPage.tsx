@@ -18,6 +18,7 @@ import {
   Users,
   Edit2,
   Check,
+  RotateCcw,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -489,56 +490,29 @@ export function DoctorsPage() {
       </div>
 
       {/* Main Navigation Tabs */}
-      <div
-        className="tab-navigation"
-        style={{
-          display: 'flex',
-          gap: '0.75rem',
-          marginBottom: '1.25rem',
-          borderBottom: '1px solid var(--border)',
-          paddingBottom: '0.75rem',
-        }}
-      >
+      <div className="ui-tabs-track" role="tablist" style={{ marginBottom: '0.25rem', alignSelf: 'flex-start' }}>
         <button
-          className={`btn ${activeTab === 'ALL_DOCTORS' ? 'btn--primary' : 'btn--ghost'}`}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'ALL_DOCTORS'}
+          className={`ui-tab-btn ${activeTab === 'ALL_DOCTORS' ? 'ui-tab-btn--active' : ''}`}
           onClick={() => setActiveTab('ALL_DOCTORS')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}
         >
-          <Heart size={16} />
+          <Heart size={15} style={{ color: activeTab === 'ALL_DOCTORS' ? 'var(--primary-text)' : 'currentColor' }} />
           <span>{t('doctors.tabs.allDoctors', { defaultValue: 'All Doctors' })}</span>
-          <span
-            className="badge"
-            style={{
-              backgroundColor: activeTab === 'ALL_DOCTORS' ? 'rgba(255, 255, 255, 0.25)' : 'var(--bg-overlay)',
-              color: activeTab === 'ALL_DOCTORS' ? '#fff' : 'var(--text-muted)',
-              marginLeft: '0.25rem',
-              fontSize: '0.75rem',
-              fontWeight: 700,
-            }}
-          >
-            {doctors.length}
-          </span>
+          <span className="ui-tab-count ui-tab-count--blue">{doctors.length}</span>
         </button>
 
         <button
-          className={`btn ${activeTab === 'DOCTOR_LISTS' ? 'btn--primary' : 'btn--ghost'}`}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'DOCTOR_LISTS'}
+          className={`ui-tab-btn ${activeTab === 'DOCTOR_LISTS' ? 'ui-tab-btn--active' : ''}`}
           onClick={() => setActiveTab('DOCTOR_LISTS')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}
         >
-          <ListFilter size={16} />
+          <ListFilter size={15} style={{ color: activeTab === 'DOCTOR_LISTS' ? 'var(--primary-text)' : 'currentColor' }} />
           <span>{t('doctors.tabs.doctorLists', { defaultValue: 'Doctor Lists' })}</span>
-          <span
-            className="badge"
-            style={{
-              backgroundColor: activeTab === 'DOCTOR_LISTS' ? 'rgba(255, 255, 255, 0.25)' : 'var(--bg-overlay)',
-              color: activeTab === 'DOCTOR_LISTS' ? '#fff' : 'var(--text-muted)',
-              marginLeft: '0.25rem',
-              fontSize: '0.75rem',
-              fontWeight: 700,
-            }}
-          >
-            {doctorLists.length}
-          </span>
+          <span className="ui-tab-count ui-tab-count--blue">{doctorLists.length}</span>
         </button>
       </div>
 
@@ -580,81 +554,85 @@ export function DoctorsPage() {
             </div>
           </div>
 
-          {/* Toolbar */}
-          <div className="table-toolbar" style={{ gap: '1rem' }}>
-            <div className="search-input-wrap">
-              <Search size={16} className="search-input__icon" />
-              <input
-                id="input-doctor-search"
-                type="text"
-                className="form-input search-input"
-                placeholder={t('doctors.searchPlaceholder')}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-              {search && (
-                <button className="search-input__clear" onClick={() => setSearch('')}>
-                  <X size={14} />
-                </button>
-              )}
-            </div>
+          {/* Toolbar (Aligned with Reference WO Filter Design) */}
+          <section className="wo-toolbar-panel">
+            <div className="wo-toolbar__top">
+              <div className="wo-search-box">
+                <Search size={15} className="wo-search-box__icon" />
+                <input
+                  id="input-doctor-search"
+                  type="text"
+                  className="wo-search-box__input"
+                  placeholder={t('doctors.searchPlaceholder')}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                {search && (
+                  <button type="button" className="wo-search-box__clear" onClick={() => setSearch('')}>
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
 
-            <div
-              className="table-toolbar__filters"
-              style={{
-                flexGrow: 1,
-                display: 'flex',
-                gap: '0.75rem',
-                justifyContent: 'flex-end',
-                flexWrap: 'wrap',
-              }}
-            >
-              {/* Branch Filter dropdown */}
-              {!isAdmin && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-                    {t('common.branch')}:
-                  </span>
-                  <select
-                    className="form-input"
-                    style={{
-                      width: '160px',
-                      height: '36px',
-                      padding: '0 0.75rem',
-                      borderRadius: '8px',
-                      fontSize: '0.8125rem',
-                    }}
-                    value={selectedBranchFilter}
-                    onChange={(e) => setSelectedBranchFilter(e.target.value)}
-                  >
-                    <option value="ALL">{t('common.allBranches')}</option>
-                    {branches.map((b: BranchListItem) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {/* Status Chips */}
-              <div style={{ display: 'flex', gap: '0.25rem' }}>
+              <div className="wo-status-pills">
                 {(['ALL', 'ACTIVE', 'INACTIVE'] as StatusFilter[]).map((s) => (
                   <button
                     key={s}
-                    className={`filter-chip ${selectedStatusFilter === s ? 'filter-chip--active' : ''}`}
+                    type="button"
+                    className={`wo-status-pill ${selectedStatusFilter === s ? 'wo-status-pill--active' : ''}`}
                     onClick={() => setSelectedStatusFilter(s)}
                   >
-                    {s === 'ALL'
-                      ? t('common.all')
-                      : s === 'ACTIVE'
-                      ? t('enums.userStatus.ACTIVE')
-                      : t('enums.userStatus.INACTIVE')}
+                    <span>
+                      {s === 'ALL'
+                        ? t('common.all')
+                        : s === 'ACTIVE'
+                          ? t('enums.userStatus.ACTIVE')
+                          : t('enums.userStatus.INACTIVE')}
+                    </span>
                   </button>
                 ))}
               </div>
             </div>
-          </div>
+
+            {((!isAdmin && branches.length > 0) || search || selectedBranchFilter !== 'ALL' || selectedStatusFilter !== 'ALL') && (
+              <div className="wo-toolbar__bottom">
+                <div className="wo-filters-row">
+                  {!isAdmin && (
+                    <div className="wo-filter-group">
+                      <span className="wo-filter-group__label">{t('common.branch')}:</span>
+                      <select
+                        className="wo-select"
+                        value={selectedBranchFilter}
+                        onChange={(e) => setSelectedBranchFilter(e.target.value)}
+                      >
+                        <option value="ALL">{t('common.allBranches')}</option>
+                        {branches.map((b: BranchListItem) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {(search || selectedBranchFilter !== 'ALL' || selectedStatusFilter !== 'ALL') && (
+                    <button
+                      type="button"
+                      className="wo-reset-btn"
+                      onClick={() => {
+                        setSearch('');
+                        setSelectedBranchFilter('ALL');
+                        setSelectedStatusFilter('ALL');
+                      }}
+                    >
+                      <RotateCcw size={13} />
+                      <span>{t('workOrders.resetFilters', { defaultValue: 'Reset' })}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </section>
 
           {/* Table */}
           {loading ? (
@@ -718,10 +696,7 @@ export function DoctorsPage() {
                     <tr key={doctor.id}>
                       <td>
                         <div className="cell-primary">
-                          <div
-                            className="cell-avatar"
-                            style={{ background: 'linear-gradient(135deg, #0284C7, #2563EB)' }}
-                          >
+                          <div className="cell-avatar">
                             D
                           </div>
                           <div>
@@ -908,63 +883,61 @@ export function DoctorsPage() {
       {/* ─── TAB 2: DOCTOR LISTS MANAGEMENT ───────────────────────────────── */}
       {activeTab === 'DOCTOR_LISTS' && (
         <>
-          {/* Toolbar */}
-          <div className="table-toolbar" style={{ gap: '1rem' }}>
-            <div className="search-input-wrap">
-              <Search size={16} className="search-input__icon" />
-              <input
-                id="input-doctor-list-search"
-                type="text"
-                className="form-input search-input"
-                placeholder={t('doctors.lists.searchPlaceholder', { defaultValue: 'Search doctor lists...' })}
-                value={listSearch}
-                onChange={(e) => setListSearch(e.target.value)}
-              />
-              {listSearch && (
-                <button className="search-input__clear" onClick={() => setListSearch('')}>
-                  <X size={14} />
-                </button>
-              )}
-            </div>
+          {/* Toolbar (Aligned with Reference WO Filter Design) */}
+          <section className="wo-toolbar-panel">
+            <div className="wo-toolbar__top">
+              <div className="wo-search-box">
+                <Search size={15} className="wo-search-box__icon" />
+                <input
+                  id="input-doctor-list-search"
+                  type="text"
+                  className="wo-search-box__input"
+                  placeholder={t('doctors.lists.searchPlaceholder', { defaultValue: 'Search doctor lists...' })}
+                  value={listSearch}
+                  onChange={(e) => setListSearch(e.target.value)}
+                />
+                {listSearch && (
+                  <button type="button" className="wo-search-box__clear" onClick={() => setListSearch('')}>
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
 
-            <div
-              className="table-toolbar__filters"
-              style={{
-                flexGrow: 1,
-                display: 'flex',
-                gap: '0.75rem',
-                justifyContent: 'flex-end',
-                flexWrap: 'wrap',
-              }}
-            >
-              {!isAdmin && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-                    {t('common.branch')}:
-                  </span>
-                  <select
-                    className="form-input"
-                    style={{
-                      width: '160px',
-                      height: '36px',
-                      padding: '0 0.75rem',
-                      borderRadius: '8px',
-                      fontSize: '0.8125rem',
+              <div className="wo-filters-row">
+                {!isAdmin && (
+                  <div className="wo-filter-group">
+                    <span className="wo-filter-group__label">{t('common.branch')}:</span>
+                    <select
+                      className="wo-select"
+                      value={selectedBranchFilter}
+                      onChange={(e) => setSelectedBranchFilter(e.target.value)}
+                    >
+                      <option value="ALL">{t('common.allBranches')}</option>
+                      {branches.map((b: BranchListItem) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {(listSearch || selectedBranchFilter !== 'ALL') && (
+                  <button
+                    type="button"
+                    className="wo-reset-btn"
+                    onClick={() => {
+                      setListSearch('');
+                      setSelectedBranchFilter('ALL');
                     }}
-                    value={selectedBranchFilter}
-                    onChange={(e) => setSelectedBranchFilter(e.target.value)}
                   >
-                    <option value="ALL">{t('common.allBranches')}</option>
-                    {branches.map((b: BranchListItem) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
+                    <RotateCcw size={13} />
+                    <span>{t('workOrders.resetFilters', { defaultValue: 'Reset' })}</span>
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
+          </section>
 
           {/* List content */}
           {loading ? (
@@ -974,8 +947,8 @@ export function DoctorsPage() {
             </div>
           ) : filteredLists.length === 0 ? (
             <div className="empty-state">
-              <div className="empty-state__icon" style={{ backgroundColor: 'var(--info-bg)' }}>
-                <ListFilter size={48} style={{ color: '#4F46E5' }} />
+              <div className="empty-state__icon">
+                <ListFilter size={48} />
               </div>
               <h3 className="empty-state__title">
                 {doctorLists.length === 0
@@ -1020,10 +993,7 @@ export function DoctorsPage() {
                       <tr key={list.id}>
                         <td>
                           <div className="cell-primary">
-                            <div
-                              className="cell-avatar"
-                              style={{ background: 'linear-gradient(135deg, #6366F1, #818CF8)', color: '#fff' }}
-                            >
+                            <div className="cell-avatar">
                               <Users size={16} />
                             </div>
                             <div>
@@ -1505,8 +1475,7 @@ export function DoctorsPage() {
               </button>
               <button
                 type="button"
-                className="btn btn--primary"
-                style={{ backgroundColor: 'var(--danger)' }}
+                className="btn btn--danger"
                 onClick={handleDelete}
                 disabled={deleting}
               >
@@ -1678,7 +1647,7 @@ export function DoctorsPage() {
                             padding: '0.4rem 0.5rem',
                             borderRadius: '6px',
                             cursor: 'pointer',
-                            backgroundColor: isSelected ? 'var(--accent-primary-light, rgba(59, 130, 246, 0.08))' : 'transparent',
+                            backgroundColor: isSelected ? 'var(--primary-light)' : 'transparent',
                             marginBottom: '2px',
                             transition: 'background-color 0.15s ease',
                           }}
@@ -1886,7 +1855,7 @@ export function DoctorsPage() {
                             padding: '0.4rem 0.5rem',
                             borderRadius: '6px',
                             cursor: 'pointer',
-                            backgroundColor: isSelected ? 'var(--accent-primary-light, rgba(59, 130, 246, 0.08))' : 'transparent',
+                            backgroundColor: isSelected ? 'var(--primary-light)' : 'transparent',
                             marginBottom: '2px',
                             transition: 'background-color 0.15s ease',
                           }}
@@ -1982,8 +1951,7 @@ export function DoctorsPage() {
               </button>
               <button
                 type="button"
-                className="btn btn--primary"
-                style={{ backgroundColor: 'var(--danger)' }}
+                className="btn btn--danger"
                 onClick={handleDeleteList}
                 disabled={deletingList}
               >

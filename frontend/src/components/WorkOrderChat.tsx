@@ -24,7 +24,7 @@ function roleColor(role: string): string {
     case 'OWNER':
       return '#8B5CF6';
     case 'ADMIN':
-      return '#3B82F6';
+      return '#2563EB';
     case 'TECHNICIAN':
       return '#10B981';
     case 'DOCTOR':
@@ -283,7 +283,7 @@ export function WorkOrderChat({ workOrderId }: WorkOrderChatProps) {
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '1rem 1.5rem',
-          backgroundColor: 'rgba(111, 174, 217, 0.04)',
+          backgroundColor: 'rgba(37, 99, 235, 0.04)',
           borderBottom: '1px solid var(--border)',
           transition: 'background-color 0.2s',
         }}
@@ -293,7 +293,7 @@ export function WorkOrderChat({ workOrderId }: WorkOrderChatProps) {
             width: '36px',
             height: '36px',
             borderRadius: '10px',
-            background: 'linear-gradient(135deg, #6FAED9 0%, #A9CFE8 100%)',
+            background: 'var(--primary)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -333,7 +333,7 @@ export function WorkOrderChat({ workOrderId }: WorkOrderChatProps) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            backgroundColor: 'rgba(111, 174, 217, 0.02)',
+            backgroundColor: 'rgba(37, 99, 235, 0.03)',
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
               {participants.slice(0, 5).map((p) => (
@@ -393,7 +393,7 @@ export function WorkOrderChat({ workOrderId }: WorkOrderChatProps) {
               borderBottom: '1px solid var(--border)',
               maxHeight: '140px',
               overflowY: 'auto',
-              backgroundColor: 'rgba(111, 174, 217, 0.02)',
+              backgroundColor: 'rgba(37, 99, 235, 0.03)',
             }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 {participants.map((p) => (
@@ -526,7 +526,7 @@ export function WorkOrderChat({ workOrderId }: WorkOrderChatProps) {
                         ? '12px 12px 4px 12px'
                         : '12px 12px 12px 4px',
                       backgroundColor: isMine
-                        ? 'var(--accent-primary, #6FAED9)'
+                        ? 'var(--primary)'
                         : 'var(--bg-overlay, rgba(148, 163, 184, 0.08))',
                       color: isMine ? 'white' : 'var(--text-primary)',
                       fontSize: '0.8125rem',
@@ -553,7 +553,7 @@ export function WorkOrderChat({ workOrderId }: WorkOrderChatProps) {
                       </span>
                       {isMine && (
                         msg.readReceipts.length > 0
-                          ? <CheckCheck size={12} color="var(--accent-primary, #6FAED9)" />
+                          ? <CheckCheck size={12} color="var(--primary-text)" />
                           : <Check size={12} color="var(--text-muted)" />
                       )}
                     </div>
@@ -621,7 +621,7 @@ export function WorkOrderChat({ workOrderId }: WorkOrderChatProps) {
                 borderRadius: '50%',
                 border: 'none',
                 background: messageInput.trim()
-                  ? 'linear-gradient(135deg, #6FAED9 0%, #5A9BC7 100%)'
+                  ? 'var(--primary)'
                   : 'var(--bg-overlay, rgba(148, 163, 184, 0.12))',
                 color: messageInput.trim() ? 'white' : 'var(--text-muted)',
                 cursor: messageInput.trim() ? 'pointer' : 'not-allowed',

@@ -288,7 +288,7 @@ export function WorkOrderDetailPage() {
   if (loading) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: '60vh', gap: '12px' }}>
-        <Loader2 size={36} className="spinner" style={{ color: 'var(--accent-primary, #6FAED9)' }} />
+        <Loader2 size={36} className="spinner" style={{ color: 'var(--primary)' }} />
         <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>{t('workOrder.loadingDetails')}</span>
       </div>
     );
@@ -324,10 +324,10 @@ export function WorkOrderDetailPage() {
                   fontWeight: 700,
                   padding: '4px 10px',
                   borderRadius: '6px',
-                  backgroundColor: 'rgba(111, 174, 217, 0.1)',
-                  color: 'var(--accent-primary, #6FAED9)',
+                  backgroundColor: 'var(--primary-light)',
+                  color: 'var(--primary-text)',
                   fontFamily: 'monospace',
-                  border: '1px solid rgba(111, 174, 217, 0.2)'
+                  border: '1px solid rgba(37, 99, 235, 0.22)'
                 }}>
                   {t('workOrder.folio')}: {workOrder.folioNumber}
                 </span>
@@ -394,10 +394,10 @@ export function WorkOrderDetailPage() {
                 fontWeight: 700,
                 padding: '4px 10px',
                 borderRadius: '6px',
-                backgroundColor: 'rgba(111, 174, 217, 0.1)',
-                color: 'var(--accent-primary, #6FAED9)',
+                backgroundColor: 'var(--primary-light)',
+                color: 'var(--primary-text)',
                 fontFamily: 'monospace',
-                border: '1px solid rgba(111, 174, 217, 0.2)'
+                border: '1px solid rgba(37, 99, 235, 0.22)'
               }}>
                 {t('workOrder.folio')}: {workOrder.folioNumber}
               </span>
@@ -665,8 +665,8 @@ export function WorkOrderDetailPage() {
               left: 'calc((100% / 6) / 2)',
               width: `calc(${currentStatusIdx} * (100% / 6))`,
               height: '3px',
-              backgroundColor: workOrder.status === 'COMPLETED' ? 'var(--success, #10B981)' : workOrder.status === 'FAILED' ? '#EF4444' : workOrder.status === 'CANCELLED' ? '#F97316' : 'var(--accent-primary, #6FAED9)',
-              boxShadow: `0 0 8px ${workOrder.status === 'COMPLETED' ? 'rgba(16, 185, 129, 0.4)' : workOrder.status === 'FAILED' ? 'rgba(239, 68, 68, 0.4)' : workOrder.status === 'CANCELLED' ? 'rgba(249, 115, 22, 0.4)' : 'var(--accent-primary-glow)'}`,
+              backgroundColor: workOrder.status === 'COMPLETED' ? 'var(--success, #10B981)' : workOrder.status === 'FAILED' ? '#EF4444' : workOrder.status === 'CANCELLED' ? '#F97316' : 'var(--primary)',
+              boxShadow: `0 0 8px ${workOrder.status === 'COMPLETED' ? 'rgba(16, 185, 129, 0.4)' : workOrder.status === 'FAILED' ? 'rgba(239, 68, 68, 0.4)' : workOrder.status === 'CANCELLED' ? 'rgba(249, 115, 22, 0.4)' : 'var(--primary-glow)'}`,
               transition: 'all 0.3s ease',
               zIndex: 1,
               borderRadius: '2px'
@@ -710,10 +710,10 @@ export function WorkOrderDetailPage() {
                   symbol = '✕';
                   circleShadow = '0 0 0 5px rgba(249, 115, 22, 0.2)';
                 } else {
-                  circleBg = 'var(--accent-primary, #6FAED9)';
-                  circleBorder = '2px solid var(--accent-primary, #6FAED9)';
+                  circleBg = 'var(--primary)';
+                  circleBorder = '2px solid var(--primary)';
                   circleColor = '#FFFFFF';
-                  circleShadow = '0 0 0 5px var(--accent-primary-glow, rgba(111, 174, 217, 0.3))';
+                  circleShadow = '0 0 0 5px var(--primary-glow)';
                 }
               }
             }
@@ -839,8 +839,8 @@ export function WorkOrderDetailPage() {
             fontWeight: 700,
             padding: '2px 8px',
             borderRadius: '6px',
-            backgroundColor: 'rgba(111, 174, 217, 0.1)',
-            color: 'var(--accent-primary)',
+            backgroundColor: 'var(--primary-light)',
+            color: 'var(--primary-text)',
             border: '1px solid var(--border)'
           }}>
             {t('workOrder.totalSteps')}: {processes.length}
@@ -859,7 +859,7 @@ export function WorkOrderDetailPage() {
           }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
               <thead>
-                <tr style={{ borderBottom: '1px solid var(--border)', backgroundColor: 'rgba(111, 174, 217, 0.04)' }}>
+                <tr style={{ borderBottom: '1px solid var(--border)', backgroundColor: 'var(--primary-light)' }}>
                   <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('workOrder.step')}</th>
                   <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('workOrder.processName')}</th>
                   <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('workOrder.assignedTechnician')}</th>
@@ -948,7 +948,7 @@ export function WorkOrderDetailPage() {
                           : isInternal
                             ? 'rgba(124, 58, 237, 0.04)'
                             : stepStatus === 'IN_PROGRESS'
-                              ? 'rgba(111, 174, 217, 0.03)'
+                              ? 'rgba(37, 99, 235, 0.04)'
                               : 'transparent',
                       }}>
                         <td style={{ padding: '0.75rem 1rem', fontWeight: 700, color: 'var(--text-muted)' }}>{idx + 1}</td>
@@ -1159,7 +1159,7 @@ export function WorkOrderDetailPage() {
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '4px',
-                                color: 'var(--accent-primary, #3B82F6)',
+                                color: 'var(--primary-text)',
                                 border: '1px solid var(--border)',
                                 borderRadius: '6px',
                                 cursor: 'pointer',
@@ -1203,7 +1203,6 @@ export function WorkOrderDetailPage() {
                                     <button
                                       type="button"
                                       className="btn btn--primary btn--sm"
-                                      style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#3B82F6', border: 'none', padding: '4px 10px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}
                                       onClick={() => handleProcessAction(proc.id, 'start')}
                                     >
                                       <Play size={12} /> {t('workOrder.startProcess', { defaultValue: 'Start' })}
@@ -1223,15 +1222,13 @@ export function WorkOrderDetailPage() {
                                     <button
                                       type="button"
                                       className="btn btn--warning btn--sm"
-                                      style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', border: 'none', padding: '4px 8px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}
                                       onClick={() => handleProcessAction(proc.id, 'pause')}
                                     >
                                       <Pause size={12} /> {t('workOrder.pauseProcess', { defaultValue: 'Pause' })}
                                     </button>
                                     <button
                                       type="button"
-                                      className="btn btn--primary btn--sm"
-                                      style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#10B981', border: 'none', padding: '4px 8px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}
+                                      className="btn btn--success btn--sm"
                                       onClick={() => handleProcessAction(proc.id, 'end')}
                                     >
                                       <CheckCircle2 size={12} /> {t('workOrder.endProcess', { defaultValue: 'Complete' })}
@@ -1246,15 +1243,13 @@ export function WorkOrderDetailPage() {
                                     <button
                                       type="button"
                                       className="btn btn--success btn--sm"
-                                      style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#10B981', color: '#fff', border: 'none', padding: '4px 8px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}
                                       onClick={() => handleProcessAction(proc.id, 'resume')}
                                     >
                                       <Play size={12} /> {t('workOrder.resumeProcess', { defaultValue: 'Resume' })}
                                     </button>
                                     <button
                                       type="button"
-                                      className="btn btn--primary btn--sm"
-                                      style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#10B981', border: 'none', padding: '4px 8px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}
+                                      className="btn btn--success btn--sm"
                                       onClick={() => handleProcessAction(proc.id, 'end')}
                                     >
                                       <CheckCircle2 size={12} /> {t('workOrder.endProcess', { defaultValue: 'Complete' })}
@@ -1273,7 +1268,7 @@ export function WorkOrderDetailPage() {
 
                       {/* Collapsible Audit Logs */}
                       {isExpanded && hasLogs && (
-                        <tr style={{ backgroundColor: 'rgba(111, 174, 217, 0.02)' }}>
+                        <tr style={{ backgroundColor: 'rgba(37, 99, 235, 0.03)' }}>
                           <td colSpan={9} style={{ padding: '0.75rem 1rem 1rem 2.5rem', borderBottom: '1px solid var(--border)' }}>
                             <div style={{
                               display: 'flex',
@@ -1339,9 +1334,9 @@ export function WorkOrderDetailPage() {
 
                                   const getActionColor = (act: string) => {
                                     switch (act) {
-                                      case 'START': return 'var(--accent-primary, #3B82F6)';
+                                      case 'START': return 'var(--primary-text)';
                                       case 'PAUSE': return 'var(--warning, #F59E0B)';
-                                      case 'RESUME': return 'var(--accent-primary, #3B82F6)';
+                                      case 'RESUME': return 'var(--primary-text)';
                                       case 'END': return 'var(--success, #10B981)';
                                       case 'REWORK_TRIGGERED':
                                       case 'REWORK_ASSIGNED': return '#EF4444';

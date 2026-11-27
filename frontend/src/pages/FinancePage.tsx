@@ -129,8 +129,8 @@ const formatAxisCurrency = (val: number): string => {
 
 const WO_STATUS_BADGE_MAP: Record<string, { color: string; bg: string; dot: string }> = {
   CREATED: { color: 'var(--text-secondary)', bg: 'rgba(148, 163, 184, 0.14)', dot: '#64748B' },
-  ASSIGNED: { color: 'var(--primary)', bg: 'var(--primary-light)', dot: '#2563EB' },
-  IN_PROGRESS: { color: 'var(--primary)', bg: 'rgba(2, 132, 199, 0.14)', dot: '#0EA5E9' },
+  ASSIGNED: { color: 'var(--primary-text)', bg: 'var(--primary-light)', dot: '#2563EB' },
+  IN_PROGRESS: { color: 'var(--warning-text)', bg: 'var(--warning-bg)', dot: '#F59E0B' },
   INTERNAL_VERIFICATION: { color: 'var(--warning-text)', bg: 'var(--warning-bg)', dot: '#F59E0B' },
   EXTERNAL_VERIFICATION: { color: 'var(--info-text)', bg: 'var(--info-bg)', dot: '#8B5CF6' },
   COMPLETED: { color: 'var(--success-text)', bg: 'var(--success-bg)', dot: '#10B981' },
@@ -680,7 +680,7 @@ export function FinancePage() {
         )}
         {paidEntry && (
           <div className="fin-tooltip__row">
-            <span style={{ color: '#0EA5E9', fontWeight: 600 }}>
+            <span style={{ color: '#10B981', fontWeight: 600 }}>
               {t('finance.collected', { defaultValue: 'Collected' })}:
             </span>
             <strong>{formatCurrency(Number(paidEntry.value || 0))}</strong>
@@ -1160,8 +1160,8 @@ export function FinancePage() {
                               <stop offset="100%" stopColor="#2563EB" stopOpacity={0.01} />
                             </linearGradient>
                             <linearGradient id="finPaidArea" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="0%" stopColor="#0EA5E9" stopOpacity={0.2} />
-                              <stop offset="100%" stopColor="#0EA5E9" stopOpacity={0.01} />
+                              <stop offset="0%" stopColor="#10B981" stopOpacity={0.2} />
+                              <stop offset="100%" stopColor="#10B981" stopOpacity={0.01} />
                             </linearGradient>
                           </defs>
                           <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="var(--border)" />
@@ -1190,10 +1190,10 @@ export function FinancePage() {
                           <Area
                             type="monotone"
                             dataKey="paidAmount"
-                            stroke="#0EA5E9"
+                            stroke="#10B981"
                             strokeWidth={2.25}
                             fill="url(#finPaidArea)"
-                            activeDot={{ r: 5, fill: '#0EA5E9', stroke: '#FFFFFF', strokeWidth: 2 }}
+                            activeDot={{ r: 5, fill: '#10B981', stroke: '#FFFFFF', strokeWidth: 2 }}
                           />
                         </AreaChart>
                       </ResponsiveContainer>
@@ -1205,7 +1205,7 @@ export function FinancePage() {
                         <span>{t('finance.revenueQuotedDesc', { defaultValue: 'Revenue (Quoted Amount)' })}</span>
                       </span>
                       <span className="fin-chart-legend__item">
-                        <span className="fin-chart-legend__dot" style={{ background: '#0EA5E9' }} />
+                        <span className="fin-chart-legend__dot" style={{ background: '#10B981' }} />
                         <span>{t('finance.collectionsPaidDesc', { defaultValue: 'Collections (Paid Amount)' })}</span>
                       </span>
                     </div>

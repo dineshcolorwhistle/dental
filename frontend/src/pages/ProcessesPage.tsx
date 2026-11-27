@@ -10,6 +10,7 @@ import {
   Building2,
   GitMerge,
   ShieldCheck,
+  RotateCcw,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -360,9 +361,9 @@ export function ProcessesPage() {
         )}
       </div>
 
-      {/* Stats */}
-      <div className="tenants-page__stats">
-        <div className="stat-card">
+      {/* Stats & Search Toolbar */}
+      <section className="stat-toolbar-card">
+        <div className="stat-toolbar-card__stat">
           <div className="stat-card__icon stat-card__icon--primary">
             <GitMerge size={24} style={{ color: 'var(--accent-primary)' }} />
           </div>
@@ -371,35 +372,14 @@ export function ProcessesPage() {
             <span className="stat-card__label">{t('processesPage.totalStages', { defaultValue: 'Total Workflow Stages' })}</span>
           </div>
         </div>
-      </div>
 
-      {/* Toolbar */}
-      <div className="table-toolbar" style={{ gap: '1rem' }}>
-        <div className="search-input-wrap">
-          <Search size={16} className="search-input__icon" />
-          <input
-            id="input-process-search"
-            type="text"
-            className="form-input search-input"
-            placeholder={t('processesPage.searchPlaceholder')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button className="search-input__clear" onClick={() => setSearch('')}>
-              <X size={14} />
-            </button>
-          )}
-        </div>
-
-        <div className="table-toolbar__filters" style={{ flexGrow: 1, display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="stat-toolbar-card__controls">
           {/* Branch Filter dropdown (Only for OWNER, since ADMIN is auto-scoped) */}
           {!isAdmin && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 500 }}>{t('common.branch')}:</span>
+            <div className="wo-filter-group">
+              <span className="wo-filter-group__label">{t('common.branch')}:</span>
               <select
-                className="form-input"
-                style={{ width: '160px', height: '36px', padding: '0 0.75rem', borderRadius: '8px', fontSize: '0.8125rem' }}
+                className="wo-select"
                 value={selectedBranchFilter}
                 onChange={(e) => setSelectedBranchFilter(e.target.value)}
               >
@@ -412,8 +392,39 @@ export function ProcessesPage() {
               </select>
             </div>
           )}
+
+          {(search || selectedBranchFilter !== 'ALL') && (
+            <button
+              type="button"
+              className="wo-reset-btn"
+              onClick={() => {
+                setSearch('');
+                setSelectedBranchFilter('ALL');
+              }}
+            >
+              <RotateCcw size={13} />
+              <span>{t('workOrders.resetFilters', { defaultValue: 'Reset' })}</span>
+            </button>
+          )}
+
+          <div className="wo-search-box">
+            <Search size={15} className="wo-search-box__icon" />
+            <input
+              id="input-process-search"
+              type="text"
+              className="wo-search-box__input"
+              placeholder={t('processesPage.searchPlaceholder')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button type="button" className="wo-search-box__clear" onClick={() => setSearch('')}>
+                <X size={14} />
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      </section>
 
       {/* Table */}
       {loading ? (
@@ -472,7 +483,7 @@ export function ProcessesPage() {
                 <tr key={proc.id}>
                   <td>
                     <div className="cell-primary">
-                      <div className="cell-avatar" style={{ background: proc.type === 'INTERNAL_VERIFICATION' ? 'linear-gradient(135deg, #6366F1, #4F46E5)' : proc.type === 'EXTERNAL_VERIFICATION' ? 'linear-gradient(135deg, #10B981, #059669)' : 'linear-gradient(135deg, #0284C7, #2563EB)', color: '#FFFFFF' }}>
+                      <div className="cell-avatar" style={{ background: proc.type === 'INTERNAL_VERIFICATION' ? 'linear-gradient(135deg, #7C3AED, #6366F1)' : proc.type === 'EXTERNAL_VERIFICATION' ? 'linear-gradient(135deg, #10B981, #059669)' : 'var(--primary)', color: '#FFFFFF' }}>
                         {proc.type === 'INTERNAL_VERIFICATION' || proc.type === 'EXTERNAL_VERIFICATION' ? <ShieldCheck size={16} color="#fff" /> : 'P'}
                       </div>
                       <div>
@@ -569,8 +580,8 @@ export function ProcessesPage() {
                             minWidth: '22px',
                             height: '22px',
                             borderRadius: '11px',
-                            backgroundColor: 'var(--accent-primary-light, rgba(59, 130, 246, 0.15))',
-                            color: 'var(--accent-primary, #3B82F6)',
+                            backgroundColor: 'var(--primary-light)',
+                            color: 'var(--primary-text)',
                             fontSize: '0.75rem',
                             fontWeight: 700,
                             padding: '0 6px',
@@ -1095,8 +1106,7 @@ export function ProcessesPage() {
               </button>
               <button
                 type="button"
-                className="btn btn--primary"
-                style={{ backgroundColor: 'var(--danger)' }}
+                className="btn btn--danger"
                 onClick={handleDelete}
                 disabled={deleting}
               >

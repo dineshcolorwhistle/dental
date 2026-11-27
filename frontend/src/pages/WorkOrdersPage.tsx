@@ -60,7 +60,7 @@ type StatusFilter = 'ALL' | 'CREATED' | 'ASSIGNED' | 'IN_PROGRESS' | 'INTERNAL_V
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; icon: React.ReactNode }> = {
   CREATED: { label: 'Created', color: '#6B7280', bg: '#F3F4F6', icon: <CircleDot size={12} /> },
-  ASSIGNED: { label: 'Assigned', color: '#3B82F6', bg: '#EFF6FF', icon: <Clock size={12} /> },
+  ASSIGNED: { label: 'Assigned', color: '#2563EB', bg: '#EFF6FF', icon: <Clock size={12} /> },
   IN_PROGRESS: { label: 'In Progress', color: '#F59E0B', bg: '#FFFBEB', icon: <PlayCircle size={12} /> },
   INTERNAL_VERIFICATION: { label: 'Internal Verification', color: '#8B5CF6', bg: '#F5F3FF', icon: <ShieldCheck size={12} /> },
   EXTERNAL_VERIFICATION: { label: 'External Verification', color: '#6366F1', bg: '#EEF2FF', icon: <ShieldCheck size={12} /> },
@@ -2056,21 +2056,11 @@ export function WorkOrdersPage() {
 
             {/* Modal Tabs navigation */}
             <div style={{ padding: '0 1.75rem', marginTop: '1rem' }}>
-              <div className="modal-tabs" style={{ display: 'flex', borderBottom: '1px solid var(--border)', gap: '1.5rem' }}>
+              <div className="modal-tabs">
                 <button
                   type="button"
                   className={`modal-tab-btn ${modalTab === 'details' ? 'modal-tab-btn--active' : ''}`}
                   onClick={() => setModalTab('details')}
-                  style={{
-                    padding: '0.75rem 0.5rem',
-                    fontWeight: 600,
-                    border: 'none',
-                    borderBottom: modalTab === 'details' ? '2px solid var(--accent-primary)' : '2px solid transparent',
-                    color: modalTab === 'details' ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                    backgroundColor: 'transparent',
-                    cursor: 'pointer',
-                    fontSize: '0.875rem'
-                  }}
                 >
                   {t('workOrders.tabs.basicDetails', { defaultValue: '1. Order Details' })}
                 </button>
@@ -2082,30 +2072,10 @@ export function WorkOrdersPage() {
                       setModalTab('processes');
                     }
                   }}
-                  style={{
-                    padding: '0.75rem 0.5rem',
-                    fontWeight: 600,
-                    border: 'none',
-                    borderBottom: modalTab === 'processes' ? '2px solid var(--accent-primary)' : '2px solid transparent',
-                    color: modalTab === 'processes' ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                    backgroundColor: 'transparent',
-                    cursor: 'pointer',
-                    fontSize: '0.875rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem'
-                  }}
                 >
                   <span>{t('workOrders.tabs.processSteps', { defaultValue: '2. Process Steps' })}</span>
                   {processList.length > 0 && (
-                    <span style={{
-                      fontSize: '0.75rem',
-                      backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                      color: 'var(--accent-primary, #3B82F6)',
-                      padding: '1px 6px',
-                      borderRadius: '10px',
-                      fontWeight: 700
-                    }}>
+                    <span className="modal-tab-btn__badge">
                       {processList.length}
                     </span>
                   )}
@@ -2117,16 +2087,6 @@ export function WorkOrdersPage() {
                     if (validateTab1Details()) {
                       setModalTab('payments');
                     }
-                  }}
-                  style={{
-                    padding: '0.75rem 0.5rem',
-                    fontWeight: 600,
-                    border: 'none',
-                    borderBottom: modalTab === 'payments' ? '2px solid var(--accent-primary)' : '2px solid transparent',
-                    color: modalTab === 'payments' ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                    backgroundColor: 'transparent',
-                    cursor: 'pointer',
-                    fontSize: '0.875rem'
                   }}
                 >
                   {t('workOrders.tabs.payments', { defaultValue: '3. Payments' })}
@@ -2510,8 +2470,8 @@ export function WorkOrdersPage() {
 
                               <button
                                 type="button"
-                                className="btn btn--primary"
-                                style={{ height: '38px', backgroundColor: 'var(--success, #10B981)', borderColor: 'var(--success, #10B981)', whiteSpace: 'nowrap' }}
+                                className="btn btn--success"
+                                style={{ height: '38px', whiteSpace: 'nowrap' }}
                                 onClick={handleAddCreatePayment}
                                 disabled={saving || isPaidComplete || !createAddPayAmount || parseFloat(createAddPayAmount) <= 0}
                               >
@@ -2532,7 +2492,7 @@ export function WorkOrdersPage() {
                           <div style={{
                             padding: '0.875rem 1.25rem',
                             borderBottom: '1px solid var(--border)',
-                            backgroundColor: 'rgba(111, 174, 217, 0.04)',
+                            backgroundColor: 'rgba(37, 99, 235, 0.04)',
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
@@ -2575,8 +2535,8 @@ export function WorkOrdersPage() {
                                       borderRadius: '4px',
                                       fontSize: '0.75rem',
                                       fontWeight: 600,
-                                      backgroundColor: 'rgba(59, 130, 246, 0.08)',
-                                      color: 'var(--accent-primary, #3B82F6)',
+                                      backgroundColor: 'var(--primary-light)',
+                                      color: 'var(--primary-text)',
                                     }}>
                                       {payment.paymentMethod || t('paymentMethods.defaultCash', { defaultValue: 'Cash' })}
                                     </span>
@@ -3102,21 +3062,11 @@ export function WorkOrdersPage() {
 
             {/* Modal Tabs navigation */}
             <div style={{ padding: '0 1.75rem', marginTop: '1rem' }}>
-              <div className="modal-tabs" style={{ display: 'flex', borderBottom: '1px solid var(--border)', gap: '1.5rem' }}>
+              <div className="modal-tabs">
                 <button
                   type="button"
                   className={`modal-tab-btn ${modalTab === 'details' ? 'modal-tab-btn--active' : ''}`}
                   onClick={() => setModalTab('details')}
-                  style={{
-                    padding: '0.75rem 0.5rem',
-                    fontWeight: 600,
-                    border: 'none',
-                    borderBottom: modalTab === 'details' ? '2px solid var(--accent-primary)' : '2px solid transparent',
-                    color: modalTab === 'details' ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                    backgroundColor: 'transparent',
-                    cursor: 'pointer',
-                    fontSize: '0.875rem'
-                  }}
                 >
                   {t('workOrders.tabs.basicDetails', { defaultValue: '1. Order Details' })}
                 </button>
@@ -3128,30 +3078,10 @@ export function WorkOrdersPage() {
                       setModalTab('processes');
                     }
                   }}
-                  style={{
-                    padding: '0.75rem 0.5rem',
-                    fontWeight: 600,
-                    border: 'none',
-                    borderBottom: modalTab === 'processes' ? '2px solid var(--accent-primary)' : '2px solid transparent',
-                    color: modalTab === 'processes' ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                    backgroundColor: 'transparent',
-                    cursor: 'pointer',
-                    fontSize: '0.875rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem'
-                  }}
                 >
                   <span>{t('workOrders.tabs.processSteps', { defaultValue: '2. Process Steps' })}</span>
                   {processList.length > 0 && (
-                    <span style={{
-                      fontSize: '0.75rem',
-                      backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                      color: 'var(--accent-primary, #3B82F6)',
-                      padding: '1px 6px',
-                      borderRadius: '10px',
-                      fontWeight: 700
-                    }}>
+                    <span className="modal-tab-btn__badge">
                       {processList.length}
                     </span>
                   )}
@@ -3163,16 +3093,6 @@ export function WorkOrdersPage() {
                     if (validateTab1Details()) {
                       setModalTab('payments');
                     }
-                  }}
-                  style={{
-                    padding: '0.75rem 0.5rem',
-                    fontWeight: 600,
-                    border: 'none',
-                    borderBottom: modalTab === 'payments' ? '2px solid var(--accent-primary)' : '2px solid transparent',
-                    color: modalTab === 'payments' ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                    backgroundColor: 'transparent',
-                    cursor: 'pointer',
-                    fontSize: '0.875rem'
                   }}
                 >
                   {t('workOrders.tabs.payments', { defaultValue: '3. Payments' })}
@@ -3552,8 +3472,8 @@ export function WorkOrdersPage() {
 
                               <button
                                 type="button"
-                                className="btn btn--primary"
-                                style={{ height: '38px', backgroundColor: 'var(--success, #10B981)', borderColor: 'var(--success, #10B981)', whiteSpace: 'nowrap' }}
+                                className="btn btn--success"
+                                style={{ height: '38px', whiteSpace: 'nowrap' }}
                                 onClick={handleAddEditPayment}
                                 disabled={saving || isPaidComplete || !addPayAmount || parseFloat(addPayAmount) <= 0}
                               >
@@ -3574,7 +3494,7 @@ export function WorkOrdersPage() {
                           <div style={{
                             padding: '0.875rem 1.25rem',
                             borderBottom: '1px solid var(--border)',
-                            backgroundColor: 'rgba(111, 174, 217, 0.04)',
+                            backgroundColor: 'rgba(37, 99, 235, 0.04)',
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
@@ -3664,8 +3584,8 @@ export function WorkOrdersPage() {
                                       borderRadius: '4px',
                                       fontSize: '0.75rem',
                                       fontWeight: 600,
-                                      backgroundColor: 'rgba(59, 130, 246, 0.08)',
-                                      color: 'var(--accent-primary, #3B82F6)',
+                                      backgroundColor: 'var(--primary-light)',
+                                      color: 'var(--primary-text)',
                                     }}>
                                       {payment.paymentMethod || t('paymentMethods.defaultCash', { defaultValue: 'Cash' })}
                                     </span>
@@ -3729,10 +3649,10 @@ export function WorkOrdersPage() {
                             gap: '0.75rem',
                             padding: '0.75rem 1rem',
                             borderRadius: '8px',
-                            backgroundColor: 'rgba(59, 130, 246, 0.08)',
-                            border: '1px solid rgba(59, 130, 246, 0.2)',
+                            backgroundColor: 'var(--primary-light)',
+                            border: '1px solid rgba(37, 99, 235, 0.22)',
                             fontSize: '0.8125rem',
-                            color: 'var(--accent-primary, #3B82F6)',
+                            color: 'var(--primary-text)',
                             marginBottom: '1rem'
                           }}>
                             <Lock size={15} />
@@ -3833,9 +3753,9 @@ export function WorkOrdersPage() {
                                     fontWeight: 700,
                                     padding: '2px 8px',
                                     borderRadius: '12px',
-                                    backgroundColor: 'rgba(59, 130, 246, 0.12)',
-                                    color: 'var(--accent-primary, #3B82F6)',
-                                    border: '1px solid rgba(59, 130, 246, 0.25)',
+                                    backgroundColor: 'var(--primary-light)',
+                                    color: 'var(--primary-text)',
+                                    border: '1px solid rgba(37, 99, 235, 0.25)',
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     gap: '5px',
@@ -3848,7 +3768,7 @@ export function WorkOrdersPage() {
                                       width: '6px',
                                       height: '6px',
                                       borderRadius: '50%',
-                                      backgroundColor: 'var(--accent-primary, #3B82F6)',
+                                      backgroundColor: 'var(--primary-text)',
                                       display: 'inline-block',
                                     }}
                                   />
@@ -4197,7 +4117,7 @@ export function WorkOrdersPage() {
           <div className="modal" style={{ maxWidth: '480px', width: '90%' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal__header" style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border)' }}>
               <div>
-                <h2 className="modal__title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--accent-primary, #3B82F6)' }}>
+                <h2 className="modal__title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--primary-text)' }}>
                   <ShieldCheck size={20} />
                   <span>{t('workOrders.confirmAssignmentTitle', { defaultValue: 'Confirm Assignment' })}</span>
                 </h2>
@@ -4337,8 +4257,7 @@ export function WorkOrdersPage() {
               </button>
               <button
                 type="button"
-                className="btn btn--primary"
-                style={{ backgroundColor: 'var(--success, #10B981)', borderColor: 'var(--success, #10B981)' }}
+                className="btn btn--success"
                 onClick={handleQuickPayConfirm}
                 disabled={quickPaying}
               >

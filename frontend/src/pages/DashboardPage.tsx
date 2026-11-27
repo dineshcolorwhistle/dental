@@ -1796,18 +1796,7 @@ function AdminDashboardPage() {
                         </span>
                         <button
                           type="button"
-                          className="btn-action"
-                          style={{
-                            color: 'var(--accent-primary, #3B82F6)',
-                            backgroundColor: 'var(--accent-primary-light, #EFF6FF)',
-                            border: 'none',
-                            borderRadius: '4px',
-                            padding: '4px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer'
-                          }}
+                          className="btn-action btn-action--view"
                           onClick={() => {
                             setSelectedWOId(rework.workOrderId);
                             setShowViewModal(true);
@@ -1893,18 +1882,7 @@ function AdminDashboardPage() {
                           </span>
                           <button
                             type="button"
-                            className="btn-action"
-                            style={{
-                              color: 'var(--accent-primary, #3B82F6)',
-                              backgroundColor: 'var(--accent-primary-light, #EFF6FF)',
-                              border: 'none',
-                              borderRadius: '4px',
-                              padding: '4px',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              cursor: 'pointer'
-                            }}
+                            className="btn-action btn-action--view"
                             onClick={() => {
                               setSelectedWOId(wo.id);
                               setShowViewModal(true);

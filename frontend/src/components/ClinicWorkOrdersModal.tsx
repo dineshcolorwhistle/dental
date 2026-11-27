@@ -235,8 +235,8 @@ export function ClinicWorkOrdersModal({
                 height: '46px',
                 borderRadius: '12px',
                 background:
-                  'linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(37, 99, 235, 0.25))',
-                border: '1px solid rgba(59, 130, 246, 0.3)',
+                  'linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(29, 78, 216, 0.22))',
+                border: '1px solid rgba(37, 99, 235, 0.28)',
                 display: 'grid',
                 placeItems: 'center',
                 color: 'var(--accent-primary)',
@@ -486,94 +486,39 @@ export function ClinicWorkOrdersModal({
             </div>
 
             {/* Payment Filter Pills */}
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                backgroundColor: 'var(--bg-body, #F1F5F9)',
-                padding: '3px',
-                borderRadius: '8px',
-                border: '1px solid var(--border)',
-                gap: '2px',
-              }}
-            >
+            <div className="wo-status-pills">
               <button
                 type="button"
+                className={`wo-status-pill ${paymentFilter === 'ALL' ? 'wo-status-pill--active' : ''}`}
                 onClick={() => {
                   setPaymentFilter('ALL');
                   setCurrentPage(0);
                 }}
-                style={{
-                  padding: '5px 12px',
-                  borderRadius: '6px',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor:
-                    paymentFilter === 'ALL' ? 'var(--bg-surface, #FFFFFF)' : 'transparent',
-                  color:
-                    paymentFilter === 'ALL'
-                      ? 'var(--text-heading, #0F172A)'
-                      : 'var(--text-muted, #64748B)',
-                  boxShadow:
-                    paymentFilter === 'ALL' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-                  transition: 'all 0.15s ease',
-                }}
               >
-                {t('connectedClinics.allOrders', { defaultValue: 'All' })} ({orders.length})
+                <span>{t('connectedClinics.allOrders', { defaultValue: 'All' })}</span>
+                <span className="wo-status-pill__count">{orders.length}</span>
               </button>
               <button
                 type="button"
+                className={`wo-status-pill ${paymentFilter === 'PENDING' ? 'wo-status-pill--active' : ''}`}
                 onClick={() => {
                   setPaymentFilter('PENDING');
                   setCurrentPage(0);
                 }}
-                style={{
-                  padding: '5px 12px',
-                  borderRadius: '6px',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor:
-                    paymentFilter === 'PENDING' ? 'var(--bg-surface, #FFFFFF)' : 'transparent',
-                  color:
-                    paymentFilter === 'PENDING'
-                      ? 'var(--danger, #EF4444)'
-                      : 'var(--text-muted, #64748B)',
-                  boxShadow:
-                    paymentFilter === 'PENDING' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-                  transition: 'all 0.15s ease',
-                }}
               >
-                {t('connectedClinics.pendingOnly', { defaultValue: 'Pending' })} ({metrics.pendingCount})
+                <span>{t('connectedClinics.pendingOnly', { defaultValue: 'Pending' })}</span>
+                <span className="wo-status-pill__count">{metrics.pendingCount}</span>
               </button>
               <button
                 type="button"
+                className={`wo-status-pill ${paymentFilter === 'PAID' ? 'wo-status-pill--active' : ''}`}
                 onClick={() => {
                   setPaymentFilter('PAID');
                   setCurrentPage(0);
                 }}
-                style={{
-                  padding: '5px 12px',
-                  borderRadius: '6px',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor:
-                    paymentFilter === 'PAID' ? 'var(--bg-surface, #FFFFFF)' : 'transparent',
-                  color:
-                    paymentFilter === 'PAID'
-                      ? 'var(--success, #10B981)'
-                      : 'var(--text-muted, #64748B)',
-                  boxShadow:
-                    paymentFilter === 'PAID' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-                  transition: 'all 0.15s ease',
-                }}
               >
-                {t('connectedClinics.paidInFull', { defaultValue: 'Paid' })} ({metrics.paidCount})
+                <span>{t('connectedClinics.paidInFull', { defaultValue: 'Paid' })}</span>
+                <span className="wo-status-pill__count">{metrics.paidCount}</span>
               </button>
             </div>
           </div>
@@ -732,9 +677,9 @@ export function ClinicWorkOrdersModal({
                             type="button"
                             onClick={() => onViewWorkOrderDetail?.(wo.id)}
                             style={{
-                              background: 'rgba(59, 130, 246, 0.08)',
-                              border: '1px solid rgba(59, 130, 246, 0.2)',
-                              color: 'var(--accent-primary)',
+                              background: 'var(--primary-light)',
+                              border: '1px solid rgba(37, 99, 235, 0.22)',
+                              color: 'var(--primary-text)',
                               padding: '2px 8px',
                               borderRadius: '6px',
                               fontFamily: 'monospace',
@@ -833,13 +778,8 @@ export function ClinicWorkOrdersModal({
                         <td style={{ textAlign: 'right' }}>
                           <button
                             type="button"
-                            className="btn-action"
+                            className="btn-action btn-action--view"
                             onClick={() => onViewWorkOrderDetail?.(wo.id)}
-                            style={{
-                              color: 'var(--accent-primary, #3B82F6)',
-                              backgroundColor: 'rgba(59, 130, 246, 0.08)',
-                              padding: '4px 8px',
-                            }}
                             title={t('workOrders.viewWorkOrder', {
                               defaultValue: 'View Work Order Details',
                             })}

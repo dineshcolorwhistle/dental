@@ -120,7 +120,7 @@ export function PublicWorkOrderPage() {
         minHeight: '100vh', background: 'radial-gradient(ellipse at top, #1e293b 0%, #0f172a 100%)',
         color: '#e2e8f0',
       }}>
-        <Loader2 size={48} className="spinner" style={{ color: '#6FAED9' }} />
+        <Loader2 size={48} className="spinner" style={{ color: '#60A5FA' }} />
         <h3 style={{ marginTop: '1.5rem', fontSize: '1.125rem', fontWeight: 700, letterSpacing: '0.02em' }}>
           {t('common.loading')}
         </h3>
@@ -190,10 +190,10 @@ export function PublicWorkOrderPage() {
           ) : (
             <div style={{
               width: '36px', height: '36px', borderRadius: '10px',
-              background: 'linear-gradient(135deg, #6FAED9 0%, #3B82F6 100%)',
+              background: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontWeight: 800, fontSize: '0.9375rem', color: '#fff',
-              boxShadow: '0 2px 10px rgba(111, 174, 217, 0.3)',
+              boxShadow: '0 2px 10px rgba(37, 99, 235, 0.3)',
             }}>
               {workOrder.tenant.name.charAt(0).toUpperCase()}
             </div>
@@ -215,7 +215,7 @@ export function PublicWorkOrderPage() {
             style={{
               display: 'flex', alignItems: 'center', gap: '0.4rem',
               padding: '0.45rem 0.9rem', borderRadius: '20px', border: 'none',
-              background: 'linear-gradient(135deg, #0284C7 0%, #2563EB 100%)',
+              background: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
               color: '#fff', fontWeight: 700, fontSize: '0.75rem',
               cursor: 'pointer', boxShadow: '0 2px 12px rgba(37, 99, 235, 0.35)',
             }}
@@ -283,8 +283,8 @@ export function PublicWorkOrderPage() {
             )}
             <span style={{
               padding: '4px 10px', borderRadius: '8px',
-              background: 'rgba(111, 174, 217, 0.08)', border: '1px solid rgba(111, 174, 217, 0.15)',
-              fontSize: '0.75rem', fontWeight: 600, color: '#6FAED9',
+              background: 'rgba(37, 99, 235, 0.14)', border: '1px solid rgba(96, 165, 250, 0.24)',
+              fontSize: '0.75rem', fontWeight: 600, color: '#60A5FA',
             }}>
               ✨ {workOrder.prosthesisType?.name || 'Prosthesis'}
             </span>
@@ -311,7 +311,7 @@ export function PublicWorkOrderPage() {
             borderBottom: '1px solid rgba(148, 163, 184, 0.1)', paddingBottom: '0.65rem',
             color: '#f8fafc', letterSpacing: '0.02em',
           }}>
-            <FileText size={16} style={{ color: '#6FAED9' }} />
+            <FileText size={16} style={{ color: '#60A5FA' }} />
             {t('publicWorkOrder.generalInfo')}
           </h3>
 
@@ -328,18 +328,18 @@ export function PublicWorkOrderPage() {
               label={t('publicWorkOrder.doctor')}
               value={workOrder.doctor?.name || '—'}
               sub={workOrder.doctor?.clinicName || undefined}
-              icon={<Stethoscope size={11} style={{ marginRight: '4px', verticalAlign: 'middle', color: '#6FAED9' }} />}
+              icon={<Stethoscope size={11} style={{ marginRight: '4px', verticalAlign: 'middle', color: '#60A5FA' }} />}
             />
             <InfoTile
               label={t('publicWorkOrder.prosthesisType')}
               value={workOrder.prosthesisType?.name || '—'}
-              valueColor="#6FAED9"
-              icon={<Sparkles size={11} style={{ marginRight: '4px', verticalAlign: 'middle', color: '#6FAED9' }} />}
+              valueColor="#60A5FA"
+              icon={<Sparkles size={11} style={{ marginRight: '4px', verticalAlign: 'middle', color: '#60A5FA' }} />}
             />
             <InfoTile
               label={t('publicWorkOrder.createdDate')}
               value={formatDate(workOrder.createdAt, i18n.language, undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
-              icon={<Calendar size={11} style={{ marginRight: '4px', verticalAlign: 'middle', color: '#6FAED9' }} />}
+              icon={<Calendar size={11} style={{ marginRight: '4px', verticalAlign: 'middle', color: '#60A5FA' }} />}
             />
           </div>
         </div>
@@ -357,7 +357,7 @@ export function PublicWorkOrderPage() {
               borderBottom: '1px solid rgba(148, 163, 184, 0.1)', paddingBottom: '0.65rem',
               color: '#f8fafc',
             }}>
-              <Layers size={16} style={{ color: '#6FAED9' }} />
+              <Layers size={16} style={{ color: '#60A5FA' }} />
               {t('publicWorkOrder.specifications')}
             </h3>
             <div style={{
@@ -389,7 +389,7 @@ export function PublicWorkOrderPage() {
                 display: 'flex', alignItems: 'center', gap: '0.5rem',
                 color: '#f8fafc', letterSpacing: '0.02em',
               }}>
-                <Activity size={18} style={{ color: '#6FAED9' }} />
+                <Activity size={18} style={{ color: '#60A5FA' }} />
                 {t('publicWorkOrder.processFlow')}
               </h3>
               <span style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 500, marginTop: '2px', display: 'block' }}>
@@ -400,7 +400,7 @@ export function PublicWorkOrderPage() {
             <div style={{
               display: 'flex', alignItems: 'center', gap: '0.5rem',
               padding: '4px 10px', borderRadius: '14px',
-              background: 'rgba(111, 174, 217, 0.1)', border: '1px solid rgba(111, 174, 217, 0.2)',
+              background: 'rgba(37, 99, 235, 0.14)', border: '1px solid rgba(96, 165, 250, 0.24)',
             }}>
               <div style={{
                 width: '36px', height: '6px', borderRadius: '3px',
@@ -408,11 +408,11 @@ export function PublicWorkOrderPage() {
               }}>
                 <div style={{
                   height: '100%', width: `${progressPercent}%`,
-                  background: 'linear-gradient(90deg, #6FAED9, #10B981)',
+                  background: 'linear-gradient(90deg, #2563EB, #10B981)',
                   transition: 'width 0.4s ease',
                 }} />
               </div>
-              <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#6FAED9', fontFamily: 'monospace' }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#60A5FA', fontFamily: 'monospace' }}>
                 {progressPercent}%
               </span>
             </div>
@@ -570,7 +570,7 @@ export function PublicWorkOrderPage() {
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.6rem',
               width: '100%', maxWidth: '360px',
               padding: '1rem 2rem', borderRadius: '16px', border: 'none',
-              background: 'linear-gradient(135deg, #0284C7 0%, #2563EB 100%)',
+              background: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
               color: '#fff', fontWeight: 800, fontSize: '1rem',
               cursor: 'pointer', boxShadow: '0 8px 30px rgba(37, 99, 235, 0.35)',
               transition: 'all 0.25 ease',
@@ -723,8 +723,8 @@ export function PublicWorkOrderPage() {
                       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
                       width: '100%', padding: '0.875rem', borderRadius: '14px', border: 'none',
                       background: submitting
-                        ? 'rgba(2, 132, 199, 0.35)'
-                        : 'linear-gradient(135deg, #0284C7 0%, #2563EB 100%)',
+                        ? 'rgba(37, 99, 235, 0.35)'
+                        : 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
                       color: '#fff', fontWeight: 800, fontSize: '0.9375rem',
                       cursor: submitting ? 'not-allowed' : 'pointer',
                       transition: 'all 0.2s ease',

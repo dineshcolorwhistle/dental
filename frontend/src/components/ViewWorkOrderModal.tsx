@@ -545,21 +545,11 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
 
             {/* Modal Tabs navigation */}
             <div style={{ padding: '0 1rem', marginTop: '0.75rem', borderBottom: '1px solid var(--border)', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-              <div className="modal-tabs" style={{ display: 'flex', gap: '1rem', minWidth: 'max-content' }}>
+              <div className="modal-tabs" style={{ gap: '1rem', minWidth: 'max-content', borderBottom: 'none' }}>
                 <button
                   type="button"
                   className={`modal-tab-btn ${viewTab === 'general' ? 'modal-tab-btn--active' : ''}`}
                   onClick={() => setViewTab('general')}
-                  style={{
-                    padding: '0.75rem 0.5rem',
-                    fontWeight: 600,
-                    border: 'none',
-                    borderBottom: viewTab === 'general' ? '2px solid var(--accent-primary)' : '2px solid transparent',
-                    color: viewTab === 'general' ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                    backgroundColor: 'transparent',
-                    cursor: 'pointer',
-                    fontSize: '0.875rem'
-                  }}
                 >
                   {t('workOrders.generalTab', { defaultValue: t('workOrders.general', { defaultValue: 'General' }) })}
                 </button>
@@ -567,16 +557,6 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                   type="button"
                   className={`modal-tab-btn ${viewTab === 'process' ? 'modal-tab-btn--active' : ''}`}
                   onClick={() => setViewTab('process')}
-                  style={{
-                    padding: '0.75rem 0.5rem',
-                    fontWeight: 600,
-                    border: 'none',
-                    borderBottom: viewTab === 'process' ? '2px solid var(--accent-primary)' : '2px solid transparent',
-                    color: viewTab === 'process' ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                    backgroundColor: 'transparent',
-                    cursor: 'pointer',
-                    fontSize: '0.875rem'
-                  }}
                 >
                   {t('workOrders.processes')}
                 </button>
@@ -585,16 +565,6 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                     type="button"
                     className={`modal-tab-btn ${viewTab === 'rework' ? 'modal-tab-btn--active' : ''}`}
                     onClick={() => setViewTab('rework')}
-                    style={{
-                      padding: '0.75rem 0.5rem',
-                      fontWeight: 600,
-                      border: 'none',
-                      borderBottom: viewTab === 'rework' ? '2px solid var(--accent-primary)' : '2px solid transparent',
-                      color: viewTab === 'rework' ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                      backgroundColor: 'transparent',
-                      cursor: 'pointer',
-                      fontSize: '0.875rem'
-                    }}
                   >
                     {t('dashboard.reworks')}
                   </button>
@@ -604,16 +574,6 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                     type="button"
                     className={`modal-tab-btn ${viewTab === 'repetition' ? 'modal-tab-btn--active' : ''}`}
                     onClick={() => setViewTab('repetition')}
-                    style={{
-                      padding: '0.75rem 0.5rem',
-                      fontWeight: 600,
-                      border: 'none',
-                      borderBottom: viewTab === 'repetition' ? '2px solid var(--accent-primary)' : '2px solid transparent',
-                      color: viewTab === 'repetition' ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                      backgroundColor: 'transparent',
-                      cursor: 'pointer',
-                      fontSize: '0.875rem'
-                    }}
                   >
                     {t('dashboard.repetitions')}
                   </button>
@@ -623,16 +583,6 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                     type="button"
                     className={`modal-tab-btn ${viewTab === 'payment' ? 'modal-tab-btn--active' : ''}`}
                     onClick={() => setViewTab('payment')}
-                    style={{
-                      padding: '0.75rem 0.5rem',
-                      fontWeight: 600,
-                      border: 'none',
-                      borderBottom: viewTab === 'payment' ? '2px solid var(--accent-primary)' : '2px solid transparent',
-                      color: viewTab === 'payment' ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                      backgroundColor: 'transparent',
-                      cursor: 'pointer',
-                      fontSize: '0.875rem'
-                    }}
                   >
                     {t('financePage.paymentHistory')}
                   </button>
@@ -642,16 +592,6 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                     type="button"
                     className={`modal-tab-btn ${viewTab === 'chat' ? 'modal-tab-btn--active' : ''}`}
                     onClick={() => setViewTab('chat')}
-                    style={{
-                      padding: '0.75rem 0.5rem',
-                      fontWeight: 600,
-                      border: 'none',
-                      borderBottom: viewTab === 'chat' ? '2px solid var(--accent-primary)' : '2px solid transparent',
-                      color: viewTab === 'chat' ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                      backgroundColor: 'transparent',
-                      cursor: 'pointer',
-                      fontSize: '0.875rem'
-                    }}
                   >
                     {t('workOrders.chatTab', { defaultValue: 'Chat' })}
                   </button>
@@ -816,8 +756,8 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                                 fontWeight: 700,
                                 padding: '2px 8px',
                                 borderRadius: '100px',
-                                backgroundColor: 'rgba(111, 174, 217, 0.15)',
-                                color: 'var(--accent-primary)',
+                                backgroundColor: 'var(--primary-light)',
+                                color: 'var(--primary-text)',
                               }}>
                                 {t('workOrders.stepOf', { current: activeIndex >= 0 ? activeIndex + 1 : 1, total: processes.length || 1 })}
                               </span>
@@ -1088,8 +1028,8 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                               left: 'calc((100% / 6) / 2)',
                               width: `calc(${currentStatusIdx} * (100% / 6))`,
                               height: '3px',
-                              backgroundColor: selectedWO.status === 'COMPLETED' ? 'var(--success, #10B981)' : selectedWO.status === 'FAILED' ? '#EF4444' : selectedWO.status === 'CANCELLED' ? '#F97316' : 'var(--accent-primary, #6FAED9)',
-                              boxShadow: `0 0 8px ${selectedWO.status === 'COMPLETED' ? 'rgba(16, 185, 129, 0.4)' : selectedWO.status === 'FAILED' ? 'rgba(239, 68, 68, 0.4)' : selectedWO.status === 'CANCELLED' ? 'rgba(249, 115, 22, 0.4)' : 'var(--accent-primary-glow)'}`,
+                              backgroundColor: selectedWO.status === 'COMPLETED' ? 'var(--success, #10B981)' : selectedWO.status === 'FAILED' ? '#EF4444' : selectedWO.status === 'CANCELLED' ? '#F97316' : 'var(--primary)',
+                              boxShadow: `0 0 8px ${selectedWO.status === 'COMPLETED' ? 'rgba(16, 185, 129, 0.4)' : selectedWO.status === 'FAILED' ? 'rgba(239, 68, 68, 0.4)' : selectedWO.status === 'CANCELLED' ? 'rgba(249, 115, 22, 0.4)' : 'var(--primary-glow)'}`,
                               transition: 'all 0.3s ease',
                               zIndex: 1,
                               borderRadius: '2px'
@@ -1133,10 +1073,10 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                                   symbol = '✕';
                                   circleShadow = '0 0 0 5px rgba(249, 115, 22, 0.2)';
                                 } else {
-                                  circleBg = 'var(--accent-primary, #6FAED9)';
-                                  circleBorder = '2px solid var(--accent-primary, #6FAED9)';
+                                  circleBg = 'var(--primary)';
+                                  circleBorder = '2px solid var(--primary)';
                                   circleColor = '#FFFFFF';
-                                  circleShadow = '0 0 0 5px var(--accent-primary-glow, rgba(111, 174, 217, 0.3))';
+                                  circleShadow = '0 0 0 5px var(--primary-glow)';
                                 }
                               }
                             }
@@ -1259,8 +1199,8 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                             fontWeight: 700,
                             padding: '2px 8px',
                             borderRadius: '6px',
-                            backgroundColor: 'rgba(111, 174, 217, 0.1)',
-                            color: 'var(--accent-primary)',
+                            backgroundColor: 'var(--primary-light)',
+                            color: 'var(--primary-text)',
                             border: '1px solid var(--border)'
                           }}>
                             {t('workOrders.totalProcesses', { defaultValue: 'Total processes' })}: {processes.length}
@@ -1282,7 +1222,7 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                           }}>
                             <table style={{ width: '100%', minWidth: '820px', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
                               <thead>
-                                <tr style={{ borderBottom: '1px solid var(--border)', backgroundColor: 'rgba(111, 174, 217, 0.04)' }}>
+                                <tr style={{ borderBottom: '1px solid var(--border)', backgroundColor: 'rgba(37, 99, 235, 0.04)' }}>
                                   <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>{t('common.step')}</th>
                                   <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>{t('workOrders.processName')}</th>
                                   <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>{t('workOrders.assignedTechnician')}</th>
@@ -1370,7 +1310,7 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                                           : isInternal
                                             ? 'rgba(124, 58, 237, 0.04)'
                                             : stepStatus === 'IN_PROGRESS'
-                                              ? 'rgba(111, 174, 217, 0.03)'
+                                              ? 'rgba(37, 99, 235, 0.04)'
                                               : 'transparent',
                                       }}>
                                         <td style={{ padding: '0.75rem 1rem', fontWeight: 700, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{idx + 1}</td>
@@ -1600,14 +1540,8 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                                               style={{
                                                 padding: '3px 8px',
                                                 fontSize: '0.75rem',
-                                                display: 'inline-flex',
-                                                alignItems: 'center',
-                                                gap: '4px',
-                                                color: 'var(--accent-primary, #3B82F6)',
+                                                color: 'var(--primary-text)',
                                                 border: '1px solid var(--border)',
-                                                borderRadius: '6px',
-                                                cursor: 'pointer',
-                                                backgroundColor: 'transparent'
                                               }}
                                               onClick={() => setExpandedAuditRow(isExpanded ? null : proc.id)}
                                             >
@@ -1666,22 +1600,25 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                                                     {(stepStatus === 'IN_PROGRESS' || stepStatus === 'PAUSED') && (
                                                       <div style={{ display: 'flex', gap: '4px', marginTop: '6px', flexWrap: 'wrap' }}>
                                                         <button
-                                                          className="btn btn--primary btn--sm"
-                                                          style={{ display: 'flex', alignItems: 'center', gap: '2px', backgroundColor: '#10B981', border: 'none', padding: '3px 8px', fontSize: '0.7rem', fontWeight: 600, cursor: 'pointer' }}
+                                                          type="button"
+                                                          className="btn btn--success btn--sm"
+                                                          style={{ padding: '3px 8px', fontSize: '0.7rem' }}
                                                           onClick={() => handleInlineEndVerification(selectedWO.id, proc.id, 'SUCCESS')}
                                                         >
                                                           <Check size={10} /> {t('dashboard.approve')}
                                                         </button>
                                                         <button
-                                                          className="btn btn--primary btn--sm"
-                                                          style={{ display: 'flex', alignItems: 'center', gap: '2px', backgroundColor: '#EF4444', border: 'none', padding: '3px 8px', fontSize: '0.7rem', fontWeight: 600, cursor: 'pointer' }}
+                                                          type="button"
+                                                          className="btn btn--danger btn--sm"
+                                                          style={{ padding: '3px 8px', fontSize: '0.7rem' }}
                                                           onClick={() => handleInlineEndVerification(selectedWO.id, proc.id, 'REWORK')}
                                                         >
                                                           <AlertCircle size={10} /> {t('dashboard.rework')}
                                                         </button>
                                                         <button
+                                                          type="button"
                                                           className="btn btn--primary btn--sm"
-                                                          style={{ display: 'flex', alignItems: 'center', gap: '2px', backgroundColor: '#D946EF', border: 'none', padding: '3px 8px', fontSize: '0.7rem', fontWeight: 600, cursor: 'pointer' }}
+                                                          style={{ backgroundColor: '#D946EF', borderColor: '#D946EF', padding: '3px 8px', fontSize: '0.7rem' }}
                                                           onClick={() => handleInlineEndVerification(selectedWO.id, proc.id, 'REPETITION')}
                                                         >
                                                           <History size={10} /> {t('dashboard.repetition')}
@@ -1703,8 +1640,9 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                                                     {stepStatus === 'NOT_STARTED' && (
                                                       precedingComplete ? (
                                                         <button
+                                                          type="button"
                                                           className="btn btn--primary btn--sm"
-                                                          style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#3B82F6', border: 'none', padding: '3px 8px', fontSize: '0.7rem', fontWeight: 600, cursor: 'pointer' }}
+                                                          style={{ padding: '3px 8px', fontSize: '0.7rem' }}
                                                           onClick={() => handleInlineProcessAction(selectedWO.id, proc.id, 'start')}
                                                         >
                                                           <Play size={10} /> {t('workOrder.startProcess', { defaultValue: 'Start' })}
@@ -1718,15 +1656,17 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                                                     {stepStatus === 'IN_PROGRESS' && (
                                                       <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
                                                         <button
+                                                          type="button"
                                                           className="btn btn--warning btn--sm"
-                                                          style={{ display: 'flex', alignItems: 'center', gap: '2px', border: 'none', padding: '3px 8px', fontSize: '0.7rem', fontWeight: 600, cursor: 'pointer' }}
+                                                          style={{ padding: '3px 8px', fontSize: '0.7rem' }}
                                                           onClick={() => handleInlineProcessAction(selectedWO.id, proc.id, 'pause')}
                                                         >
                                                           <Pause size={10} /> {t('workOrder.pauseProcess', { defaultValue: 'Pause' })}
                                                         </button>
                                                         <button
-                                                          className="btn btn--primary btn--sm"
-                                                          style={{ display: 'flex', alignItems: 'center', gap: '2px', backgroundColor: '#10B981', border: 'none', padding: '3px 8px', fontSize: '0.7rem', fontWeight: 600, cursor: 'pointer' }}
+                                                          type="button"
+                                                          className="btn btn--success btn--sm"
+                                                          style={{ padding: '3px 8px', fontSize: '0.7rem' }}
                                                           onClick={() => handleInlineProcessAction(selectedWO.id, proc.id, 'end')}
                                                         >
                                                           <CheckCircle2 size={10} /> {t('workOrder.endProcess', { defaultValue: 'Complete' })}
@@ -1736,15 +1676,17 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                                                     {stepStatus === 'PAUSED' && (
                                                       <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
                                                         <button
+                                                          type="button"
                                                           className="btn btn--success btn--sm"
-                                                          style={{ display: 'flex', alignItems: 'center', gap: '2px', backgroundColor: '#10B981', color: '#fff', border: 'none', padding: '3px 8px', fontSize: '0.7rem', fontWeight: 600, cursor: 'pointer' }}
+                                                          style={{ padding: '3px 8px', fontSize: '0.7rem' }}
                                                           onClick={() => handleInlineProcessAction(selectedWO.id, proc.id, 'resume')}
                                                         >
                                                           <Play size={10} /> {t('workOrder.resumeProcess', { defaultValue: 'Resume' })}
                                                         </button>
                                                         <button
-                                                          className="btn btn--primary btn--sm"
-                                                          style={{ display: 'flex', alignItems: 'center', gap: '2px', backgroundColor: '#10B981', border: 'none', padding: '3px 8px', fontSize: '0.7rem', fontWeight: 600, cursor: 'pointer' }}
+                                                          type="button"
+                                                          className="btn btn--success btn--sm"
+                                                          style={{ padding: '3px 8px', fontSize: '0.7rem' }}
                                                           onClick={() => handleInlineProcessAction(selectedWO.id, proc.id, 'end')}
                                                         >
                                                           <CheckCircle2 size={10} /> {t('workOrder.endProcess', { defaultValue: 'Complete' })}
@@ -1761,7 +1703,7 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
 
                                       {/* Collapsible Process Audit Log Timeline */}
                                       {isExpanded && hasLogs && (
-                                        <tr style={{ backgroundColor: 'rgba(111, 174, 217, 0.02)' }}>
+                                        <tr style={{ backgroundColor: 'rgba(37, 99, 235, 0.03)' }}>
                                           <td colSpan={8} style={{ padding: '0.75rem 1rem 1rem 2.5rem', borderBottom: '1px solid var(--border)' }}>
                                             <div style={{
                                               display: 'flex',
@@ -1840,9 +1782,9 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
 
                                                   const getActionColor = (act: string) => {
                                                     switch (act) {
-                                                      case 'START': return 'var(--accent-primary, #3B82F6)';
+                                                      case 'START': return 'var(--primary-text)';
                                                       case 'PAUSE': return 'var(--warning, #F59E0B)';
-                                                      case 'RESUME': return 'var(--accent-primary, #3B82F6)';
+                                                      case 'RESUME': return 'var(--primary-text)';
                                                       case 'END': return 'var(--success, #10B981)';
                                                       case 'REWORK_TRIGGERED':
                                                       case 'REWORK_ASSIGNED': return '#EF4444';
@@ -2033,7 +1975,6 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                             <button
                               type="button"
                               className="btn btn--outline btn--sm"
-                              style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', padding: '0.375rem 0.75rem', border: '1.5px solid var(--accent-primary)' }}
                               onClick={() => {
                                 setShowAddFundForm(true);
                                 setAddFundAmount('');
@@ -2121,8 +2062,7 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                               </button>
                               <button
                                 type="button"
-                                className="btn btn--primary btn--sm"
-                                style={{ backgroundColor: 'var(--success, #10B981)', borderColor: 'var(--success, #10B981)', color: '#FFFFFF' }}
+                                className="btn btn--success btn--sm"
                                 onClick={handleAddFund}
                                 disabled={submittingPayment || !addFundAmount}
                               >
@@ -2147,7 +2087,7 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                         }}>
                           <table style={{ width: '100%', minWidth: '600px', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
                             <thead>
-                              <tr style={{ borderBottom: '1px solid var(--border)', backgroundColor: 'rgba(111, 174, 217, 0.04)' }}>
+                              <tr style={{ borderBottom: '1px solid var(--border)', backgroundColor: 'rgba(37, 99, 235, 0.04)' }}>
                                 <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>{t('financePage.paymentDate')}</th>
                                 <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>{t('workOrders.receivedAmount')}</th>
                                 <th style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>{t('paymentMethods.method', { defaultValue: 'Method' })}</th>
@@ -2216,8 +2156,8 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                                       borderRadius: '4px',
                                       fontSize: '0.75rem',
                                       fontWeight: 600,
-                                      backgroundColor: 'rgba(59, 130, 246, 0.08)',
-                                      color: 'var(--accent-primary, #3B82F6)',
+                                      backgroundColor: 'var(--primary-light)',
+                                      color: 'var(--primary-text)',
                                     }}>
                                       {payment.paymentMethod || t('paymentMethods.defaultCash', { defaultValue: 'Cash' })}
                                     </span>
@@ -2324,8 +2264,8 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
                                     statusBg = 'var(--warning-bg, rgba(245, 158, 11, 0.08))';
                                     displayStatus = t('enums.processStatus.IN_PROGRESS');
                                   } else if (log.status === 'Completed') {
-                                    statusColor = 'var(--accent-primary, #3B82F6)';
-                                    statusBg = 'rgba(59, 130, 246, 0.08)';
+                                    statusColor = 'var(--primary-text)';
+                                    statusBg = 'var(--primary-light)';
                                     displayStatus = t('enums.processStatus.COMPLETED');
                                   }
 
@@ -2483,30 +2423,16 @@ export function ViewWorkOrderModal({ isOpen, onClose, workOrderId, onUpdate, ini
               })()}
             </div>
 
-            <div className="modal__footer" style={{ 
-              borderTop: '1px solid var(--border)', 
-              padding: '1.25rem 1.5rem', 
-              display: 'flex', 
-              justifyContent: 'flex-end', 
-              backgroundColor: 'var(--bg-overlay, #F8FAFC)',
+            <div className="modal__footer" style={{
+              padding: '1.25rem 1.5rem',
+              backgroundColor: 'var(--bg-surface-secondary)',
               borderBottomLeftRadius: 'var(--radius-xl, 20px)',
               borderBottomRightRadius: 'var(--radius-xl, 20px)',
-              gap: '0.75rem'
+              marginTop: 0,
             }}>
               <button
                 type="button"
-                className="btn"
-                style={{
-                  backgroundColor: 'var(--accent-primary, #6FAED9)',
-                  color: '#FFFFFF',
-                  fontWeight: 600,
-                  padding: '0.5rem 1.5rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  cursor: 'pointer',
-                  boxShadow: 'var(--shadow-sm)',
-                  transition: 'all 0.2s ease'
-                }}
+                className="btn btn--primary"
                 onClick={onClose}
               >
                 {t('common.close')}

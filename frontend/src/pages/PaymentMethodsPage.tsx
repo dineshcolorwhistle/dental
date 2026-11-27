@@ -10,6 +10,7 @@ import {
   Pencil,
   CheckCircle2,
   XCircle,
+  RotateCcw,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -282,43 +283,60 @@ export function PaymentMethodsPage() {
         />
       </div>
 
-      {/* Filters & Search */}
-      <div className="table-toolbar" style={{ gap: '1rem' }}>
-        <div className="search-input-wrap">
-          <Search size={16} className="search-input__icon" />
-          <input
-            type="text"
-            className="form-input search-input"
-            placeholder={t('paymentMethods.searchPlaceholder', {
-              defaultValue: 'Search by method name or description...',
-            })}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button type="button" className="search-input__clear" onClick={() => setSearch('')}>
-              <X size={14} />
-            </button>
-          )}
-        </div>
+      {/* Filters & Search (Aligned with Reference WO Filter Design) */}
+      <section className="wo-toolbar-panel">
+        <div className="wo-toolbar__top">
+          <div className="wo-search-box">
+            <Search size={15} className="wo-search-box__icon" />
+            <input
+              type="text"
+              className="wo-search-box__input"
+              placeholder={t('paymentMethods.searchPlaceholder', {
+                defaultValue: 'Search by method name or description...',
+              })}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button type="button" className="wo-search-box__clear" onClick={() => setSearch('')}>
+                <X size={14} />
+              </button>
+            )}
+          </div>
 
-        <div className="table-toolbar__filters">
-          {(['ALL', 'ACTIVE', 'INACTIVE'] as const).map((filter) => (
-            <button
-              key={filter}
-              type="button"
-              className={`filter-chip ${statusFilter === filter ? 'filter-chip--active' : ''}`}
-              onClick={() => setStatusFilter(filter)}
-            >
-              {filter === 'ALL'
-                ? t('common.all', { defaultValue: 'All' })
-                : filter === 'ACTIVE'
-                  ? t('common.active', { defaultValue: 'Active' })
-                  : t('common.inactive', { defaultValue: 'Inactive' })}
-            </button>
-          ))}
+          <div className="wo-status-pills">
+            {(['ALL', 'ACTIVE', 'INACTIVE'] as const).map((filter) => (
+              <button
+                key={filter}
+                type="button"
+                className={`wo-status-pill ${statusFilter === filter ? 'wo-status-pill--active' : ''}`}
+                onClick={() => setStatusFilter(filter)}
+              >
+                <span>
+                  {filter === 'ALL'
+                    ? t('common.all', { defaultValue: 'All' })
+                    : filter === 'ACTIVE'
+                      ? t('common.active', { defaultValue: 'Active' })
+                      : t('common.inactive', { defaultValue: 'Inactive' })}
+                </span>
+              </button>
+            ))}
+            {(search || statusFilter !== 'ALL') && (
+              <button
+                type="button"
+                className="wo-reset-btn"
+                onClick={() => {
+                  setSearch('');
+                  setStatusFilter('ALL');
+                }}
+              >
+                <RotateCcw size={13} />
+                <span>{t('workOrders.resetFilters', { defaultValue: 'Reset' })}</span>
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      </section>
 
       {/* Table */}
       {loading ? (
@@ -372,7 +390,7 @@ export function PaymentMethodsPage() {
                         className="cell-avatar"
                         style={{
                           background: method.isActive
-                            ? 'linear-gradient(135deg, #0284C7, #2563EB)'
+                            ? 'var(--primary)'
                             : 'var(--bg-muted)',
                           color: method.isActive ? '#FFFFFF' : 'var(--text-muted)',
                         }}

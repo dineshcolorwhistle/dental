@@ -26,6 +26,7 @@ import {
   CheckCircle2,
   Clock,
   Zap,
+  RotateCcw,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -586,104 +587,87 @@ export function ConnectedClinicsPage() {
         </div>
       )}
 
-      {/* Toolbar */}
+      {/* Toolbar (Aligned with Reference WO Filter Design) */}
       {!loading && clinics.length > 0 && (
-        <div
-          className="table-toolbar"
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '1rem',
-          }}
-        >
-          {/* Status Filter Tabs */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              flexWrap: 'wrap',
-            }}
-          >
+        <section className="wo-toolbar-panel">
+          <div className="wo-toolbar__top">
+            <div className="wo-search-box">
+              <Search size={15} className="wo-search-box__icon" />
+              <input
+                id="input-clinic-search"
+                type="text"
+                className="wo-search-box__input"
+                placeholder={t('common.search')}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="wo-search-box__clear"
+                  onClick={() => setSearchQuery('')}
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="wo-status-pills">
             <button
               id="filter-all-clinics"
               type="button"
-              className={`btn btn--sm ${statusFilter === 'ALL' ? 'btn--primary' : 'btn--secondary'}`}
+              className={`wo-status-pill ${statusFilter === 'ALL' ? 'wo-status-pill--active' : ''}`}
               onClick={() => setStatusFilter('ALL')}
-              style={{ borderRadius: '20px', padding: '0.35rem 0.85rem' }}
             >
-              {t('connectedClinics.allClinics', { defaultValue: 'All Clinics' })} ({stats.totalClinics})
+              <span>{t('connectedClinics.allClinics', { defaultValue: 'All Clinics' })}</span>
+              <span className="wo-status-pill__count">{stats.totalClinics}</span>
             </button>
             <button
               id="filter-connected-clinics"
               type="button"
-              className={`btn btn--sm ${statusFilter === 'CONNECTED' ? 'btn--primary' : 'btn--secondary'}`}
+              className={`wo-status-pill ${statusFilter === 'CONNECTED' ? 'wo-status-pill--active' : ''}`}
               onClick={() => setStatusFilter('CONNECTED')}
-              style={{
-                borderRadius: '20px',
-                padding: '0.35rem 0.85rem',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-              }}
             >
               <CheckCircle2
                 size={13}
                 style={{
-                  color:
-                    statusFilter === 'CONNECTED'
-                      ? 'inherit'
-                      : 'var(--success, #10B981)',
+                  color: statusFilter === 'CONNECTED' ? 'inherit' : 'var(--success)',
                 }}
               />
-              {t('connectedClinics.connected', { defaultValue: 'Connected' })} ({stats.connectedClinics})
+              <span>{t('connectedClinics.connected', { defaultValue: 'Connected' })}</span>
+              <span className="wo-status-pill__count">{stats.connectedClinics}</span>
             </button>
             <button
               id="filter-not-connected-clinics"
               type="button"
-              className={`btn btn--sm ${statusFilter === 'NOT_CONNECTED' ? 'btn--primary' : 'btn--secondary'}`}
+              className={`wo-status-pill ${statusFilter === 'NOT_CONNECTED' ? 'wo-status-pill--active' : ''}`}
               onClick={() => setStatusFilter('NOT_CONNECTED')}
-              style={{
-                borderRadius: '20px',
-                padding: '0.35rem 0.85rem',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-              }}
             >
               <Clock
                 size={13}
                 style={{
-                  color:
-                    statusFilter === 'NOT_CONNECTED' ? 'inherit' : '#F59E0B',
+                  color: statusFilter === 'NOT_CONNECTED' ? 'inherit' : 'var(--warning)',
                 }}
               />
-              {t('connectedClinics.notConnected', { defaultValue: 'Not Connected' })} ({stats.unconnectedClinics})
+              <span>{t('connectedClinics.notConnected', { defaultValue: 'Not Connected' })}</span>
+              <span className="wo-status-pill__count">{stats.unconnectedClinics}</span>
             </button>
-          </div>
-
-          <div className="search-input-wrap">
-            <Search size={16} className="search-input__icon" />
-            <input
-              id="input-clinic-search"
-              type="text"
-              className="form-input search-input"
-              placeholder={t('common.search')}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            {searchQuery && (
+            {(searchQuery || statusFilter !== 'ALL') && (
               <button
-                className="search-input__clear"
-                onClick={() => setSearchQuery('')}
+                type="button"
+                className="wo-reset-btn"
+                onClick={() => {
+                  setSearchQuery('');
+                  setStatusFilter('ALL');
+                }}
               >
-                <X size={14} />
+                <RotateCcw size={13} />
+                <span>{t('workOrders.resetFilters', { defaultValue: 'Reset' })}</span>
               </button>
             )}
           </div>
-        </div>
+        </section>
       )}
 
       {/* Loading State */}
@@ -732,6 +716,7 @@ export function ConnectedClinicsPage() {
       {!loading && filteredClinics.length > 0 && (
         <>
           <div className="data-table-wrap">
+            <div className="data-table-scroll">
             <table className="data-table" id="connected-clinics-table">
               <thead>
                 <tr>
@@ -949,86 +934,64 @@ export function ConnectedClinicsPage() {
                               display: 'inline-flex',
                               alignItems: 'center',
                               justifyContent: 'flex-end',
-                              gap: '0.5rem',
+                              gap: '0.375rem',
                             }}
                           >
                             {!clinic.isConnected ? (
                               <button
                                 id={`btn-connect-clinic-${clinic.id}`}
-                                className="btn btn--primary btn--sm"
+                                className="btn-action btn-action--primary"
                                 onClick={() => handleOpenConnectModal(clinic)}
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.35rem',
-                                  fontSize: '0.8125rem',
-                                  padding: '0.35rem 0.75rem',
-                                  fontWeight: 600,
-                                }}
+                                title={t('connectedClinics.connectClinic', {
+                                  defaultValue: 'Connect Clinic',
+                                })}
                               >
                                 <Link2 size={14} />
-                                {t('connectedClinics.connectClinic', {
-                                  defaultValue: 'Connect Clinic',
+                                {t('connectedClinics.connect', {
+                                  defaultValue: 'Connect',
                                 })}
                               </button>
                             ) : (
                               <>
                                 <button
                                   id={`btn-view-orders-${clinic.id}`}
-                                  className="btn btn--secondary btn--sm"
+                                  className="btn-action btn-action--view"
                                   onClick={() =>
                                     setSelectedClinicForOrders(clinic)
                                   }
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.35rem',
-                                    fontSize: '0.8125rem',
-                                    padding: '0.35rem 0.75rem',
-                                  }}
                                   title={t('connectedClinics.viewOrders', {
                                     defaultValue: 'View Orders',
                                   })}
-                                >
-                                  <Eye size={14} />
-                                  {t('connectedClinics.viewOrders', {
+                                  aria-label={t('connectedClinics.viewOrders', {
                                     defaultValue: 'View Orders',
                                   })}
+                                  style={{ padding: '0.4rem' }}
+                                >
+                                  <Eye size={14} />
                                 </button>
                                 <button
                                   id={`btn-manage-prosthesis-${clinic.id}`}
-                                  className="btn btn--secondary btn--sm"
+                                  className="btn-action btn-action--edit"
                                   onClick={() =>
                                     handleOpenProsthesisModal(clinic)
                                   }
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.35rem',
-                                    fontSize: '0.8125rem',
-                                    padding: '0.35rem 0.75rem',
-                                  }}
+                                  title={t('connectedClinics.manageProsthesis')}
+                                  aria-label={t('connectedClinics.manageProsthesis')}
+                                  style={{ padding: '0.4rem' }}
                                 >
                                   <Settings size={14} />
-                                  {t('connectedClinics.manageProsthesis')}
                                 </button>
                               </>
                             )}
                             <button
                               id={`btn-delete-clinic-${clinic.id}`}
-                              className="btn btn--danger btn--sm"
+                              className="btn-action btn-action--danger"
                               onClick={() => handleOpenDeleteModal(clinic)}
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.35rem',
-                                fontSize: '0.8125rem',
-                                padding: '0.35rem 0.75rem',
-                              }}
                               title={t('common.delete')}
+                              aria-label={t('common.delete')}
+                              style={{ padding: '0.4rem' }}
                             >
                               <Trash2 size={14} />
-                              {t('common.delete')}
                             </button>
                           </div>
                         </td>
@@ -1038,7 +1001,7 @@ export function ConnectedClinicsPage() {
                           <td
                             colSpan={10}
                             style={{
-                              background: 'rgba(111, 174, 217, 0.02)',
+                              background: 'rgba(37, 99, 235, 0.03)',
                               padding: '1.25rem 1.5rem',
                             }}
                           >
@@ -1479,13 +1442,14 @@ export function ConnectedClinicsPage() {
                 })}
               </tbody>
             </table>
+            </div>
+            <Pagination
+              currentPage={currentPage}
+              totalItems={filteredClinics.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setCurrentPage}
+            />
           </div>
-          <Pagination
-            currentPage={currentPage}
-            totalItems={filteredClinics.length}
-            pageSize={PAGE_SIZE}
-            onPageChange={setCurrentPage}
-          />
         </>
       )}
 
@@ -1515,8 +1479,8 @@ export function ConnectedClinicsPage() {
                     height: '44px',
                     borderRadius: '12px',
                     background:
-                      'linear-gradient(135deg, rgba(111, 174, 217, 0.15), rgba(70, 130, 180, 0.2))',
-                    border: '1px solid rgba(111, 174, 217, 0.3)',
+                      'linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(29, 78, 216, 0.2))',
+                    border: '1px solid rgba(37, 99, 235, 0.25)',
                     display: 'grid',
                     placeItems: 'center',
                     color: 'var(--accent-primary)',
@@ -1640,7 +1604,7 @@ export function ConnectedClinicsPage() {
                   fontWeight: 500,
                   color: 'var(--text-secondary)',
                   padding: '0.625rem 0.875rem',
-                  background: 'rgba(111, 174, 217, 0.05)',
+                  background: 'var(--primary-light)',
                   borderRadius: '10px',
                   border: '1px solid var(--border)',
                 }}
@@ -1653,8 +1617,8 @@ export function ConnectedClinicsPage() {
                 <span
                   style={{
                     fontWeight: 700,
-                    color: 'var(--accent-primary)',
-                    background: 'rgba(111, 174, 217, 0.12)',
+                    color: 'var(--primary-text)',
+                    background: 'var(--primary-light)',
                     padding: '0.2rem 0.6rem',
                     borderRadius: '6px',
                   }}
@@ -1718,10 +1682,10 @@ export function ConnectedClinicsPage() {
                             ? '1.5px solid var(--accent-primary)'
                             : '1px solid var(--border)',
                           background: isChecked
-                            ? 'rgba(111, 174, 217, 0.08)'
+                            ? 'rgba(37, 99, 235, 0.08)'
                             : 'var(--bg-surface)',
                           boxShadow: isChecked
-                            ? '0 2px 8px rgba(111, 174, 217, 0.12)'
+                            ? '0 2px 8px rgba(37, 99, 235, 0.14)'
                             : 'none',
                           cursor: 'pointer',
                           transition: 'all 0.15s ease-in-out',
@@ -2582,8 +2546,8 @@ export function ConnectedClinicsPage() {
                   fontSize: '0.8125rem',
                   lineHeight: '1.5',
                   color: 'var(--text-primary)',
-                  background: 'rgba(59, 130, 246, 0.05)',
-                  border: '1px solid rgba(59, 130, 246, 0.2)',
+                  background: 'rgba(37, 99, 235, 0.06)',
+                  border: '1px solid rgba(37, 99, 235, 0.22)',
                   borderRadius: '8px',
                   padding: '0.85rem 1rem',
                 }}

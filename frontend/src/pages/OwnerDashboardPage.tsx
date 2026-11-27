@@ -281,7 +281,7 @@ export function OwnerDashboardPage() {
                     <div
                       style={{
                         height: '100%',
-                        background: 'linear-gradient(90deg, #0284C7, #2563EB)',
+                        background: 'var(--primary)',
                         width: `${Math.min(100, technicianPercent)}%`,
                         borderRadius: '9999px',
                       }}

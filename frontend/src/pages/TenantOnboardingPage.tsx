@@ -72,7 +72,7 @@ export function TenantOnboardingPage() {
         actionUrl: '/tenants',
         actionLabel: t('tenantOnboarding.steps.step1.actionLabel', { defaultValue: 'Go to Tenants' }),
         icon: Building2,
-        accentColor: '#3B82F6',
+        accentColor: '#2563EB',
       },
       {
         id: 'step2',
@@ -124,7 +124,7 @@ export function TenantOnboardingPage() {
         actionUrl: '/branches',
         actionLabel: t('tenantOnboarding.steps.step3.actionLabel', { defaultValue: 'Go to Branches' }),
         icon: GitBranch,
-        accentColor: '#0284C7',
+        accentColor: '#2563EB',
       },
       {
         id: 'step4',
@@ -328,8 +328,8 @@ export function TenantOnboardingPage() {
       />
 
       {/* Compact Role Filter Tabs */}
-      <div className="table-toolbar" style={{ padding: '0.75rem 1rem' }}>
-        <div className="table-toolbar__filters" style={{ flexWrap: 'wrap' }}>
+      <div className="wo-toolbar-panel" style={{ padding: '0.75rem 1rem' }}>
+        <div className="wo-status-pills" style={{ flexWrap: 'wrap' }}>
           {[
             { key: 'ALL', label: t('tenantOnboarding.filterAll', { defaultValue: 'All Steps' }), count: 8 },
             {
@@ -350,21 +350,11 @@ export function TenantOnboardingPage() {
               <button
                 key={tab.key}
                 type="button"
-                className={`filter-chip ${active ? 'filter-chip--active' : ''}`}
+                className={`wo-status-pill ${active ? 'wo-status-pill--active' : ''}`}
                 onClick={() => setRoleFilter(tab.key as RoleFilter)}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}
               >
                 <span>{tab.label}</span>
-                <span
-                  style={{
-                    fontSize: '0.7rem',
-                    padding: '0.1rem 0.45rem',
-                    borderRadius: '9999px',
-                    backgroundColor: active ? 'rgba(255, 255, 255, 0.25)' : 'var(--bg-muted)',
-                    color: active ? '#FFFFFF' : 'var(--text-muted)',
-                    fontWeight: 700,
-                  }}
-                >
+                <span className="wo-status-pill__count">
                   {tab.count}
                 </span>
               </button>

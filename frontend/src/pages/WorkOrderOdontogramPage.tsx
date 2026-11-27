@@ -917,7 +917,7 @@ export const WorkOrderOdontogramPage: React.FC = () => {
               width: '46px',
               height: '46px',
               borderRadius: 'var(--radius-md)',
-              backgroundColor: 'rgba(59, 130, 246, 0.12)',
+              backgroundColor: 'rgba(37, 99, 235, 0.12)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -937,8 +937,8 @@ export const WorkOrderOdontogramPage: React.FC = () => {
                 style={{
                   fontSize: '1.125rem',
                   fontWeight: 800,
-                  color: 'var(--accent-primary)',
-                  backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                  color: 'var(--primary-text)',
+                  backgroundColor: 'var(--primary-light)',
                   padding: '2px 10px',
                   borderRadius: '6px',
                 }}
@@ -1728,7 +1728,7 @@ export const WorkOrderOdontogramPage: React.FC = () => {
                 transition: 'top 0.08s ease, left 0.08s ease',
               }}
             >
-              <span style={{ color: '#93C5FD', fontWeight: 800 }}>
+              <span style={{ color: '#60A5FA', fontWeight: 800 }}>
                 {t('odontogram.tooth', { defaultValue: 'Tooth' })} {toothNumber}
               </span>
               <span style={{ color: 'rgba(255, 255, 255, 0.35)' }}>•</span>

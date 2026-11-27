@@ -20,7 +20,7 @@ import {
   RefreshCw,
   User,
   ArrowUpDown,
-  Filter,
+  RotateCcw,
 } from 'lucide-react';
 import {
   reminderService,
@@ -1051,9 +1051,9 @@ export function RemindersPage() {
                       borderRadius: '20px',
                       fontSize: '0.8125rem',
                       fontWeight: 500,
-                      backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                      color: 'var(--primary, #3B82F6)',
-                      border: '1px solid rgba(59, 130, 246, 0.25)',
+                      backgroundColor: 'var(--primary-light)',
+                      color: 'var(--primary-text)',
+                      border: '1px solid rgba(37, 99, 235, 0.25)',
                     }}
                   >
                     <User size={13} />
@@ -1247,7 +1247,7 @@ export function RemindersPage() {
           {viewMode === 'calendar' ? (
             <>
               <h1 className="page-header__title" style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
-                <CalendarIcon size={26} style={{ color: 'var(--primary, #3B82F6)' }} />
+                <CalendarIcon size={26} style={{ color: 'var(--primary-text)' }} />
                 {t('reminders.calendarView', { defaultValue: 'Reminders Calendar' })}
               </h1>
               <p className="page-header__subtitle">{t('reminders.calendarSubtitle', { defaultValue: 'Overview of reminders scheduled by date' })}</p>
@@ -1321,7 +1321,7 @@ export function RemindersPage() {
                       border: 'none',
                       borderRadius: '6px',
                       backgroundColor: calendarViewMode === mode ? 'var(--bg-surface)' : 'transparent',
-                      color: calendarViewMode === mode ? 'var(--primary, #3B82F6)' : 'var(--text-secondary)',
+                      color: calendarViewMode === mode ? 'var(--primary-text)' : 'var(--text-secondary)',
                       cursor: 'pointer',
                       boxShadow: calendarViewMode === mode ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
                       transition: 'all 0.15s ease',
@@ -1396,54 +1396,74 @@ export function RemindersPage() {
       )}
 
       {/* Table & Filter Toolbar */}
-      <div className="table-toolbar" style={{ gap: '0.875rem' }}>
-        <div className="search-input-wrap">
-          <Search size={16} className="search-input__icon" />
-          <input
-            id="input-reminder-search"
-            type="text"
-            className="form-input search-input"
-            placeholder={t('reminders.filters.searchPlaceholder', { defaultValue: 'Search by title, category...' })}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-          {searchTerm && (
-            <button className="search-input__clear" onClick={() => setSearchTerm('')}>
-              <X size={14} />
-            </button>
-          )}
+      <div className="wo-toolbar-panel">
+        <div className="wo-toolbar__top">
+          <div className="wo-search-box" style={{ flexGrow: 1, minWidth: '240px' }}>
+            <Search size={15} className="wo-search-box__icon" />
+            <input
+              id="input-reminder-search"
+              type="text"
+              className="wo-search-box__input"
+              placeholder={t('reminders.filters.searchPlaceholder', { defaultValue: 'Search by title, category...' })}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                className="wo-search-box__clear"
+                onClick={() => setSearchTerm('')}
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="table-toolbar__filters" style={{ flexGrow: 1, display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          {/* Status Filter */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
-            <Filter size={15} style={{ color: 'var(--text-secondary)' }} />
-            <select
-              className="form-input"
-              style={{ width: '160px', height: '36px', padding: '0 0.75rem', borderRadius: '8px', fontSize: '0.8125rem' }}
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value as StatusFilter)}
-            >
-              <option value="ALL">{t('reminders.filters.allStatuses', { defaultValue: 'All Statuses' })}</option>
-              <option value="PENDING">{t('enums.reminderStatus.PENDING', { defaultValue: 'Pending' })}</option>
-              <option value="COMPLETED">{t('enums.reminderStatus.COMPLETED', { defaultValue: 'Completed' })}</option>
-              <option value="CANCELLED">{t('enums.reminderStatus.CANCELLED', { defaultValue: 'Cancelled' })}</option>
-            </select>
-          </div>
+        <div className="wo-toolbar__bottom">
+          <div className="wo-filters-row">
+            {/* Status Filter */}
+            <div className="wo-filter-group">
+              <select
+                className="wo-select"
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value as StatusFilter)}
+              >
+                <option value="ALL">{t('reminders.filters.allStatuses', { defaultValue: 'All Statuses' })}</option>
+                <option value="PENDING">{t('enums.reminderStatus.PENDING', { defaultValue: 'Pending' })}</option>
+                <option value="COMPLETED">{t('enums.reminderStatus.COMPLETED', { defaultValue: 'Completed' })}</option>
+                <option value="CANCELLED">{t('enums.reminderStatus.CANCELLED', { defaultValue: 'Cancelled' })}</option>
+              </select>
+            </div>
 
-          {/* Priority Filter */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
-            <select
-              className="form-input"
-              style={{ width: '160px', height: '36px', padding: '0 0.75rem', borderRadius: '8px', fontSize: '0.8125rem' }}
-              value={filterPriority}
-              onChange={(e) => setFilterPriority(e.target.value as PriorityFilter)}
-            >
-              <option value="ALL">{t('reminders.filters.allPriorities', { defaultValue: 'All Priorities' })}</option>
-              <option value="HIGH">{t('enums.reminderPriority.HIGH', { defaultValue: 'High Priority' })}</option>
-              <option value="MEDIUM">{t('enums.reminderPriority.MEDIUM', { defaultValue: 'Medium Priority' })}</option>
-              <option value="LOW">{t('enums.reminderPriority.LOW', { defaultValue: 'Low Priority' })}</option>
-            </select>
+            {/* Priority Filter */}
+            <div className="wo-filter-group">
+              <select
+                className="wo-select"
+                value={filterPriority}
+                onChange={(e) => setFilterPriority(e.target.value as PriorityFilter)}
+              >
+                <option value="ALL">{t('reminders.filters.allPriorities', { defaultValue: 'All Priorities' })}</option>
+                <option value="HIGH">{t('enums.reminderPriority.HIGH', { defaultValue: 'High Priority' })}</option>
+                <option value="MEDIUM">{t('enums.reminderPriority.MEDIUM', { defaultValue: 'Medium Priority' })}</option>
+                <option value="LOW">{t('enums.reminderPriority.LOW', { defaultValue: 'Low Priority' })}</option>
+              </select>
+            </div>
+
+            {(searchTerm || filterStatus !== 'ALL' || filterPriority !== 'ALL') && (
+              <button
+                type="button"
+                className="wo-reset-btn"
+                onClick={() => {
+                  setSearchTerm('');
+                  setFilterStatus('ALL');
+                  setFilterPriority('ALL');
+                }}
+              >
+                <RotateCcw size={13} />
+                <span>{t('common.reset', { defaultValue: 'Reset' })}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -1533,7 +1553,7 @@ export function RemindersPage() {
                           <div>
                             <span
                               className="cell-primary__name"
-                              style={{ fontWeight: 600, cursor: 'pointer', color: 'var(--primary, #3B82F6)' }}
+                              style={{ fontWeight: 600, cursor: 'pointer', color: 'var(--primary-text)' }}
                               onClick={() => openViewModal(r)}
                               title={t('reminders.viewDetails', { defaultValue: 'View Details' })}
                             >
@@ -1621,9 +1641,9 @@ export function RemindersPage() {
                                   fontWeight: 600,
                                   padding: '2px 8px',
                                   borderRadius: '12px',
-                                  backgroundColor: getReminderCompletedCount(r, user?.timezone) >= r.endAfterOccurrences ? 'rgba(16, 185, 129, 0.12)' : 'rgba(59, 130, 246, 0.1)',
-                                  color: getReminderCompletedCount(r, user?.timezone) >= r.endAfterOccurrences ? '#059669' : 'var(--primary, #3B82F6)',
-                                  border: `1px solid ${getReminderCompletedCount(r, user?.timezone) >= r.endAfterOccurrences ? 'rgba(16, 185, 129, 0.25)' : 'rgba(59, 130, 246, 0.2)'}`,
+                                  backgroundColor: getReminderCompletedCount(r, user?.timezone) >= r.endAfterOccurrences ? 'rgba(16, 185, 129, 0.12)' : 'var(--primary-light)',
+                                  color: getReminderCompletedCount(r, user?.timezone) >= r.endAfterOccurrences ? '#059669' : 'var(--primary-text)',
+                                  border: `1px solid ${getReminderCompletedCount(r, user?.timezone) >= r.endAfterOccurrences ? 'rgba(16, 185, 129, 0.25)' : 'rgba(37, 99, 235, 0.22)'}`,
                                 }}
                                 title={`${getReminderCompletedCount(r, user?.timezone)} of ${r.endAfterOccurrences} occurrences completed`}
                               >
@@ -1659,9 +1679,9 @@ export function RemindersPage() {
                               borderRadius: '16px',
                               fontSize: '0.75rem',
                               fontWeight: 600,
-                              backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                              color: 'var(--primary, #3B82F6)',
-                              border: '1px solid rgba(59, 130, 246, 0.25)',
+                              backgroundColor: 'var(--primary-light)',
+                              color: 'var(--primary-text)',
+                              border: '1px solid rgba(37, 99, 235, 0.25)',
                               cursor: 'pointer',
                               transition: 'all 0.15s ease',
                             }}
@@ -1813,7 +1833,7 @@ export function RemindersPage() {
                         borderRight: (idx + 1) % 7 === 0 ? 'none' : '1px solid var(--border)',
                         borderBottom: '1px solid var(--border)',
                         backgroundColor: isToday
-                          ? 'rgba(59, 130, 246, 0.04)'
+                          ? 'rgba(37, 99, 235, 0.05)'
                           : isPast
                             ? cell.isCurrentMonth
                               ? 'rgba(0, 0, 0, 0.02)'
@@ -1849,9 +1869,9 @@ export function RemindersPage() {
                             width: '26px',
                             height: '26px',
                             borderRadius: '50%',
-                            backgroundColor: isToday ? 'var(--primary, #3B82F6)' : 'transparent',
+                            backgroundColor: isToday ? 'var(--primary)' : 'transparent',
                             color: isToday ? '#FFFFFF' : 'var(--text-primary)',
-                            boxShadow: isToday ? '0 2px 6px rgba(59,130,246,0.3)' : 'none',
+                            boxShadow: isToday ? '0 2px 6px var(--primary-glow)' : 'none',
                           }}
                         >
                           {cell.date.getDate()}
@@ -1867,12 +1887,12 @@ export function RemindersPage() {
                               style={{
                                 fontSize: '0.7rem',
                                 fontWeight: 700,
-                                color: 'var(--primary, #3B82F6)',
+                                color: 'var(--primary-text)',
                                 cursor: 'pointer',
                                 padding: '1px 6px',
                                 borderRadius: '10px',
-                                backgroundColor: 'rgba(59, 130, 246, 0.12)',
-                                border: '1px solid rgba(59, 130, 246, 0.2)',
+                                backgroundColor: 'rgba(37, 99, 235, 0.12)',
+                                border: '1px solid rgba(37, 99, 235, 0.22)',
                               }}
                               title={t('reminders.calendar.remindersCount', { count: dayReminders.length })}
                             >
@@ -1891,9 +1911,9 @@ export function RemindersPage() {
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 borderRadius: '50%',
-                                color: 'var(--primary, #3B82F6)',
-                                backgroundColor: 'rgba(59, 130, 246, 0.08)',
-                                border: '1px solid rgba(59, 130, 246, 0.2)',
+                                color: 'var(--primary-text)',
+                                backgroundColor: 'var(--primary-light)',
+                                border: '1px solid rgba(37, 99, 235, 0.22)',
                                 cursor: 'pointer',
                               }}
                               onClick={(e) => {
@@ -1969,7 +1989,7 @@ export function RemindersPage() {
                             style={{
                               background: 'none',
                               border: 'none',
-                              color: 'var(--primary, #3B82F6)',
+                              color: 'var(--primary-text)',
                               fontSize: '0.7188rem',
                               fontWeight: 600,
                               cursor: 'pointer',
@@ -2012,14 +2032,14 @@ export function RemindersPage() {
                         padding: '0.75rem',
                         textAlign: 'center',
                         borderRight: idx === 6 ? 'none' : '1px solid var(--border)',
-                        backgroundColor: isToday ? 'rgba(59, 130, 246, 0.08)' : isPast ? 'rgba(0,0,0,0.02)' : 'transparent',
+                        backgroundColor: isToday ? 'rgba(37, 99, 235, 0.08)' : isPast ? 'rgba(0,0,0,0.02)' : 'transparent',
                         opacity: isPast ? 0.7 : 1,
                         cursor: !isPast && canCreate ? 'pointer' : 'default',
                       }}
                       title={!isPast && canCreate ? t('reminders.calendar.clickToCreate', { defaultValue: 'Click to create reminder for this date' }) : undefined}
                     >
                       <div style={{ fontSize: '0.7188rem', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>{dayName}</div>
-                      <div style={{ fontSize: '1.25rem', fontWeight: 700, color: isToday ? 'var(--primary, #3B82F6)' : 'var(--text-primary)', marginTop: '2px' }}>{wDate.getDate()}</div>
+                      <div style={{ fontSize: '1.25rem', fontWeight: 700, color: isToday ? 'var(--primary-text)' : 'var(--text-primary)', marginTop: '2px' }}>{wDate.getDate()}</div>
                       {!isPast && canCreate && (
                         <span
                           style={{
@@ -2031,8 +2051,8 @@ export function RemindersPage() {
                             borderRadius: '10px',
                             fontSize: '0.6875rem',
                             fontWeight: 600,
-                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                            color: 'var(--primary, #3B82F6)',
+                            backgroundColor: 'var(--primary-light)',
+                            color: 'var(--primary-text)',
                           }}
                         >
                           <Plus size={11} /> {t('common.add', { defaultValue: 'Add' })}
@@ -2072,7 +2092,7 @@ export function RemindersPage() {
                       {dayReminders.length === 0 ? (
                         <div style={{ padding: '2rem 0.5rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.75rem' }}>
                           {!isPast && canCreate ? (
-                            <span style={{ color: 'var(--primary, #3B82F6)', fontWeight: 500, fontSize: '0.75rem' }}>
+                            <span style={{ color: 'var(--primary-text)', fontWeight: 500, fontSize: '0.75rem' }}>
                               + {t('reminders.calendar.clickToAdd', { defaultValue: 'Click to add' })}
                             </span>
                           ) : (
@@ -2136,7 +2156,7 @@ export function RemindersPage() {
                     {/* Day View Top Header & Action Row */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', borderBottom: '1px solid var(--border)', paddingBottom: '1rem' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                        <div style={{ width: '42px', height: '42px', borderRadius: '10px', backgroundColor: dateKey === todayKeyStr ? 'var(--primary, #3B82F6)' : 'var(--bg-muted)', color: dateKey === todayKeyStr ? '#FFFFFF' : 'var(--text-primary)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '1rem' }}>
+                        <div style={{ width: '42px', height: '42px', borderRadius: '10px', backgroundColor: dateKey === todayKeyStr ? 'var(--primary)' : 'var(--bg-muted)', color: dateKey === todayKeyStr ? '#FFFFFF' : 'var(--text-primary)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '1rem' }}>
                           {currentDate.getDate()}
                         </div>
                         <div>
@@ -2303,7 +2323,7 @@ export function RemindersPage() {
           <div className="modal" style={{ maxWidth: '680px', display: 'flex', flexDirection: 'column', maxHeight: '90vh' }}>
             <div className="modal__header">
               <h3 className="modal__title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Eye size={20} style={{ color: 'var(--primary, #3B82F6)' }} />
+                <Eye size={20} style={{ color: 'var(--primary-text)' }} />
                 {t('reminders.viewReminder', { defaultValue: 'Reminder Details' })}
               </h3>
               <button className="modal__close" onClick={() => setShowViewModal(false)}>
@@ -2369,7 +2389,7 @@ export function RemindersPage() {
                     <div style={{ marginTop: '0.625rem', paddingTop: '0.625rem', borderTop: '1px dashed var(--border)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '4px', fontWeight: 500 }}>
                         <span>{t('reminders.occurrenceProgress', { defaultValue: 'Occurrence Progress' })}</span>
-                        <strong style={{ color: viewingCompletedCount >= viewingReminder.endAfterOccurrences ? '#059669' : 'var(--primary, #3B82F6)' }}>
+                        <strong style={{ color: viewingCompletedCount >= viewingReminder.endAfterOccurrences ? '#059669' : 'var(--primary-text)' }}>
                           {viewingCompletedCount} / {viewingReminder.endAfterOccurrences} {t('common.done', { defaultValue: 'done' })}
                         </strong>
                       </div>
@@ -2378,7 +2398,7 @@ export function RemindersPage() {
                           style={{
                             width: `${Math.min(100, Math.round((viewingCompletedCount / viewingReminder.endAfterOccurrences) * 100))}%`,
                             height: '100%',
-                            backgroundColor: viewingCompletedCount >= viewingReminder.endAfterOccurrences ? '#10B981' : 'var(--primary, #3B82F6)',
+                            backgroundColor: viewingCompletedCount >= viewingReminder.endAfterOccurrences ? '#10B981' : 'var(--primary)',
                             borderRadius: '4px',
                             transition: 'width 0.3s ease',
                           }}
@@ -2444,14 +2464,14 @@ export function RemindersPage() {
                         style={{
                           padding: '0.625rem 0.875rem',
                           borderRadius: '8px',
-                          backgroundColor: 'rgba(59, 130, 246, 0.08)',
-                          border: '1px solid rgba(59, 130, 246, 0.2)',
+                          backgroundColor: 'rgba(37, 99, 235, 0.08)',
+                          border: '1px solid rgba(37, 99, 235, 0.22)',
                           display: 'flex',
                           alignItems: 'center',
                           gap: '0.625rem',
                         }}
                       >
-                        <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: 'var(--primary, #3B82F6)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.8125rem' }}>
+                        <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: 'var(--primary)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.8125rem' }}>
                           {a.user.firstName[0]}
                         </div>
                         <div>
@@ -2512,13 +2532,13 @@ export function RemindersPage() {
                             padding: '0.5rem 0.75rem',
                             borderRadius: '6px',
                             backgroundColor: isCurrent
-                              ? 'rgba(59, 130, 246, 0.08)'
+                              ? 'rgba(37, 99, 235, 0.08)'
                               : isDone
                                 ? 'rgba(16, 185, 129, 0.06)'
                                 : 'var(--bg-surface)',
                             border: `1px solid ${
                               isCurrent
-                                ? 'rgba(59, 130, 246, 0.3)'
+                                ? 'rgba(37, 99, 235, 0.3)'
                                 : isDone
                                   ? 'rgba(16, 185, 129, 0.25)'
                                   : 'var(--border)'
@@ -2543,7 +2563,7 @@ export function RemindersPage() {
                                 backgroundColor: isDone
                                   ? '#10B981'
                                   : isCurrent
-                                    ? 'var(--primary, #3B82F6)'
+                                    ? 'var(--primary)'
                                     : 'var(--bg-muted)',
                                 color: isDone || isCurrent ? '#FFFFFF' : 'var(--text-secondary)',
                                 border: isDone || isCurrent ? 'none' : '1px solid var(--border)',
@@ -2595,9 +2615,9 @@ export function RemindersPage() {
                                   borderRadius: '12px',
                                   fontSize: '0.6875rem',
                                   fontWeight: 600,
-                                  backgroundColor: 'rgba(59, 130, 246, 0.15)',
-                                  color: 'var(--primary, #3B82F6)',
-                                  border: '1px solid rgba(59, 130, 246, 0.35)',
+                                  backgroundColor: 'var(--primary-light)',
+                                  color: 'var(--primary-text)',
+                                  border: '1px solid rgba(37, 99, 235, 0.3)',
                                 }}
                               >
                                 <Clock size={12} />

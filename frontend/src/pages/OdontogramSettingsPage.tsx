@@ -387,7 +387,7 @@ export function OdontogramSettingsPage() {
   }, [filteredDiagnostics, diagnosticPage]);
 
   return (
-    <div className="fade-in" style={{ paddingBottom: '2.5rem' }}>
+    <div className="admins-page animate-fade-in">
       {/* Page Header */}
       <div className="page-header">
         <div>
@@ -426,15 +426,10 @@ export function OdontogramSettingsPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <Building2 size={16} style={{ color: 'var(--text-muted)' }} />
               <select
-                className="form-input"
+                className="wo-select"
                 value={selectedBranch}
                 onChange={(e) => setSelectedBranch(e.target.value)}
-                style={{
-                  minWidth: '180px',
-                  padding: '0.45rem 0.75rem',
-                  fontSize: '0.8125rem',
-                  fontWeight: 500,
-                }}
+                style={{ minWidth: '180px' }}
               >
                 <option value="ALL">{t('odontogramSettings.allBranches', { defaultValue: 'All Branches' })}</option>
                 {branches.map((b) => (
@@ -455,36 +450,25 @@ export function OdontogramSettingsPage() {
             display: 'flex',
             alignItems: 'center',
             gap: '0.75rem',
-            backgroundColor: 'rgba(59, 130, 246, 0.08)',
-            border: '1px solid rgba(59, 130, 246, 0.25)',
+            backgroundColor: 'var(--primary-light)',
+            border: '1px solid rgba(37, 99, 235, 0.22)',
             borderRadius: 'var(--radius-md)',
             padding: '0.75rem 1rem',
-            marginBottom: '1.5rem',
             color: 'var(--text-primary)',
             fontSize: '0.8438rem',
           }}
         >
-          <Info size={18} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
+          <Info size={18} style={{ color: 'var(--primary-text)', flexShrink: 0 }} />
           <span>{t('odontogramSettings.treatmentsTab.ownerOnlyDelete')}</span>
         </div>
       )}
 
       {/* Tabs Navigation */}
-      <div
-        style={{
-          display: 'flex',
-          gap: '0.5rem',
-          borderBottom: '1px solid var(--border)',
-          paddingBottom: '0.75rem',
-          marginBottom: '1.5rem',
-          overflowX: 'auto',
-        }}
-      >
+      <div className="ui-tabs-track" role="tablist" style={{ marginBottom: '0.25rem', alignSelf: 'flex-start' }}>
         <button
           type="button"
-          className={`btn ${activeTab === 'DEFAULT' ? 'btn--primary' : 'btn--ghost'}`}
+          className={`ui-tab-btn ${activeTab === 'DEFAULT' ? 'ui-tab-btn--active' : ''}`}
           onClick={() => setActiveTab('DEFAULT')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}
         >
           <ToothIcon size={16} />
           <span>{t('odontogramSettings.tabs.default')}</span>
@@ -492,44 +476,24 @@ export function OdontogramSettingsPage() {
 
         <button
           type="button"
-          className={`btn ${activeTab === 'TREATMENTS' ? 'btn--primary' : 'btn--ghost'}`}
+          className={`ui-tab-btn ${activeTab === 'TREATMENTS' ? 'ui-tab-btn--active' : ''}`}
           onClick={() => setActiveTab('TREATMENTS')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}
         >
           <Layers size={16} />
           <span>{t('odontogramSettings.tabs.treatments')}</span>
-          <span
-            style={{
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              padding: '2px 7px',
-              borderRadius: '100px',
-              backgroundColor: activeTab === 'TREATMENTS' ? 'rgba(255, 255, 255, 0.25)' : 'var(--bg-overlay)',
-              color: activeTab === 'TREATMENTS' ? '#fff' : 'var(--text-muted)',
-            }}
-          >
+          <span className={`ui-tab-count ${activeTab === 'TREATMENTS' ? 'ui-tab-count--blue' : 'ui-tab-count--neutral'}`}>
             {treatments.length}
           </span>
         </button>
 
         <button
           type="button"
-          className={`btn ${activeTab === 'DIAGNOSTICS' ? 'btn--primary' : 'btn--ghost'}`}
+          className={`ui-tab-btn ${activeTab === 'DIAGNOSTICS' ? 'ui-tab-btn--active' : ''}`}
           onClick={() => setActiveTab('DIAGNOSTICS')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}
         >
           <Activity size={16} />
           <span>{t('odontogramSettings.tabs.diagnostics')}</span>
-          <span
-            style={{
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              padding: '2px 7px',
-              borderRadius: '100px',
-              backgroundColor: activeTab === 'DIAGNOSTICS' ? 'rgba(255, 255, 255, 0.25)' : 'var(--bg-overlay)',
-              color: activeTab === 'DIAGNOSTICS' ? '#fff' : 'var(--text-muted)',
-            }}
-          >
+          <span className={`ui-tab-count ${activeTab === 'DIAGNOSTICS' ? 'ui-tab-count--blue' : 'ui-tab-count--neutral'}`}>
             {diagnostics.length}
           </span>
         </button>
@@ -537,7 +501,7 @@ export function OdontogramSettingsPage() {
 
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '4rem' }}>
-          <Loader2 size={36} className="spinner" style={{ color: 'var(--accent-primary)' }} />
+          <Loader2 size={36} className="spinner" style={{ color: 'var(--primary)' }} />
         </div>
       ) : (
         <>
@@ -566,13 +530,13 @@ export function OdontogramSettingsPage() {
                 <div
                   onClick={() => canAddEdit && setDefaultTeethModel('ADULT')}
                   style={{
-                    border: `2px solid ${defaultTeethModel === 'ADULT' ? 'var(--accent-primary)' : 'var(--border)'}`,
+                    border: `2px solid ${defaultTeethModel === 'ADULT' ? 'var(--primary)' : 'var(--border)'}`,
                     borderRadius: 'var(--radius-lg)',
                     padding: '1.5rem',
-                    backgroundColor: defaultTeethModel === 'ADULT' ? 'rgba(59, 130, 246, 0.05)' : 'var(--bg-surface)',
+                    backgroundColor: defaultTeethModel === 'ADULT' ? 'var(--primary-light)' : 'var(--bg-surface)',
                     cursor: canAddEdit ? 'pointer' : 'default',
                     transition: 'all 0.2s ease',
-                    boxShadow: defaultTeethModel === 'ADULT' ? '0 4px 16px rgba(59, 130, 246, 0.12)' : 'none',
+                    boxShadow: defaultTeethModel === 'ADULT' ? '0 4px 16px var(--primary-glow)' : 'none',
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
@@ -580,7 +544,7 @@ export function OdontogramSettingsPage() {
                 >
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem' }}>
-                      <div style={{ width: '42px', height: '42px', borderRadius: 'var(--radius-md)', backgroundColor: 'rgba(59, 130, 246, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-primary)' }}>
+                      <div style={{ width: '42px', height: '42px', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--primary-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-text)' }}>
                         <ToothIcon size={24} />
                       </div>
                       {defaultTeethModel === 'ADULT' && (
@@ -611,13 +575,13 @@ export function OdontogramSettingsPage() {
                 <div
                   onClick={() => canAddEdit && setDefaultTeethModel('CHILD')}
                   style={{
-                    border: `2px solid ${defaultTeethModel === 'CHILD' ? 'var(--accent-primary)' : 'var(--border)'}`,
+                    border: `2px solid ${defaultTeethModel === 'CHILD' ? 'var(--primary)' : 'var(--border)'}`,
                     borderRadius: 'var(--radius-lg)',
                     padding: '1.5rem',
-                    backgroundColor: defaultTeethModel === 'CHILD' ? 'rgba(59, 130, 246, 0.05)' : 'var(--bg-surface)',
+                    backgroundColor: defaultTeethModel === 'CHILD' ? 'var(--primary-light)' : 'var(--bg-surface)',
                     cursor: canAddEdit ? 'pointer' : 'default',
                     transition: 'all 0.2s ease',
-                    boxShadow: defaultTeethModel === 'CHILD' ? '0 4px 16px rgba(59, 130, 246, 0.12)' : 'none',
+                    boxShadow: defaultTeethModel === 'CHILD' ? '0 4px 16px var(--primary-glow)' : 'none',
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
@@ -683,40 +647,41 @@ export function OdontogramSettingsPage() {
           {/* TAB 2: ODONTOGRAM TREATMENT                       */}
           {/* ═════════════════════════════════════════════════ */}
           {activeTab === 'TREATMENTS' && (
-            <div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
               {/* Search and Action Bar */}
-              <div className="table-toolbar">
-                <div className="search-input-wrap">
-                  <Search size={16} className="search-input__icon" />
-                  <input
-                    type="text"
-                    className="form-input search-input"
-                    placeholder={t('odontogramSettings.treatmentsTab.searchPlaceholder')}
-                    value={treatmentSearch}
-                    onChange={(e) => setTreatmentSearch(e.target.value)}
-                  />
-                  {treatmentSearch && (
-                    <button
-                      type="button"
-                      className="search-input__clear"
-                      onClick={() => setTreatmentSearch('')}
-                    >
-                      <X size={14} />
-                    </button>
-                  )}
-                </div>
+              <div className="wo-toolbar-panel">
+                <div className="wo-toolbar__top">
+                  <div className="wo-search-box" style={{ flex: 1, minWidth: '220px' }}>
+                    <Search size={15} className="wo-search-box__icon" />
+                    <input
+                      type="text"
+                      className="wo-search-box__input"
+                      placeholder={t('odontogramSettings.treatmentsTab.searchPlaceholder')}
+                      value={treatmentSearch}
+                      onChange={(e) => setTreatmentSearch(e.target.value)}
+                    />
+                    {treatmentSearch && (
+                      <button
+                        type="button"
+                        className="wo-search-box__clear"
+                        onClick={() => setTreatmentSearch('')}
+                      >
+                        <X size={13} />
+                      </button>
+                    )}
+                  </div>
 
-                <div style={{ marginLeft: 'auto' }}>
                   {canAddEdit && (
-                    <button
-                      type="button"
-                      className="btn btn--primary"
-                      onClick={openCreateTreatment}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}
-                    >
-                      <Plus size={16} />
-                      <span>{t('odontogramSettings.treatmentsTab.addTreatment')}</span>
-                    </button>
+                    <div className="wo-toolbar__top-right">
+                      <button
+                        type="button"
+                        className="btn btn--primary"
+                        onClick={openCreateTreatment}
+                      >
+                        <Plus size={16} />
+                        <span>{t('odontogramSettings.treatmentsTab.addTreatment')}</span>
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -862,40 +827,41 @@ export function OdontogramSettingsPage() {
           {/* TAB 3: ODONTOGRAM DIAGNOSTICS                     */}
           {/* ═════════════════════════════════════════════════ */}
           {activeTab === 'DIAGNOSTICS' && (
-            <div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
               {/* Search and Action Bar */}
-              <div className="table-toolbar">
-                <div className="search-input-wrap">
-                  <Search size={16} className="search-input__icon" />
-                  <input
-                    type="text"
-                    className="form-input search-input"
-                    placeholder={t('odontogramSettings.diagnosticsTab.searchPlaceholder')}
-                    value={diagnosticSearch}
-                    onChange={(e) => setDiagnosticSearch(e.target.value)}
-                  />
-                  {diagnosticSearch && (
-                    <button
-                      type="button"
-                      className="search-input__clear"
-                      onClick={() => setDiagnosticSearch('')}
-                    >
-                      <X size={14} />
-                    </button>
-                  )}
-                </div>
+              <div className="wo-toolbar-panel">
+                <div className="wo-toolbar__top">
+                  <div className="wo-search-box" style={{ flex: 1, minWidth: '220px' }}>
+                    <Search size={15} className="wo-search-box__icon" />
+                    <input
+                      type="text"
+                      className="wo-search-box__input"
+                      placeholder={t('odontogramSettings.diagnosticsTab.searchPlaceholder')}
+                      value={diagnosticSearch}
+                      onChange={(e) => setDiagnosticSearch(e.target.value)}
+                    />
+                    {diagnosticSearch && (
+                      <button
+                        type="button"
+                        className="wo-search-box__clear"
+                        onClick={() => setDiagnosticSearch('')}
+                      >
+                        <X size={13} />
+                      </button>
+                    )}
+                  </div>
 
-                <div style={{ marginLeft: 'auto' }}>
                   {canAddEdit && (
-                    <button
-                      type="button"
-                      className="btn btn--primary"
-                      onClick={openCreateDiagnostic}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}
-                    >
-                      <Plus size={16} />
-                      <span>{t('odontogramSettings.diagnosticsTab.addDiagnostic')}</span>
-                    </button>
+                    <div className="wo-toolbar__top-right">
+                      <button
+                        type="button"
+                        className="btn btn--primary"
+                        onClick={openCreateDiagnostic}
+                      >
+                        <Plus size={16} />
+                        <span>{t('odontogramSettings.diagnosticsTab.addDiagnostic')}</span>
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -1246,7 +1212,7 @@ export function OdontogramSettingsPage() {
                     alignItems: 'flex-start',
                     gap: '0.875rem',
                     padding: '0.875rem 1rem',
-                    backgroundColor: treatmentForm.appliesToWholeTooth ? 'rgba(59, 130, 246, 0.05)' : 'var(--bg-overlay)',
+                    backgroundColor: treatmentForm.appliesToWholeTooth ? 'rgba(37, 99, 235, 0.06)' : 'var(--bg-overlay)',
                     border: `1.5px solid ${treatmentForm.appliesToWholeTooth ? 'var(--accent-primary)' : 'var(--border)'}`,
                     borderRadius: 'var(--radius-md)',
                     cursor: 'pointer',
@@ -1512,7 +1478,7 @@ export function OdontogramSettingsPage() {
                     alignItems: 'flex-start',
                     gap: '0.875rem',
                     padding: '0.875rem 1rem',
-                    backgroundColor: diagnosticForm.appliesToWholeTooth ? 'rgba(59, 130, 246, 0.05)' : 'var(--bg-overlay)',
+                    backgroundColor: diagnosticForm.appliesToWholeTooth ? 'rgba(37, 99, 235, 0.06)' : 'var(--bg-overlay)',
                     border: `1.5px solid ${diagnosticForm.appliesToWholeTooth ? 'var(--accent-primary)' : 'var(--border)'}`,
                     borderRadius: 'var(--radius-md)',
                     cursor: 'pointer',

@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   PlusCircle,
   Calendar,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
@@ -250,28 +251,53 @@ export function RequestedWorkOrdersPage() {
         </button>
       </div>
 
-      {/* Search Filter */}
-      <div className="table-toolbar" style={{ gap: '1rem' }}>
-        <div className="search-input-wrap">
-          <Search size={16} className="search-input__icon" />
-          <input
-            id="input-wo-search"
-            type="text"
-            className="form-input search-input"
-            placeholder={t('workOrders.searchPlaceholder', { defaultValue: 'Search by folio, patient, doctor...' })}
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setCurrentPage(0);
-            }}
-          />
+      {/* Search Filter (Aligned with Reference WO Filter Design) */}
+      <section className="wo-toolbar-panel">
+        <div className="wo-toolbar__top">
+          <div className="wo-search-box">
+            <Search size={15} className="wo-search-box__icon" />
+            <input
+              id="input-wo-search"
+              type="text"
+              className="wo-search-box__input"
+              placeholder={t('workOrders.searchPlaceholder', { defaultValue: 'Search by folio, patient, doctor...' })}
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(0);
+              }}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                className="wo-search-box__clear"
+                onClick={() => {
+                  setSearchQuery('');
+                  setCurrentPage(0);
+                }}
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
           {searchQuery && (
-            <button className="search-input__clear" onClick={() => setSearchQuery('')}>
-              <X size={14} />
-            </button>
+            <div className="wo-toolbar__top-right">
+              <button
+                type="button"
+                className="wo-reset-btn"
+                onClick={() => {
+                  setSearchQuery('');
+                  setCurrentPage(0);
+                }}
+              >
+                <RotateCcw size={13} />
+                <span>{t('workOrders.resetFilters', { defaultValue: 'Reset' })}</span>
+              </button>
+            </div>
           )}
         </div>
-      </div>
+      </section>
 
       {/* Grid / Table Listing */}
       {loading ? (

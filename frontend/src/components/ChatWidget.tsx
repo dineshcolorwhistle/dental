@@ -39,7 +39,7 @@ function roleColor(role: string): string {
     case 'OWNER':
       return '#8B5CF6';
     case 'ADMIN':
-      return '#3B82F6';
+      return '#2563EB';
     case 'TECHNICIAN':
       return '#10B981';
     default:

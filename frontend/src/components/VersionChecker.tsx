@@ -96,10 +96,10 @@ export function VersionChecker() {
         alignItems: 'center',
         gap: '12px',
         padding: '12px 18px',
-        backgroundColor: 'var(--bg-surface, #ffffff)',
-        color: 'var(--text-primary, #111827)',
+        backgroundColor: 'var(--bg-surface)',
+        color: 'var(--text-primary)',
         borderRadius: '12px',
-        border: '1px solid var(--accent-primary, #3b82f6)',
+        border: '1px solid var(--primary)',
         boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.1)',
         animation: 'fadeInUp 0.3s ease-out forwards',
         maxWidth: '420px',
@@ -113,8 +113,8 @@ export function VersionChecker() {
           width: '36px',
           height: '36px',
           borderRadius: '50%',
-          backgroundColor: 'rgba(59, 130, 246, 0.1)',
-          color: 'var(--accent-primary, #3b82f6)',
+          backgroundColor: 'var(--primary-light)',
+          color: 'var(--primary-text)',
           flexShrink: 0,
         }}
       >
@@ -125,7 +125,7 @@ export function VersionChecker() {
         <div style={{ fontWeight: 600, fontSize: '0.875rem', lineHeight: '1.2' }}>
           {t('common.updateAvailableTitle', { defaultValue: 'Update Available' })}
         </div>
-        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #6b7280)', marginTop: '2px' }}>
+        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
           {t('common.updateAvailableDesc', { defaultValue: 'A new version of DentalLab is ready.' })}
         </div>
       </div>
@@ -133,21 +133,9 @@ export function VersionChecker() {
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
         <button
           type="button"
+          className="btn btn--primary btn--sm"
           onClick={handleReload}
           disabled={isReloading}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '6px 12px',
-            backgroundColor: 'var(--accent-primary, #3b82f6)',
-            color: '#ffffff',
-            border: 'none',
-            borderRadius: '8px',
-            fontSize: '0.8125rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
         >
           <RefreshCw size={14} className={isReloading ? 'spinner' : ''} />
           <span>{t('common.refresh', { defaultValue: 'Refresh' })}</span>

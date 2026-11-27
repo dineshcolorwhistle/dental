@@ -16,6 +16,7 @@ import {
   History,
   Clock,
   User as UserIcon,
+  RotateCcw,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -592,64 +593,81 @@ export function InventoryPage() {
   };
 
   return (
-    <div className="admins-page">
+    <div className="admins-page animate-fade-in">
       {/* Page Header */}
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <h1 style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--text-primary)' }}>{t('inventory.title')}</h1>
-          <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>{t('inventory.description')}</p>
+      <div className="page-header">
+        <div className="page-header__left">
+          <h1 className="page-header__title">{t('inventory.title')}</h1>
+          <p className="page-header__subtitle">{t('inventory.description')}</p>
         </div>
 
-        <div className="tab-navigation" style={{ display: 'flex', gap: '0.5rem', backgroundColor: 'var(--bg-light)', padding: '0.25rem', borderRadius: '8px' }}>
+        {canCreate && activeTab === 'ITEMS' && (
           <button
-            className={`btn ${activeTab === 'ITEMS' ? 'btn--primary' : 'btn--ghost'}`}
-            onClick={() => setActiveTab('ITEMS')}
-            style={{ padding: '0.5rem 1rem', borderRadius: '6px' }}
+            type="button"
+            className="btn btn--primary"
+            onClick={handleOpenCreateModal}
           >
-            <Package size={16} style={{ marginRight: '0.5rem' }} />
-            {t('inventory.tabs.items')}
+            <Plus size={18} />
+            <span>{t('inventory.buttons.addItem')}</span>
           </button>
+        )}
+
+        {canCreate && activeTab === 'CATEGORIES' && (
           <button
-            className={`btn ${activeTab === 'CATEGORIES' ? 'btn--primary' : 'btn--ghost'}`}
-            onClick={() => setActiveTab('CATEGORIES')}
-            style={{ padding: '0.5rem 1rem', borderRadius: '6px' }}
+            type="button"
+            className="btn btn--primary"
+            onClick={handleOpenCategoryCreateModal}
           >
-            <Layers size={16} style={{ marginRight: '0.5rem' }} />
-            {t('inventory.tabs.categories')}
+            <Plus size={18} />
+            <span>{t('inventory.buttons.addCategory')}</span>
           </button>
-          <button
-            className={`btn ${activeTab === 'AUDIT_LOG' ? 'btn--primary' : 'btn--ghost'}`}
-            onClick={() => {
-              setActiveTab('AUDIT_LOG');
-              setAuditPage(0);
-            }}
-            style={{ padding: '0.5rem 1rem', borderRadius: '6px' }}
-          >
-            <History size={16} style={{ marginRight: '0.5rem' }} />
-            {t('inventory.tabs.auditLog', { defaultValue: 'Audit Log' })}
-          </button>
-        </div>
-      </header>
+        )}
+      </div>
+
+      {/* Main Navigation Tabs */}
+      <div className="ui-tabs-track" role="tablist" style={{ marginBottom: '0.25rem', alignSelf: 'flex-start' }}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'ITEMS'}
+          className={`ui-tab-btn ${activeTab === 'ITEMS' ? 'ui-tab-btn--active' : ''}`}
+          onClick={() => setActiveTab('ITEMS')}
+        >
+          <Package size={15} style={{ color: activeTab === 'ITEMS' ? 'var(--primary-text)' : 'currentColor' }} />
+          <span>{t('inventory.tabs.items')}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'CATEGORIES'}
+          className={`ui-tab-btn ${activeTab === 'CATEGORIES' ? 'ui-tab-btn--active' : ''}`}
+          onClick={() => setActiveTab('CATEGORIES')}
+        >
+          <Layers size={15} style={{ color: activeTab === 'CATEGORIES' ? 'var(--primary-text)' : 'currentColor' }} />
+          <span>{t('inventory.tabs.categories')}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'AUDIT_LOG'}
+          className={`ui-tab-btn ${activeTab === 'AUDIT_LOG' ? 'ui-tab-btn--active' : ''}`}
+          onClick={() => {
+            setActiveTab('AUDIT_LOG');
+            setAuditPage(0);
+          }}
+        >
+          <History size={15} style={{ color: activeTab === 'AUDIT_LOG' ? 'var(--primary-text)' : 'currentColor' }} />
+          <span>{t('inventory.tabs.auditLog', { defaultValue: 'Audit Log' })}</span>
+        </button>
+      </div>
 
       {activeTab === 'ITEMS' && (
         <>
-          {canCreate && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
-              <button
-                className="btn btn--primary"
-                onClick={handleOpenCreateModal}
-              >
-                <Plus size={18} />
-                <span>{t('inventory.buttons.addItem')}</span>
-              </button>
-            </div>
-          )}
-
           {/* Stats */}
           <div className="tenants-page__stats">
             <div className="stat-card">
               <div className="stat-card__icon stat-card__icon--primary">
-                <Package size={24} style={{ color: 'var(--accent-primary)' }} />
+                <Package size={24} />
               </div>
               <div className="stat-card__content">
                 <span className="stat-card__value">{metrics.total}</span>
@@ -676,104 +694,124 @@ export function InventoryPage() {
             </div>
           </div>
 
-          {/* Filters Toolbar */}
-          <div className="table-toolbar" style={{ gap: '1rem', marginBottom: '1.5rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center' }}>
-            <div className="search-input-wrap" style={{ flexGrow: 1, minWidth: '250px' }}>
-              <Search size={16} className="search-input__icon" />
-              <input
-                type="text"
-                className="form-input search-input"
-                placeholder={t('common.search')}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                style={{ width: '100%' }}
-              />
-              {searchQuery && (
-                <button className="search-input__clear" onClick={() => setSearchQuery('')}>
-                  <X size={14} />
-                </button>
-              )}
+          {/* Filters Toolbar (Aligned with Reference WO Filter Design) */}
+          <section className="wo-toolbar-panel">
+            <div className="wo-toolbar__top">
+              <div className="wo-search-box">
+                <Search size={15} className="wo-search-box__icon" />
+                <input
+                  type="text"
+                  className="wo-search-box__input"
+                  placeholder={t('common.search')}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                {searchQuery && (
+                  <button type="button" className="wo-search-box__clear" onClick={() => setSearchQuery('')}>
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="table-toolbar__filters" style={{ flexGrow: 1, display: 'flex', gap: '0.75rem', justifyContent: 'flex-start', flexWrap: 'wrap', alignItems: 'center' }}>
-              {/* Branch Filter dropdown (Owners only) */}
-              {!isAdmin && branches.length > 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 500 }}>{t('common.branch')}:</span>
+            <div className="wo-toolbar__bottom">
+              <div className="wo-filters-row">
+                {/* Branch Filter dropdown (Owners only) */}
+                {!isAdmin && branches.length > 0 && (
+                  <div className="wo-filter-group">
+                    <span className="wo-filter-group__label">{t('common.branch')}:</span>
+                    <select
+                      className="wo-select"
+                      value={selectedBranchFilter}
+                      onChange={(e) => setSelectedBranchFilter(e.target.value)}
+                    >
+                      <option value="ALL">{t('common.all')}</option>
+                      {branches.map((b) => (
+                        <option key={b.id} value={b.id}>{b.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {/* Category Filter */}
+                <div className="wo-filter-group">
+                  <span className="wo-filter-group__label">{t('inventory.fields.category')}:</span>
                   <select
-                    className="form-input"
-                    value={selectedBranchFilter}
-                    onChange={(e) => setSelectedBranchFilter(e.target.value)}
+                    className="wo-select"
+                    value={selectedCategoryFilter}
+                    onChange={(e) => setSelectedCategoryFilter(e.target.value)}
                   >
                     <option value="ALL">{t('common.all')}</option>
-                    {branches.map((b) => (
-                      <option key={b.id} value={b.id}>{b.name}</option>
+                    {categories.map((cat) => (
+                      <option key={cat.id} value={cat.id}>{cat.name}</option>
                     ))}
                   </select>
                 </div>
-              )}
 
-              {/* Category Filter */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 500 }}>{t('inventory.fields.category')}:</span>
-                <select
-                  className="form-input"
-                  value={selectedCategoryFilter}
-                  onChange={(e) => setSelectedCategoryFilter(e.target.value)}
-                >
-                  <option value="ALL">{t('common.all')}</option>
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>{cat.name}</option>
-                  ))}
-                </select>
+                {/* Status Filter */}
+                <div className="wo-filter-group">
+                  <span className="wo-filter-group__label">{t('inventory.fields.status')}:</span>
+                  <select
+                    className="wo-select"
+                    value={selectedStatusFilter}
+                    onChange={(e) => setSelectedStatusFilter(e.target.value)}
+                  >
+                    <option value="ALL">{t('common.all')}</option>
+                    <option value="IN_STOCK">{t('enums.inventoryStatus.IN_STOCK')}</option>
+                    <option value="LOW_STOCK">{t('enums.inventoryStatus.LOW_STOCK')}</option>
+                    <option value="OUT_OF_STOCK">{t('enums.inventoryStatus.OUT_OF_STOCK')}</option>
+                    <option value="DISCONTINUED">{t('enums.inventoryStatus.DISCONTINUED')}</option>
+                  </select>
+                </div>
+
+                {(searchQuery || selectedBranchFilter !== 'ALL' || selectedCategoryFilter !== 'ALL' || selectedStatusFilter !== 'ALL') && (
+                  <button
+                    type="button"
+                    className="wo-reset-btn"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setSelectedBranchFilter('ALL');
+                      setSelectedCategoryFilter('ALL');
+                      setSelectedStatusFilter('ALL');
+                    }}
+                  >
+                    <RotateCcw size={13} />
+                    <span>{t('common.reset')}</span>
+                  </button>
+                )}
               </div>
-
-              {/* Status Filter */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 500 }}>{t('inventory.fields.status')}:</span>
-                <select
-                  className="form-input"
-                  value={selectedStatusFilter}
-                  onChange={(e) => setSelectedStatusFilter(e.target.value)}
-                >
-                  <option value="ALL">{t('common.all')}</option>
-                  <option value="IN_STOCK">{t('enums.inventoryStatus.IN_STOCK')}</option>
-                  <option value="LOW_STOCK">{t('enums.inventoryStatus.LOW_STOCK')}</option>
-                  <option value="OUT_OF_STOCK">{t('enums.inventoryStatus.OUT_OF_STOCK')}</option>
-                  <option value="DISCONTINUED">{t('enums.inventoryStatus.DISCONTINUED')}</option>
-                </select>
-              </div>
-
-              <button
-                type="button"
-                className="btn btn--secondary"
-                onClick={() => {
-                  setSearchQuery('');
-                  setSelectedBranchFilter('ALL');
-                  setSelectedCategoryFilter('ALL');
-                  setSelectedStatusFilter('ALL');
-                }}
-                style={{ padding: '0.5rem 1rem' }}
-              >
-                {t('common.reset')}
-              </button>
             </div>
-          </div>
+          </section>
 
           {/* Table */}
-          <div className="data-table-wrap">
-            {loading ? (
-              <div className="loading-state" style={{ display: 'flex', justifyContent: 'center', padding: '3rem' }}>
-                <Loader2 size={36} className="spinner" />
+          {loading ? (
+            <div className="table-loading">
+              <Loader2 size={32} className="spinner" />
+              <span>{t('common.loading')}</span>
+            </div>
+          ) : filteredItems.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-state__icon">
+                <Package size={48} />
               </div>
-            ) : filteredItems.length === 0 ? (
-              <div className="empty-state" style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
-                <Package size={48} style={{ margin: '0 auto 1rem', opacity: 0.5 }} />
-                <p>{t('inventory.messages.noItems')}</p>
-              </div>
-            ) : (
-              <>
-                <table className="data-table">
+              <h3 className="empty-state__title">
+                {t('inventory.messages.noItems')}
+              </h3>
+              <p className="empty-state__text">
+                {items.length === 0
+                  ? t('inventory.description')
+                  : t('processesPage.adjustFilters', { defaultValue: 'Try adjusting your search or filter criteria.' })}
+              </p>
+              {items.length === 0 && canCreate && (
+                <button className="btn btn--primary" onClick={handleOpenCreateModal}>
+                  <Plus size={18} />
+                  <span>{t('inventory.buttons.addItem')}</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="data-table-wrap">
+              <table className="data-table">
                   <thead>
                     <tr>
                       <th>{t('inventory.fields.name')}</th>
@@ -869,288 +907,311 @@ export function InventoryPage() {
                     })}
                   </tbody>
                 </table>
-                  <Pagination
-                    currentPage={currentPage}
-                    totalItems={filteredItems.length}
-                    pageSize={PAGE_SIZE}
-                    onPageChange={setCurrentPage}
-                  />
-              </>
-            )}
-          </div>
+              <Pagination
+                currentPage={currentPage}
+                totalItems={filteredItems.length}
+                pageSize={PAGE_SIZE}
+                onPageChange={setCurrentPage}
+              />
+            </div>
+          )}
         </>
       )}
 
       {activeTab === 'CATEGORIES' && (
         /* Categories Tab */
-        <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
-          {/* Add Category Button */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
-            {canCreate && (
-              <button
-                className="btn btn--primary"
-                onClick={handleOpenCategoryCreateModal}
-              >
-                <Plus size={18} />
-                <span>{t('inventory.buttons.addCategory')}</span>
-              </button>
-            )}
-          </div>
-
-          {/* Category Toolbar */}
-          <div className="table-toolbar" style={{ gap: '1rem', marginBottom: '1.5rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center' }}>
-            <div className="search-input-wrap" style={{ flexGrow: 1, minWidth: '250px' }}>
-              <Search size={16} className="search-input__icon" />
-              <input
-                type="text"
-                className="form-input search-input"
-                placeholder={t('common.search')}
-                value={categorySearchQuery}
-                onChange={(e) => setCategorySearchQuery(e.target.value)}
-                style={{ width: '100%' }}
-              />
-              {categorySearchQuery && (
-                <button className="search-input__clear" onClick={() => setCategorySearchQuery('')}>
-                  <X size={14} />
-                </button>
-              )}
+        <>
+          {/* Category Toolbar (Aligned with Reference WO Filter Design) */}
+          <section className="wo-toolbar-panel">
+            <div className="wo-toolbar__top">
+              <div className="wo-search-box">
+                <Search size={15} className="wo-search-box__icon" />
+                <input
+                  type="text"
+                  className="wo-search-box__input"
+                  placeholder={t('common.search')}
+                  value={categorySearchQuery}
+                  onChange={(e) => setCategorySearchQuery(e.target.value)}
+                />
+                {categorySearchQuery && (
+                  <button type="button" className="wo-search-box__clear" onClick={() => setCategorySearchQuery('')}>
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="table-toolbar__filters" style={{ flexGrow: 1, display: 'flex', gap: '0.75rem', justifyContent: 'flex-start', flexWrap: 'wrap', alignItems: 'center' }}>
-              {/* Product Type Filter */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 500 }}>{t('inventory.fields.productType')}:</span>
-                <select
-                  className="form-input"
-                  value={selectedCategoryProductTypeFilter}
-                  onChange={(e) => setSelectedCategoryProductTypeFilter(e.target.value)}
-                >
-                  <option value="ALL">{t('common.all')}</option>
-                  <option value="for_use">{t('enums.productType.for_use')}</option>
-                  <option value="for_sale">{t('enums.productType.for_sale')}</option>
-                </select>
-              </div>
+            <div className="wo-toolbar__bottom">
+              <div className="wo-filters-row">
+                {/* Product Type Filter */}
+                <div className="wo-filter-group">
+                  <span className="wo-filter-group__label">{t('inventory.fields.productType')}:</span>
+                  <select
+                    className="wo-select"
+                    value={selectedCategoryProductTypeFilter}
+                    onChange={(e) => setSelectedCategoryProductTypeFilter(e.target.value)}
+                  >
+                    <option value="ALL">{t('common.all')}</option>
+                    <option value="for_use">{t('enums.productType.for_use')}</option>
+                    <option value="for_sale">{t('enums.productType.for_sale')}</option>
+                  </select>
+                </div>
 
-              {/* Status Filter */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 500 }}>{t('inventory.fields.categoryStatus')}:</span>
-                <select
-                  className="form-input"
-                  value={selectedCategoryStatusFilter}
-                  onChange={(e) => setSelectedCategoryStatusFilter(e.target.value)}
-                >
-                  <option value="ALL">{t('common.all')}</option>
-                  <option value="active">{t('enums.categoryStatus.active')}</option>
-                  <option value="inactive">{t('enums.categoryStatus.inactive')}</option>
-                </select>
-              </div>
+                {/* Status Filter */}
+                <div className="wo-filter-group">
+                  <span className="wo-filter-group__label">{t('inventory.fields.categoryStatus')}:</span>
+                  <select
+                    className="wo-select"
+                    value={selectedCategoryStatusFilter}
+                    onChange={(e) => setSelectedCategoryStatusFilter(e.target.value)}
+                  >
+                    <option value="ALL">{t('common.all')}</option>
+                    <option value="active">{t('enums.categoryStatus.active')}</option>
+                    <option value="inactive">{t('enums.categoryStatus.inactive')}</option>
+                  </select>
+                </div>
 
-              <button
-                type="button"
-                className="btn btn--secondary"
-                onClick={() => {
-                  setCategorySearchQuery('');
-                  setSelectedCategoryStatusFilter('ALL');
-                  setSelectedCategoryProductTypeFilter('ALL');
-                }}
-                style={{ padding: '0.5rem 1rem' }}
-              >
-                {t('common.reset')}
-              </button>
+                {(categorySearchQuery || selectedCategoryStatusFilter !== 'ALL' || selectedCategoryProductTypeFilter !== 'ALL') && (
+                  <button
+                    type="button"
+                    className="wo-reset-btn"
+                    onClick={() => {
+                      setCategorySearchQuery('');
+                      setSelectedCategoryStatusFilter('ALL');
+                      setSelectedCategoryProductTypeFilter('ALL');
+                    }}
+                  >
+                    <RotateCcw size={13} />
+                    <span>{t('common.reset')}</span>
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
+          </section>
 
           {/* Categories List */}
           {loading ? (
-            <div className="loading-state" style={{ display: 'flex', justifyContent: 'center', padding: '2rem' }}>
-              <Loader2 size={24} className="spinner" />
+            <div className="table-loading">
+              <Loader2 size={32} className="spinner" />
+              <span>{t('common.loading')}</span>
             </div>
           ) : filteredCategories.length === 0 ? (
-            <div className="empty-state" style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
-              <Layers size={48} style={{ margin: '0 auto 1rem', opacity: 0.5 }} />
-              <p>{t('inventory.messages.noCategories')}</p>
+            <div className="empty-state">
+              <div className="empty-state__icon">
+                <Layers size={48} />
+              </div>
+              <h3 className="empty-state__title">
+                {t('inventory.messages.noCategories')}
+              </h3>
+              <p className="empty-state__text">
+                {categories.length === 0
+                  ? t('inventory.description')
+                  : t('processesPage.adjustFilters', { defaultValue: 'Try adjusting your search or filter criteria.' })}
+              </p>
+              {categories.length === 0 && canCreate && (
+                <button className="btn btn--primary" onClick={handleOpenCategoryCreateModal}>
+                  <Plus size={18} />
+                  <span>{t('inventory.buttons.addCategory')}</span>
+                </button>
+              )}
             </div>
           ) : (
-            <>
-              <div className="data-table-wrap" style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '12px', overflow: 'hidden' }}>
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>{t('inventory.fields.categoryName')}</th>
-                      <th>{t('inventory.fields.description')}</th>
-                      <th>{t('inventory.fields.productType')}</th>
-                      <th>{t('inventory.fields.categoryStatus')}</th>
-                      {canEdit && <th>{t('common.actions')}</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {paginatedCategories.map((cat) => (
-                      <tr key={cat.id}>
-                        <td style={{ fontWeight: 600 }}>{cat.name}</td>
-                        <td>{cat.description || '-'}</td>
+            <div className="data-table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{t('inventory.fields.categoryName')}</th>
+                    <th>{t('inventory.fields.description')}</th>
+                    <th>{t('inventory.fields.productType')}</th>
+                    <th>{t('inventory.fields.categoryStatus')}</th>
+                    {canEdit && <th>{t('common.actions')}</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginatedCategories.map((cat) => (
+                    <tr key={cat.id}>
+                      <td style={{ fontWeight: 600 }}>{cat.name}</td>
+                      <td>{cat.description || '-'}</td>
+                      <td>
+                        <span className={`badge ${cat.productType === 'for_sale' ? 'badge--info' : 'badge--primary'}`}>
+                          {t(`enums.productType.${cat.productType}`, { defaultValue: cat.productType })}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`badge ${cat.status === 'active' ? 'badge--success' : 'badge--neutral'}`}>
+                          {t(`enums.categoryStatus.${cat.status}`, { defaultValue: cat.status })}
+                        </span>
+                      </td>
+                      {canEdit && (
                         <td>
-                          <span className={`badge ${cat.productType === 'for_sale' ? 'badge--info' : 'badge--primary'}`}>
-                            {t(`enums.productType.${cat.productType}`, { defaultValue: cat.productType })}
-                          </span>
-                        </td>
-                        <td>
-                          <span className={`badge ${cat.status === 'active' ? 'badge--success' : 'badge--neutral'}`}>
-                            {t(`enums.categoryStatus.${cat.status}`, { defaultValue: cat.status })}
-                          </span>
-                        </td>
-                        {canEdit && (
-                          <td>
-                            <div style={{ display: 'inline-flex', gap: '0.5rem' }}>
+                          <div style={{ display: 'inline-flex', gap: '0.5rem' }}>
+                            <button
+                              className="btn-action btn-action--edit"
+                              onClick={() => handleOpenCategoryEditModal(cat)}
+                              title={t('common.edit')}
+                            >
+                              <Edit2 size={16} />
+                            </button>
+                            {canDelete && (
                               <button
-
-                                className="btn-action btn-action--edit" onClick={() => handleOpenCategoryEditModal(cat)}
-                                title={t('common.edit')}
+                                className="btn-action btn-action--danger"
+                                onClick={() => handleOpenCategoryDeleteModal(cat)}
+                                title={t('common.delete')}
                               >
-                                <Edit2 size={16} />
+                                <Trash2 size={16} style={{ color: 'var(--danger)' }} />
                               </button>
-                              {canDelete && (
-                                <button
-                                  className="btn-action btn-action--danger"
-                                  onClick={() => handleOpenCategoryDeleteModal(cat)}
-                                  title={t('common.delete')}
-                                >
-                                  <Trash2 size={16} style={{ color: 'var(--danger)' }} />
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                            )}
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
               <Pagination
                 currentPage={categoryCurrentPage}
                 totalItems={filteredCategories.length}
                 pageSize={PAGE_SIZE}
                 onPageChange={setCategoryCurrentPage}
               />
-            </>
+            </div>
           )}
-        </div>
+        </>
       )}
 
       {/* Audit Log Tab */}
       {activeTab === 'AUDIT_LOG' && (
-        <div>
+        <>
           {/* Audit Log Filters Toolbar */}
-          <div className="table-toolbar" style={{ gap: '1rem', marginBottom: '1.5rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center' }}>
-            <div className="search-input-wrap" style={{ flexGrow: 1, minWidth: '220px' }}>
-              <Search size={16} className="search-input__icon" />
-              <input
-                type="text"
-                className="form-input search-input"
-                placeholder={t('inventory.audit.searchPlaceholder', { defaultValue: 'Search by item, SKU, user or note...' })}
-                value={auditSearchQuery}
-                onChange={(e) => {
-                  setAuditSearchQuery(e.target.value);
-                  setAuditPage(0);
-                }}
-                style={{ width: '100%' }}
-              />
-              {auditSearchQuery && (
-                <button
-                  className="search-input__clear"
-                  onClick={() => {
-                    setAuditSearchQuery('');
+          <section className="wo-toolbar-panel">
+            <div className="wo-toolbar__top">
+              <div className="wo-search-box" style={{ flexGrow: 1, minWidth: '220px' }}>
+                <Search size={15} className="wo-search-box__icon" />
+                <input
+                  type="text"
+                  className="wo-search-box__input"
+                  placeholder={t('inventory.audit.searchPlaceholder', { defaultValue: 'Search by item, SKU, user or note...' })}
+                  value={auditSearchQuery}
+                  onChange={(e) => {
+                    setAuditSearchQuery(e.target.value);
                     setAuditPage(0);
                   }}
-                >
-                  <X size={14} />
-                </button>
-              )}
+                />
+                {auditSearchQuery && (
+                  <button
+                    type="button"
+                    className="wo-search-box__clear"
+                    onClick={() => {
+                      setAuditSearchQuery('');
+                      setAuditPage(0);
+                    }}
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="table-toolbar__filters" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-              {/* Action Filter */}
-              <select
-                className="form-input"
-                value={auditActionFilter}
-                onChange={(e) => {
-                  setAuditActionFilter(e.target.value);
-                  setAuditPage(0);
-                }}
-                style={{ height: '38px', borderRadius: '8px' }}
-              >
-                <option value="ALL">{t('inventory.audit.allActions', { defaultValue: 'All Actions' })}</option>
-                <option value="ITEM_CREATED">{t('inventory.audit.actionCreated', { defaultValue: 'Product Created' })}</option>
-                <option value="ITEM_UPDATED">{t('inventory.audit.actionUpdated', { defaultValue: 'Product Updated' })}</option>
-                <option value="STOCK_INCREASED">{t('inventory.audit.actionStockAdded', { defaultValue: 'Stock Added' })}</option>
-                <option value="STOCK_UPDATED">{t('inventory.audit.actionStockUpdated', { defaultValue: 'Quantity Updated' })}</option>
-                <option value="ITEM_DELETED">{t('inventory.audit.actionDeleted', { defaultValue: 'Product Deleted' })}</option>
-              </select>
+            <div className="wo-toolbar__bottom">
+              <div className="wo-filters-row">
+                {/* Action Filter */}
+                <div className="wo-filter-group">
+                  <select
+                    className="wo-select"
+                    value={auditActionFilter}
+                    onChange={(e) => {
+                      setAuditActionFilter(e.target.value);
+                      setAuditPage(0);
+                    }}
+                  >
+                    <option value="ALL">{t('inventory.audit.allActions', { defaultValue: 'All Actions' })}</option>
+                    <option value="ITEM_CREATED">{t('inventory.audit.actionCreated', { defaultValue: 'Product Created' })}</option>
+                    <option value="ITEM_UPDATED">{t('inventory.audit.actionUpdated', { defaultValue: 'Product Updated' })}</option>
+                    <option value="STOCK_INCREASED">{t('inventory.audit.actionStockAdded', { defaultValue: 'Stock Added' })}</option>
+                    <option value="STOCK_UPDATED">{t('inventory.audit.actionStockUpdated', { defaultValue: 'Quantity Updated' })}</option>
+                    <option value="ITEM_DELETED">{t('inventory.audit.actionDeleted', { defaultValue: 'Product Deleted' })}</option>
+                  </select>
+                </div>
 
-              {/* Item Filter */}
-              <select
-                className="form-input"
-                value={auditItemFilter}
-                onChange={(e) => {
-                  setAuditItemFilter(e.target.value);
-                  setAuditPage(0);
-                }}
-                style={{ height: '38px', borderRadius: '8px', maxWidth: '200px' }}
-              >
-                <option value="ALL">{t('inventory.audit.allItems', { defaultValue: 'All Items' })}</option>
-                {items.map((it) => (
-                  <option key={it.id} value={it.id}>
-                    {it.name} ({it.sku})
-                  </option>
-                ))}
-              </select>
+                {/* Item Filter */}
+                <div className="wo-filter-group">
+                  <select
+                    className="wo-select"
+                    value={auditItemFilter}
+                    onChange={(e) => {
+                      setAuditItemFilter(e.target.value);
+                      setAuditPage(0);
+                    }}
+                    style={{ maxWidth: '220px' }}
+                  >
+                    <option value="ALL">{t('inventory.audit.allItems', { defaultValue: 'All Items' })}</option>
+                    {items.map((it) => (
+                      <option key={it.id} value={it.id}>
+                        {it.name} ({it.sku})
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              {/* Date Range Picker */}
-              <DateRangePicker
-                showLabel={false}
-                startDate={auditStartDate}
-                endDate={auditEndDate}
-                presetType={auditDatePreset}
-                onChange={(start, end, preset) => {
-                  setAuditStartDate(start);
-                  setAuditEndDate(end);
-                  setAuditDatePreset(preset);
-                  setAuditPage(0);
-                }}
-              />
+                {/* Date Range Picker */}
+                <div className="wo-filter-group">
+                  <DateRangePicker
+                    showLabel={false}
+                    startDate={auditStartDate}
+                    endDate={auditEndDate}
+                    presetType={auditDatePreset}
+                    onChange={(start, end, preset) => {
+                      setAuditStartDate(start);
+                      setAuditEndDate(end);
+                      setAuditDatePreset(preset);
+                      setAuditPage(0);
+                    }}
+                  />
+                </div>
 
-              {/* Reset Button */}
-              <button
-                type="button"
-                className="btn btn--secondary"
-                onClick={() => {
-                  setAuditSearchQuery('');
-                  setAuditActionFilter('ALL');
-                  setAuditItemFilter('ALL');
-                  setAuditStartDate('');
-                  setAuditEndDate('');
-                  setAuditDatePreset('all');
-                  setAuditPage(0);
-                }}
-                style={{ height: '38px', padding: '0 1rem', borderRadius: '8px' }}
-              >
-                {t('common.reset', { defaultValue: 'Reset' })}
-              </button>
+                {/* Reset Button */}
+                {(auditSearchQuery || auditActionFilter !== 'ALL' || auditItemFilter !== 'ALL' || auditStartDate || auditEndDate) && (
+                  <button
+                    type="button"
+                    className="wo-reset-btn"
+                    onClick={() => {
+                      setAuditSearchQuery('');
+                      setAuditActionFilter('ALL');
+                      setAuditItemFilter('ALL');
+                      setAuditStartDate('');
+                      setAuditEndDate('');
+                      setAuditDatePreset('all');
+                      setAuditPage(0);
+                    }}
+                  >
+                    <RotateCcw size={13} />
+                    <span>{t('common.reset', { defaultValue: 'Reset' })}</span>
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
+          </section>
 
           {/* Audit Logs Table */}
-          <div className="data-table-wrap" style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '12px', overflow: 'hidden' }}>
-            {auditLogsLoading ? (
-              <div className="loading-state" style={{ display: 'flex', justifyContent: 'center', padding: '3rem' }}>
-                <Loader2 size={36} className="spinner" />
+          {auditLogsLoading ? (
+            <div className="table-loading">
+              <Loader2 size={32} className="spinner" />
+              <span>{t('common.loading')}</span>
+            </div>
+          ) : auditLogs.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-state__icon">
+                <History size={48} />
               </div>
-            ) : auditLogs.length === 0 ? (
-              <div className="empty-state" style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
-                <History size={48} style={{ margin: '0 auto 1rem', opacity: 0.5 }} />
-                <p>{t('inventory.audit.noLogs', { defaultValue: 'No audit logs found for the selected criteria.' })}</p>
-              </div>
-            ) : (
-              <>
+              <h3 className="empty-state__title">
+                {t('inventory.audit.noLogs', { defaultValue: 'No audit logs found for the selected criteria.' })}
+              </h3>
+              <p className="empty-state__text">
+                {t('inventory.audit.subtitle', { defaultValue: 'Complete history of product creation, edits, and stock movements' })}
+              </p>
+            </div>
+          ) : (
+            <div className="data-table-wrap">
                 <table className="data-table">
                   <thead>
                     <tr>
@@ -1300,10 +1361,9 @@ export function InventoryPage() {
                   pageSize={PAGE_SIZE}
                   onPageChange={setAuditPage}
                 />
-              </>
-            )}
-          </div>
-        </div>
+            </div>
+          )}
+        </>
       )}
 
       {/* Item Modal (Create/Edit) */}
@@ -1566,7 +1626,7 @@ export function InventoryPage() {
                   width: '36px',
                   height: '36px',
                   borderRadius: '8px',
-                  backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                  backgroundColor: 'var(--primary-light)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1993,7 +2053,7 @@ export function InventoryPage() {
                   width: '36px',
                   height: '36px',
                   borderRadius: '8px',
-                  backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                  backgroundColor: 'var(--primary-light)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -2316,7 +2376,7 @@ export function InventoryPage() {
                   {/* Live Calculation Preview Card */}
                   <div
                     style={{
-                      background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.05) 0%, rgba(59, 130, 246, 0.05) 100%)',
+                      background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.05) 0%, rgba(37, 99, 235, 0.05) 100%)',
                       border: '1px solid rgba(16, 185, 129, 0.25)',
                       borderRadius: '12px',
                       padding: '1rem',

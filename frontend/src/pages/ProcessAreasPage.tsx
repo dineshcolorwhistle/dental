@@ -9,6 +9,7 @@ import {
   Trash2,
   Building2,
   Layers,
+  RotateCcw,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -254,9 +255,9 @@ export function ProcessAreasPage() {
         )}
       </div>
 
-      {/* Stats Section to Match Other Pages */}
-      <div className="tenants-page__stats">
-        <div className="stat-card">
+      {/* Stats & Search Toolbar */}
+      <section className="stat-toolbar-card">
+        <div className="stat-toolbar-card__stat">
           <div className="stat-card__icon stat-card__icon--primary">
             <Layers size={24} style={{ color: 'var(--accent-primary)' }} />
           </div>
@@ -265,34 +266,13 @@ export function ProcessAreasPage() {
             <span className="stat-card__label">{t('processAreasPage.totalAreas', { defaultValue: 'Total Classification Areas' })}</span>
           </div>
         </div>
-      </div>
 
-      {/* Reusable Table Toolbar style */}
-      <div className="table-toolbar" style={{ gap: '1rem' }}>
-        <div className="search-input-wrap">
-          <Search size={16} className="search-input__icon" />
-          <input
-            id="input-area-search"
-            type="text"
-            className="form-input search-input"
-            placeholder={t('common.search')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button className="search-input__clear" onClick={() => setSearch('')}>
-              <X size={14} />
-            </button>
-          )}
-        </div>
-
-        <div className="table-toolbar__filters" style={{ flexGrow: 1, display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="stat-toolbar-card__controls">
           {!isAdmin && branches.length > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 500 }}>{t('common.branch')}:</span>
+            <div className="wo-filter-group">
+              <span className="wo-filter-group__label">{t('common.branch')}:</span>
               <select
-                className="form-input"
-                style={{ width: '160px', height: '36px', padding: '0 0.75rem', borderRadius: '8px', fontSize: '0.8125rem' }}
+                className="wo-select"
                 value={selectedBranchFilter}
                 onChange={(e) => setSelectedBranchFilter(e.target.value)}
               >
@@ -305,8 +285,39 @@ export function ProcessAreasPage() {
               </select>
             </div>
           )}
+
+          {(search || selectedBranchFilter !== 'ALL') && (
+            <button
+              type="button"
+              className="wo-reset-btn"
+              onClick={() => {
+                setSearch('');
+                setSelectedBranchFilter('ALL');
+              }}
+            >
+              <RotateCcw size={13} />
+              <span>{t('workOrders.resetFilters', { defaultValue: 'Reset' })}</span>
+            </button>
+          )}
+
+          <div className="wo-search-box">
+            <Search size={15} className="wo-search-box__icon" />
+            <input
+              id="input-area-search"
+              type="text"
+              className="wo-search-box__input"
+              placeholder={t('common.search')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button type="button" className="wo-search-box__clear" onClick={() => setSearch('')}>
+                <X size={14} />
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      </section>
 
       {/* Main Table using standard classes */}
       {loading ? (
@@ -353,7 +364,7 @@ export function ProcessAreasPage() {
                 <tr key={area.id}>
                   <td>
                     <div className="cell-primary">
-                      <div className="cell-avatar" style={{ background: 'linear-gradient(135deg, #0284C7, #2563EB)' }}>
+                      <div className="cell-avatar">
                         A
                       </div>
                       <div>

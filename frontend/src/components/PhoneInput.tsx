@@ -171,7 +171,7 @@ export function PhoneInput({ id, value, onChange, disabled, placeholder, require
                   transition: 'background var(--transition-fast)',
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.background = 'rgba(111, 174, 217, 0.08)';
+                  e.currentTarget.style.background = 'var(--primary-light)';
                 }}
                 onMouseLeave={(e) => {
                   e.currentTarget.style.background = 'transparent';

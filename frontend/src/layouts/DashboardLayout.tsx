@@ -50,6 +50,8 @@ import {
   workOrderService,
   financeService,
   reminderService,
+  inventoryService,
+  expenseService,
   technicianPortalService,
   type NotificationItem,
 } from '../services';
@@ -131,12 +133,16 @@ export function DashboardLayout() {
   const [navCounts, setNavCounts] = useState<{
     workOrders: number | null;
     reminders: number | null;
-    financeOutstanding: number | null;
+    financeCollected: number | null;
+    inventory: number | null;
+    expenses: number | null;
     techOrders: number | null;
   }>({
     workOrders: null,
     reminders: null,
-    financeOutstanding: null,
+    financeCollected: null,
+    inventory: null,
+    expenses: null,
     techOrders: null,
   });
 
@@ -344,10 +350,16 @@ export function DashboardLayout() {
     if (!user) return;
     if (user.role === 'OWNER' || user.role === 'ADMIN') {
       const todayKey = getTodayKey();
-      const [dashRes, remRes, finRes] = await Promise.allSettled([
+      const [ty, tm, td] = todayKey.split('-').map(Number);
+      const endOfRange = new Date(Date.UTC(ty, tm - 1, td + 1, 23, 59, 59, 999)).toISOString();
+      const branchScope = user.role === 'ADMIN' ? user.branchId || undefined : undefined;
+
+      const [dashRes, remRes, finRes, invRes, expRes] = await Promise.allSettled([
         workOrderService.getDashboardStats(),
-        reminderService.getAll({ status: 'PENDING' }),
-        financeService.getStats({ startDate: '2000-01-01', endDate: todayKey }),
+        reminderService.getAll(),
+        financeService.getStats({ startDate: '2000-01-01', endDate: endOfRange }),
+        inventoryService.getAllItems(branchScope ? { branchId: branchScope } : undefined),
+        expenseService.getSummary(branchScope ? { branchId: branchScope } : undefined),
       ]);
 
       setNavCounts((prev) => {
@@ -360,7 +372,13 @@ export function DashboardLayout() {
           next.reminders = remRes.value.length;
         }
         if (finRes.status === 'fulfilled' && finRes.value?.summary) {
-          next.financeOutstanding = Number(finRes.value.summary.totalOutstandingAmount ?? 0);
+          next.financeCollected = Number(finRes.value.summary.totalPaidAmount ?? 0);
+        }
+        if (invRes.status === 'fulfilled' && Array.isArray(invRes.value)) {
+          next.inventory = invRes.value.length;
+        }
+        if (expRes.status === 'fulfilled' && expRes.value) {
+          next.expenses = Number(expRes.value.totalAmount ?? 0);
         }
         return next;
       });
@@ -508,20 +526,29 @@ export function DashboardLayout() {
     navigate('/login');
   };
 
-  const formatCompactOutstanding = (amount: number | null): string | null => {
+  const formatCompactAmount = (amount: number | null): string | null => {
     if (amount === null || amount <= 0) return null;
     const currency = user?.currency || 'MXN';
     const symbol = currency === 'EUR' ? '€' : '$';
-    if (amount >= 1000000) {
-      return `${symbol}${(amount / 1000000).toFixed(1)}M`;
+    if (amount >= 999_500) {
+      const m = Number((amount / 1_000_000).toFixed(1));
+      if (m >= 10) {
+        return `${symbol}${Math.round(amount / 1_000_000)}M`;
+      }
+      return `${symbol}${String(m).replace(/\.0$/, '')}M`;
     }
-    if (amount >= 1000) {
-      return `${symbol}${Math.round(amount / 1000)}k`;
+    if (amount >= 999.5) {
+      const k = Number((amount / 1_000).toFixed(1));
+      if (k >= 10) {
+        return `${symbol}${Math.round(amount / 1_000)}k`;
+      }
+      return `${symbol}${String(k).replace(/\.0$/, '')}k`;
     }
     return `${symbol}${Math.round(amount)}`;
   };
 
-  const financeBadgeLabel = formatCompactOutstanding(navCounts.financeOutstanding);
+  const financeBadgeLabel = formatCompactAmount(navCounts.financeCollected);
+  const expensesBadgeLabel = formatCompactAmount(navCounts.expenses);
   const brandTitle = user?.role === 'SUPER_ADMIN' ? 'CRIMA' : (user?.tenantName || 'CRIMA');
   const brandSubtitle =
     user?.role === 'SUPER_ADMIN'
@@ -702,6 +729,11 @@ export function DashboardLayout() {
               >
                 <Package size={18} />
                 <span className="sidebar__link-text">{t('navigation.inventory')}</span>
+                {navCounts.inventory !== null && navCounts.inventory > 0 && (
+                  <span className="sidebar__link-badge sidebar__link-badge--count">
+                    {navCounts.inventory}
+                  </span>
+                )}
               </NavLink>
 
               <NavLink
@@ -714,6 +746,11 @@ export function DashboardLayout() {
               >
                 <Receipt size={18} />
                 <span className="sidebar__link-text">{t('navigation.expenses')}</span>
+                {expensesBadgeLabel && (
+                  <span className="sidebar__link-badge sidebar__link-badge--expense">
+                    {expensesBadgeLabel}
+                  </span>
+                )}
               </NavLink>
 
               <NavLink

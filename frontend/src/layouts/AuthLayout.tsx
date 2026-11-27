@@ -113,8 +113,8 @@ export function AuthLayout() {
                 <path d="M24 4C18 4 14 8 12 14C10 20 10 28 14 34C17 38 20 42 24 44C28 42 31 38 34 34C38 28 38 20 36 14C34 8 30 4 24 4Z" fill="url(#tooth-gradient)" stroke="rgba(255,255,255,0.35)" strokeWidth="1.5"/>
                 <defs>
                   <linearGradient id="tooth-gradient" x1="12" y1="4" x2="36" y2="44">
-                    <stop stopColor="#0284C7"/>
-                    <stop offset="1" stopColor="#2563EB"/>
+                    <stop stopColor="#2563EB"/>
+                    <stop offset="1" stopColor="#1D4ED8"/>
                   </linearGradient>
                 </defs>
               </svg>

@@ -17,6 +17,7 @@ import {
   RefreshCw,
   X,
   Heart,
+  RotateCcw,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -186,25 +187,27 @@ export function InterestRequestsPage() {
         />
       </div>
 
-      {/* Control Bar: Search & Filter Tabs */}
-      <div className="table-toolbar" style={{ gap: '1rem' }}>
-        <div className="search-input-wrap">
-          <Search size={16} className="search-input__icon" />
-          <input
-            type="text"
-            className="form-input search-input"
-            placeholder={t('interestRequests.searchPlaceholder')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button type="button" className="search-input__clear" onClick={() => setSearch('')}>
-              <X size={14} />
-            </button>
-          )}
+      {/* Control Bar: Search & Filter Tabs (Aligned with Reference WO Filter Design) */}
+      <section className="wo-toolbar-panel">
+        <div className="wo-toolbar__top">
+          <div className="wo-search-box">
+            <Search size={15} className="wo-search-box__icon" />
+            <input
+              type="text"
+              className="wo-search-box__input"
+              placeholder={t('interestRequests.searchPlaceholder')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button type="button" className="wo-search-box__clear" onClick={() => setSearch('')}>
+                <X size={14} />
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="table-toolbar__filters">
+        <div className="wo-status-pills">
           {STATUS_TABS.map((tab) => {
             const active = statusFilter === tab;
             const count = getTabCount(tab);
@@ -212,28 +215,29 @@ export function InterestRequestsPage() {
               <button
                 key={tab}
                 type="button"
-                className={`filter-chip ${active ? 'filter-chip--active' : ''}`}
+                className={`wo-status-pill ${active ? 'wo-status-pill--active' : ''}`}
                 onClick={() => setStatusFilter(tab)}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
               >
                 <span>{t(`interestRequests.filter${tab.charAt(0) + tab.slice(1).toLowerCase()}`)}</span>
-                <span
-                  style={{
-                    fontSize: '0.6875rem',
-                    fontWeight: 700,
-                    padding: '1px 6px',
-                    borderRadius: '9999px',
-                    backgroundColor: active ? 'rgba(255, 255, 255, 0.25)' : 'var(--bg-muted)',
-                    color: active ? '#FFFFFF' : 'var(--text-muted)',
-                  }}
-                >
-                  {count}
-                </span>
+                <span className="wo-status-pill__count">{count}</span>
               </button>
             );
           })}
+          {(search || statusFilter !== 'ALL') && (
+            <button
+              type="button"
+              className="wo-reset-btn"
+              onClick={() => {
+                setSearch('');
+                setStatusFilter('ALL');
+              }}
+            >
+              <RotateCcw size={13} />
+              <span>{t('workOrders.resetFilters', { defaultValue: 'Reset' })}</span>
+            </button>
+          )}
         </div>
-      </div>
+      </section>
 
       {/* Main Table / State Container */}
       {loading ? (
@@ -286,10 +290,7 @@ export function InterestRequestsPage() {
                   <tr key={req.id} style={{ cursor: 'pointer' }} onClick={() => setSelectedLead(req)}>
                     <td>
                       <div className="cell-primary">
-                        <div
-                          className="cell-avatar"
-                          style={{ background: 'linear-gradient(135deg, #0284C7, #2563EB)' }}
-                        >
+                        <div className="cell-avatar">
                           {initials || <User size={14} />}
                         </div>
                         <div>
@@ -483,7 +484,7 @@ export function InterestRequestsPage() {
                     width: '48px',
                     height: '48px',
                     borderRadius: '50%',
-                    background: 'linear-gradient(135deg, #0284C7, #2563EB)',
+                    background: 'var(--primary)',
                     color: '#FFFFFF',
                     fontWeight: 800,
                     fontSize: '1.125rem',

@@ -13,6 +13,7 @@ import {
   ArrowUpDown,
   Phone,
   Building2,
+  RotateCcw,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -465,71 +466,87 @@ export function TechniciansPage() {
         </div>
       </div>
 
-      {/* Toolbar */}
-      <div className="table-toolbar" style={{ gap: '1rem' }}>
-        <div className="search-input-wrap">
-          <Search size={16} className="search-input__icon" />
-          <input
-            id="input-technician-search"
-            type="text"
-            className="form-input search-input"
-            placeholder={t('technicians.searchPlaceholder')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button className="search-input__clear" onClick={() => setSearch('')}>
-              <X size={14} />
-            </button>
-          )}
-        </div>
+      {/* Toolbar (Aligned with Reference WO Filter Design) */}
+      <section className="wo-toolbar-panel">
+        <div className="wo-toolbar__top">
+          <div className="wo-search-box">
+            <Search size={15} className="wo-search-box__icon" />
+            <input
+              id="input-technician-search"
+              type="text"
+              className="wo-search-box__input"
+              placeholder={t('technicians.searchPlaceholder')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button type="button" className="wo-search-box__clear" onClick={() => setSearch('')}>
+                <X size={14} />
+              </button>
+            )}
+          </div>
 
-        <div
-          className="table-toolbar__filters"
-          style={{ flexGrow: 1, display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}
-        >
-          {/* Branch Filter dropdown (Only for OWNER, since ADMIN is auto-scoped) */}
-          {!isAdmin && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-                {t('common.branch')}:
-              </span>
-              <select
-                className="form-input"
-                style={{ width: '160px', height: '36px', padding: '0 0.75rem', borderRadius: '8px', fontSize: '0.8125rem' }}
-                value={selectedBranchFilter}
-                onChange={(e) => setSelectedBranchFilter(e.target.value)}
-              >
-                <option value="ALL">{t('common.allBranches')}</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {/* Status Chips */}
-          <div style={{ display: 'flex', gap: '0.25rem' }}>
+          <div className="wo-status-pills">
             {(['ALL', 'ACTIVE', 'INACTIVE', 'INVITED'] as StatusFilter[]).map((s) => (
               <button
                 key={s}
-                className={`filter-chip ${selectedStatusFilter === s ? 'filter-chip--active' : ''}`}
+                type="button"
+                className={`wo-status-pill ${selectedStatusFilter === s ? 'wo-status-pill--active' : ''}`}
                 onClick={() => setSelectedStatusFilter(s)}
               >
-                {s === 'ALL'
-                  ? t('common.all')
-                  : s === 'ACTIVE'
-                  ? t('enums.userStatus.ACTIVE')
-                  : s === 'INACTIVE'
-                  ? t('enums.userStatus.INACTIVE')
-                  : t('enums.userStatus.INVITED')}
+                <span>
+                  {s === 'ALL'
+                    ? t('common.all')
+                    : s === 'ACTIVE'
+                      ? t('enums.userStatus.ACTIVE')
+                      : s === 'INACTIVE'
+                        ? t('enums.userStatus.INACTIVE')
+                        : t('enums.userStatus.INVITED')}
+                </span>
               </button>
             ))}
           </div>
         </div>
-      </div>
+
+        {((!isAdmin && branches.length > 0) || search || selectedBranchFilter !== 'ALL' || selectedStatusFilter !== 'ALL') && (
+          <div className="wo-toolbar__bottom">
+            <div className="wo-filters-row">
+              {!isAdmin && branches.length > 0 && (
+                <div className="wo-filter-group">
+                  <span className="wo-filter-group__label">{t('common.branch')}:</span>
+                  <select
+                    className="wo-select"
+                    value={selectedBranchFilter}
+                    onChange={(e) => setSelectedBranchFilter(e.target.value)}
+                  >
+                    <option value="ALL">{t('common.allBranches')}</option>
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {(search || selectedBranchFilter !== 'ALL' || selectedStatusFilter !== 'ALL') && (
+                <button
+                  type="button"
+                  className="wo-reset-btn"
+                  onClick={() => {
+                    setSearch('');
+                    setSelectedBranchFilter('ALL');
+                    setSelectedStatusFilter('ALL');
+                  }}
+                >
+                  <RotateCcw size={13} />
+                  <span>{t('workOrders.resetFilters', { defaultValue: 'Reset' })}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* Table */}
       {loading ? (
@@ -591,7 +608,7 @@ export function TechniciansPage() {
                 <tr key={tech.id}>
                   <td>
                     <div className="cell-primary">
-                      <div className="cell-avatar" style={{ background: 'linear-gradient(135deg, #0284C7, #2563EB)' }}>
+                      <div className="cell-avatar">
                         {tech.firstName.charAt(0)}
                         {tech.lastName.charAt(0)}
                       </div>
@@ -668,8 +685,7 @@ export function TechniciansPage() {
                         )}
                         {isAdmin && tech.status === 'ACTIVE' && tech.branchId && tech.branch?.defaultTechnicianId !== tech.id && (
                           <button
-                            className="btn-action btn-action--edit"
-                            style={{ color: 'var(--accent-primary)', borderColor: 'var(--accent-primary)' }}
+                            className="btn-action btn-action--primary"
                             onClick={() => handleMakeDefaultTechnician(tech)}
                             title={t('technicians.designateDefault', { defaultValue: 'Designate as Default Technician' })}
                           >
@@ -1189,8 +1205,7 @@ export function TechniciansPage() {
               </button>
               <button
                 type="button"
-                className="btn btn--primary"
-                style={{ backgroundColor: 'var(--danger)' }}
+                className="btn btn--danger"
                 onClick={confirmDeactivation}
                 disabled={inactivationCheckLoading}
               >

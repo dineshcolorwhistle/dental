@@ -18,6 +18,7 @@ import {
   ToggleRight,
   Trash2,
   Pencil,
+  RotateCcw,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -397,36 +398,61 @@ export function TenantsPage() {
         </div>
       </div>
 
-      {/* Toolbar */}
-      <div className="table-toolbar">
-        <div className="search-input-wrap">
-          <Search size={16} className="search-input__icon" />
-          <input
-            id="input-tenant-search"
-            type="text"
-            className="form-input search-input"
-            placeholder={t('tenants.searchPlaceholder', { defaultValue: 'Search tenants...' })}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button className="search-input__clear" onClick={() => setSearch('')}>
-              <X size={14} />
-            </button>
-          )}
+      {/* Toolbar (Aligned with Reference WO Filter Design) */}
+      <section className="wo-toolbar-panel">
+        <div className="wo-toolbar__top">
+          <div className="wo-search-box">
+            <Search size={15} className="wo-search-box__icon" />
+            <input
+              id="input-tenant-search"
+              type="text"
+              className="wo-search-box__input"
+              placeholder={t('tenants.searchPlaceholder', { defaultValue: 'Search tenants...' })}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button type="button" className="wo-search-box__clear" onClick={() => setSearch('')}>
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          <div className="wo-status-pills">
+            {(['ALL', 'ACTIVE', 'INACTIVE', 'SUSPENDED'] as StatusFilter[]).map((s) => (
+              <button
+                key={s}
+                type="button"
+                className={`wo-status-pill ${statusFilter === s ? 'wo-status-pill--active' : ''}`}
+                onClick={() => setStatusFilter(s)}
+              >
+                <span>
+                  {s === 'ALL'
+                    ? t('common.all')
+                    : s === 'ACTIVE'
+                      ? t('enums.userStatus.ACTIVE')
+                      : s === 'INACTIVE'
+                        ? t('enums.userStatus.INACTIVE')
+                        : t('enums.userStatus.SUSPENDED', { defaultValue: 'Suspended' })}
+                </span>
+              </button>
+            ))}
+            {(search || statusFilter !== 'ALL') && (
+              <button
+                type="button"
+                className="wo-reset-btn"
+                onClick={() => {
+                  setSearch('');
+                  setStatusFilter('ALL');
+                }}
+              >
+                <RotateCcw size={13} />
+                <span>{t('workOrders.resetFilters', { defaultValue: 'Reset' })}</span>
+              </button>
+            )}
+          </div>
         </div>
-        <div className="table-toolbar__filters">
-          {(['ALL', 'ACTIVE', 'INACTIVE', 'SUSPENDED'] as StatusFilter[]).map((s) => (
-            <button
-              key={s}
-              className={`filter-chip ${statusFilter === s ? 'filter-chip--active' : ''}`}
-              onClick={() => setStatusFilter(s)}
-            >
-              {s === 'ALL' ? t('common.all') : s === 'ACTIVE' ? t('enums.userStatus.ACTIVE') : s === 'INACTIVE' ? t('enums.userStatus.INACTIVE') : t('enums.userStatus.SUSPENDED', { defaultValue: 'Suspended' })}
-            </button>
-          ))}
-        </div>
-      </div>
+      </section>
 
       {/* Table */}
       {loading ? (

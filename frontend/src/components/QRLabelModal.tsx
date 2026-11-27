@@ -192,14 +192,14 @@ export function QRLabelModal({ isOpen, onClose, workOrder }: QRLabelModalProps) 
                     transition: 'all 0.2s ease',
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--primary-light, #f0f9ff)';
-                    e.currentTarget.style.color = 'var(--primary, #0284c7)';
-                    e.currentTarget.style.borderColor = 'var(--primary, #0284c7)';
+                    e.currentTarget.style.backgroundColor = 'var(--primary-light)';
+                    e.currentTarget.style.color = 'var(--primary-hover)';
+                    e.currentTarget.style.borderColor = 'var(--primary-hover)';
                   }}
                   onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--bg-surface, #ffffff)';
-                    e.currentTarget.style.color = 'var(--text-secondary, #475569)';
-                    e.currentTarget.style.borderColor = 'var(--border, #e2e8f0)';
+                    e.currentTarget.style.backgroundColor = 'var(--bg-surface)';
+                    e.currentTarget.style.color = 'var(--text-secondary)';
+                    e.currentTarget.style.borderColor = 'var(--border)';
                   }}
                 >
                   <Download size={18} />
@@ -227,9 +227,9 @@ export function QRLabelModal({ isOpen, onClose, workOrder }: QRLabelModalProps) 
                     transition: 'all 0.2s ease',
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--primary-light, #f0f9ff)';
-                    e.currentTarget.style.color = 'var(--primary, #0284c7)';
-                    e.currentTarget.style.borderColor = 'var(--primary, #0284c7)';
+                    e.currentTarget.style.backgroundColor = 'var(--primary-light)';
+                    e.currentTarget.style.color = 'var(--primary-hover)';
+                    e.currentTarget.style.borderColor = 'var(--primary-hover)';
                   }}
                   onMouseLeave={(e) => {
                     e.currentTarget.style.backgroundColor = 'var(--bg-surface, #ffffff)';

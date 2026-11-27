@@ -15,6 +15,7 @@ import {
   PieChart,
   Tag,
   FolderPlus,
+  RotateCcw,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
@@ -572,269 +573,202 @@ export function ExpensesPage() {
   }, [filteredCategories, categoryCurrentPage]);
 
   return (
-    <div className="page-container" style={{ padding: 'clamp(1rem, 3vw, 2rem)', maxWidth: '1400px', margin: '0 auto' }}>
-      {/* Header */}
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <h1 style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+    <div className="admins-page animate-fade-in">
+      {/* Page Header */}
+      <div className="page-header">
+        <div className="page-header__left">
+          <h1 className="page-header__title">
             {t('expenses.title')}
           </h1>
-          <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+          <p className="page-header__subtitle">
             {t('expenses.subtitle')}
           </p>
         </div>
 
-        <div className="tab-navigation" style={{ display: 'flex', gap: '0.5rem', backgroundColor: 'var(--bg-light)', padding: '0.25rem', borderRadius: '8px' }}>
-          <button
-            className={`btn ${activeTab === 'EXPENSES' ? 'btn--primary' : 'btn--ghost'}`}
-            onClick={() => setActiveTab('EXPENSES')}
-            style={{ padding: '0.5rem 1rem', borderRadius: '6px' }}
-          >
-            <DollarSign size={16} style={{ marginRight: '0.5rem' }} />
-            {t('expenses.expensesTab')}
+        {canCreate && activeTab === 'EXPENSES' && (
+          <button type="button" className="btn btn--primary" onClick={handleOpenCreateExpense}>
+            <Plus size={18} />
+            <span>{t('expenses.addExpense')}</span>
           </button>
-          <button
-            className={`btn ${activeTab === 'CATEGORIES' ? 'btn--primary' : 'btn--ghost'}`}
-            onClick={() => setActiveTab('CATEGORIES')}
-            style={{ padding: '0.5rem 1rem', borderRadius: '6px' }}
-          >
-            <Layers size={16} style={{ marginRight: '0.5rem' }} />
-            {t('expenses.categoriesTab')}
+        )}
+
+        {canCreate && activeTab === 'CATEGORIES' && (
+          <button type="button" className="btn btn--primary" onClick={handleOpenCategoryCreateModal}>
+            <Plus size={18} />
+            <span>{t('expenses.addCategory')}</span>
           </button>
-        </div>
-      </header>
+        )}
+      </div>
+
+      {/* Main Navigation Tabs */}
+      <div className="ui-tabs-track" role="tablist" style={{ marginBottom: '0.25rem', alignSelf: 'flex-start' }}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'EXPENSES'}
+          className={`ui-tab-btn ${activeTab === 'EXPENSES' ? 'ui-tab-btn--active' : ''}`}
+          onClick={() => setActiveTab('EXPENSES')}
+        >
+          <DollarSign size={15} style={{ color: activeTab === 'EXPENSES' ? 'var(--primary-text)' : 'currentColor' }} />
+          <span>{t('expenses.expensesTab')}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'CATEGORIES'}
+          className={`ui-tab-btn ${activeTab === 'CATEGORIES' ? 'ui-tab-btn--active' : ''}`}
+          onClick={() => setActiveTab('CATEGORIES')}
+        >
+          <Layers size={15} style={{ color: activeTab === 'CATEGORIES' ? 'var(--primary-text)' : 'currentColor' }} />
+          <span>{t('expenses.categoriesTab')}</span>
+        </button>
+      </div>
 
       {/* EXPENSES TAB */}
       {activeTab === 'EXPENSES' && (
-        <div>
-          {/* Action & Search Bar */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
-            {canCreate && (
-              <button className="btn btn--primary" onClick={handleOpenCreateExpense} style={{ height: '38px' }}>
-                <Plus size={18} />
-                <span>{t('expenses.addExpense')}</span>
-              </button>
-            )}
-
-            <div className="search-input-wrap" style={{ minWidth: '260px', maxWidth: '380px', width: '100%' }}>
-              <Search size={16} className="search-input__icon" />
-              <input
-                type="text"
-                className="form-input search-input"
-                placeholder={t('common.search')}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                style={{ width: '100%', height: '38px' }}
-              />
-              {searchQuery && (
-                <button className="search-input__clear" onClick={() => setSearchQuery('')}>
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Filters toolbar */}
-          <div className="table-toolbar" style={{ gap: '1rem', marginBottom: '1.5rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center' }}>
-            <div className="table-toolbar__filters" style={{ display: 'flex', gap: '0.875rem', flexWrap: 'wrap', alignItems: 'center' }}>
-              {/* Category Filter */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 500, whiteSpace: 'nowrap' }}>
-                  {t('expenses.fields.category')}:
-                </span>
-                <select
-                  className="form-input"
-                  value={selectedCategoryFilter}
-                  onChange={(e) => setSelectedCategoryFilter(e.target.value)}
-                  style={{ height: '38px', borderRadius: '8px', minWidth: '150px' }}
-                >
-                  <option value="ALL">{t('common.all')}</option>
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>{cat.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Subcategory Filter */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 500, whiteSpace: 'nowrap' }}>
-                  {t('expenses.fields.subcategory', { defaultValue: 'Subcategory' })}:
-                </span>
-                <select
-                  className="form-input"
-                  value={selectedSubcategoryFilter}
-                  onChange={(e) => setSelectedSubcategoryFilter(e.target.value)}
-                  style={{ height: '38px', borderRadius: '8px', minWidth: '150px' }}
-                  disabled={availableSubcategoriesForFilter.length === 0}
-                >
-                  <option value="ALL">{t('common.all')}</option>
-                  {availableSubcategoriesForFilter.map((sub) => (
-                    <option key={sub.id} value={sub.id}>{sub.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Date Range Picker */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 500, whiteSpace: 'nowrap' }}>
-                  {t('expenses.dateFilters.dateRangeLabel', { defaultValue: 'Date Range' })}:
-                </span>
-                <DateRangePicker
-                  showLabel={false}
-                  startDate={startDateFilter}
-                  endDate={endDateFilter}
-                  presetType={datePreset}
-                  onChange={(start, end, preset) => {
-                    setStartDateFilter(start);
-                    setEndDateFilter(end);
-                    setDatePreset(preset);
-                  }}
-                />
-              </div>
-
-              {/* Spend Breakdown Toggle */}
-              <button
-                type="button"
-                className={`btn ${showBreakdown ? 'btn--primary' : 'btn--secondary'}`}
-                onClick={() => setShowBreakdown((prev) => !prev)}
-                style={{ height: '38px', padding: '0 1rem', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-                title={t('expenses.breakdown.title', { defaultValue: 'Category & Subcategory Breakdown' })}
-              >
-                <PieChart size={16} />
-                <span>{t('expenses.breakdown.button', { defaultValue: 'Breakdown' })}</span>
-              </button>
-
-              <button
-                type="button"
-                className="btn btn--secondary"
-                onClick={() => {
-                  setSelectedCategoryFilter('ALL');
-                  setSelectedSubcategoryFilter('ALL');
-                  const range = getInitialThisMonthRange();
-                  setStartDateFilter(range.start);
-                  setEndDateFilter(range.end);
-                  setDatePreset('thisMonth');
-                  setSearchQuery('');
-                }}
-                style={{ height: '38px', padding: '0 1.25rem', borderRadius: '8px' }}
-              >
-                {t('common.reset')}
-              </button>
-            </div>
-          </div>
-
-          {/* KPI Widgets Grid - Placed BELOW the filter section */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '1.25rem', marginBottom: '2rem' }}>
-            {/* Card: Total Expenses */}
-            <div style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '16px',
-              padding: '1.25rem',
-              boxShadow: 'var(--shadow-sm)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '1rem',
-            }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--danger)',
-              }}>
+        <>
+          {/* Stats */}
+          <div className="tenants-page__stats">
+            <div className="stat-card">
+              <div className="stat-card__icon stat-card__icon--danger">
                 <DollarSign size={24} />
               </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  {t('expenses.totalExpenses')}
-                </span>
-                <h3 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-heading)', margin: '2px 0 0 0' }}>
-                  {formatPrice(totalAmount)}
-                </h3>
+              <div className="stat-card__content">
+                <span className="stat-card__value">{formatPrice(totalAmount)}</span>
+                <span className="stat-card__label">{t('expenses.totalExpenses')}</span>
               </div>
             </div>
 
-            {/* Card: Average Expense */}
-            <div style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '16px',
-              padding: '1.25rem',
-              boxShadow: 'var(--shadow-sm)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '1rem',
-            }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--accent-primary)',
-              }}>
+            <div className="stat-card">
+              <div className="stat-card__icon stat-card__icon--primary">
                 <TrendingDown size={24} />
               </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  {t('expenses.averageExpense')}
-                </span>
-                <h3 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-heading)', margin: '2px 0 0 0' }}>
-                  {formatPrice(averageAmount)}
-                </h3>
+              <div className="stat-card__content">
+                <span className="stat-card__value">{formatPrice(averageAmount)}</span>
+                <span className="stat-card__label">{t('expenses.averageExpense')}</span>
               </div>
             </div>
 
-            {/* Card: Expense Count */}
-            <div style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '16px',
-              padding: '1.25rem',
-              boxShadow: 'var(--shadow-sm)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '1rem',
-            }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--success)',
-              }}>
+            <div className="stat-card">
+              <div className="stat-card__icon stat-card__icon--success">
                 <Layers size={24} />
               </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  {t('expenses.expenseCount')}
-                </span>
-                <h3 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-heading)', margin: '2px 0 0 0' }}>
-                  {filteredExpenses.length}
-                </h3>
+              <div className="stat-card__content">
+                <span className="stat-card__value">{filteredExpenses.length}</span>
+                <span className="stat-card__label">{t('expenses.expenseCount')}</span>
               </div>
             </div>
           </div>
+
+          {/* Filters & Search Toolbar (Aligned with Reference WO Filter Design) */}
+          <section className="wo-toolbar-panel">
+            <div className="wo-toolbar__top">
+              <div className="wo-search-box">
+                <Search size={15} className="wo-search-box__icon" />
+                <input
+                  type="text"
+                  className="wo-search-box__input"
+                  placeholder={t('common.search')}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                {searchQuery && (
+                  <button type="button" className="wo-search-box__clear" onClick={() => setSearchQuery('')}>
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="wo-toolbar__bottom">
+              <div className="wo-filters-row">
+                {/* Category Filter */}
+                <div className="wo-filter-group">
+                  <span className="wo-filter-group__label">
+                    {t('expenses.fields.category')}:
+                  </span>
+                  <select
+                    className="wo-select"
+                    value={selectedCategoryFilter}
+                    onChange={(e) => setSelectedCategoryFilter(e.target.value)}
+                  >
+                    <option value="ALL">{t('common.all')}</option>
+                    {categories.map((cat) => (
+                      <option key={cat.id} value={cat.id}>{cat.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Subcategory Filter */}
+                <div className="wo-filter-group">
+                  <span className="wo-filter-group__label">
+                    {t('expenses.fields.subcategory', { defaultValue: 'Subcategory' })}:
+                  </span>
+                  <select
+                    className="wo-select"
+                    value={selectedSubcategoryFilter}
+                    onChange={(e) => setSelectedSubcategoryFilter(e.target.value)}
+                    disabled={availableSubcategoriesForFilter.length === 0}
+                  >
+                    <option value="ALL">{t('common.all')}</option>
+                    {availableSubcategoriesForFilter.map((sub) => (
+                      <option key={sub.id} value={sub.id}>{sub.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Date Range Picker */}
+                <div className="wo-filter-group">
+                  <span className="wo-filter-group__label">
+                    {t('expenses.dateFilters.dateRangeLabel', { defaultValue: 'Date Range' })}:
+                  </span>
+                  <DateRangePicker
+                    showLabel={false}
+                    startDate={startDateFilter}
+                    endDate={endDateFilter}
+                    presetType={datePreset}
+                    onChange={(start, end, preset) => {
+                      setStartDateFilter(start);
+                      setEndDateFilter(end);
+                      setDatePreset(preset);
+                    }}
+                  />
+                </div>
+
+                {/* Spend Breakdown Toggle */}
+                <button
+                  type="button"
+                  className={`wo-status-pill ${showBreakdown ? 'wo-status-pill--active' : ''}`}
+                  onClick={() => setShowBreakdown((prev) => !prev)}
+                  title={t('expenses.breakdown.title', { defaultValue: 'Category & Subcategory Breakdown' })}
+                >
+                  <PieChart size={14} />
+                  <span>{t('expenses.breakdown.button', { defaultValue: 'Breakdown' })}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="wo-reset-btn"
+                  onClick={() => {
+                    setSelectedCategoryFilter('ALL');
+                    setSelectedSubcategoryFilter('ALL');
+                    const range = getInitialThisMonthRange();
+                    setStartDateFilter(range.start);
+                    setEndDateFilter(range.end);
+                    setDatePreset('thisMonth');
+                    setSearchQuery('');
+                  }}
+                >
+                  <RotateCcw size={13} />
+                  <span>{t('common.reset')}</span>
+                </button>
+              </div>
+            </div>
+          </section>
 
           {/* Spend Breakdown Panel (Category & Subcategory) */}
           {showBreakdown && (
-            <div style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '16px',
-              padding: '1.5rem',
-              marginBottom: '2rem',
-              boxShadow: 'var(--shadow-sm)',
-            }}>
+            <div className="dashboard-card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <PieChart size={20} style={{ color: 'var(--primary)' }} />
@@ -937,322 +871,345 @@ export function ExpensesPage() {
           )}
 
           {/* Data Table */}
-          <div className="data-table-wrap" style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '12px', overflow: 'hidden' }}>
-            {loading ? (
-              <div className="loading-state" style={{ display: 'flex', justifyContent: 'center', padding: '3rem' }}>
-                <Loader2 size={36} className="spinner" />
+          {loading ? (
+            <div className="table-loading">
+              <Loader2 size={32} className="spinner" />
+              <span>{t('common.loading')}</span>
+            </div>
+          ) : filteredExpenses.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-state__icon">
+                <DollarSign size={48} />
               </div>
-            ) : filteredExpenses.length === 0 ? (
-              <div className="empty-state" style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
-                <DollarSign size={48} style={{ margin: '0 auto 1rem', opacity: 0.5 }} />
-                <p>{t('expenses.messages.noExpenses')}</p>
-              </div>
-            ) : (
-              <>
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>{t('expenses.fields.date')}</th>
-                      <th>{t('expenses.fields.title')}</th>
-                      <th>{t('expenses.fields.category')}</th>
-                      <th>{t('expenses.fields.amount')}</th>
-                      <th>{t('expenses.fields.paymentMethod')}</th>
-                      <th>{t('common.actions')}</th>
+              <h3 className="empty-state__title">
+                {t('expenses.messages.noExpenses')}
+              </h3>
+              <p className="empty-state__text">
+                {expenses.length === 0
+                  ? t('expenses.subtitle')
+                  : t('processesPage.adjustFilters', { defaultValue: 'Try adjusting your search or filter criteria.' })}
+              </p>
+              {expenses.length === 0 && canCreate && (
+                <button className="btn btn--primary" onClick={handleOpenCreateExpense}>
+                  <Plus size={18} />
+                  <span>{t('expenses.addExpense')}</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="data-table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{t('expenses.fields.date')}</th>
+                    <th>{t('expenses.fields.title')}</th>
+                    <th>{t('expenses.fields.category')}</th>
+                    <th>{t('expenses.fields.amount')}</th>
+                    <th>{t('expenses.fields.paymentMethod')}</th>
+                    <th>{t('common.actions')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginatedExpenses.map((exp) => (
+                    <tr key={exp.id}>
+                      <td style={{ fontWeight: 500 }}>{formatDate(exp.date)}</td>
+                      <td>
+                        <div className="cell-primary" style={{ fontWeight: 600 }}>{exp.title}</div>
+                        {exp.description && <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{exp.description}</div>}
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' }}>
+                          <span className="badge badge--neutral" style={{ fontWeight: 500 }}>{exp.category?.name || '-'}</span>
+                          {exp.subcategory && (
+                            <span style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '3px',
+                              fontSize: '0.75rem',
+                              color: 'var(--text-secondary)',
+                              backgroundColor: 'var(--bg-light)',
+                              padding: '1px 6px',
+                              borderRadius: '4px',
+                              border: '1px solid var(--border)',
+                            }}>
+                              <Tag size={10} style={{ opacity: 0.7 }} />
+                              {exp.subcategory.name}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{formatPrice(exp.amount)}</td>
+                      <td>{exp.paymentMethod}</td>
+                      <td>
+                        <div style={{ display: 'inline-flex', gap: '0.5rem' }}>
+                          <button
+                            className="btn-action btn-action--primary"
+                            onClick={() => handleOpenViewExpense(exp)}
+                            title={t('common.view')}
+                          >
+                            <Eye size={16} />
+                          </button>
+                          <button
+                            className="btn-action btn-action--edit"
+                            onClick={() => handleOpenEditExpense(exp)}
+                            title={t('common.edit')}
+                          >
+                            <Edit2 size={16} />
+                          </button>
+                          {canDelete && (
+                            <button
+                              className="btn-action btn-action--danger"
+                              onClick={() => handleOpenDeleteExpense(exp)}
+                              title={t('common.delete')}
+                            >
+                              <Trash2 size={16} style={{ color: 'var(--danger)' }} />
+                            </button>
+                          )}
+                        </div>
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {paginatedExpenses.map((exp) => (
-                      <tr key={exp.id}>
-                        <td style={{ fontWeight: 500 }}>{formatDate(exp.date)}</td>
-                        <td>
-                          <div className="cell-primary" style={{ fontWeight: 600 }}>{exp.title}</div>
-                          {exp.description && <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{exp.description}</div>}
-                        </td>
-                        <td>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' }}>
-                            <span className="badge badge--neutral" style={{ fontWeight: 500 }}>{exp.category?.name || '-'}</span>
-                            {exp.subcategory && (
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '3px',
-                                fontSize: '0.75rem',
-                                color: 'var(--text-secondary)',
-                                backgroundColor: 'var(--bg-light)',
-                                padding: '1px 6px',
-                                borderRadius: '4px',
-                                border: '1px solid var(--border)',
-                              }}>
-                                <Tag size={10} style={{ opacity: 0.7 }} />
-                                {exp.subcategory.name}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{formatPrice(exp.amount)}</td>
-                        <td>{exp.paymentMethod}</td>
-                        <td>
-                          <div style={{ display: 'inline-flex', gap: '0.5rem' }}>
-                            <button
-
-                              className="btn-action btn-action--primary" onClick={() => handleOpenViewExpense(exp)}
-                              title={t('common.view')}
-                            >
-                              <Eye size={16} />
-                            </button>
-                            <button
-
-                              className="btn-action btn-action--edit" onClick={() => handleOpenEditExpense(exp)}
-                              title={t('common.edit')}
-                            >
-                              <Edit2 size={16} />
-                            </button>
-                            {canDelete && (
-                              <button
-                                className="btn-action btn-action--danger"
-                                onClick={() => handleOpenDeleteExpense(exp)}
-                                title={t('common.delete')}
-                              >
-                                <Trash2 size={16} style={{ color: 'var(--danger)' }} />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <Pagination
-                  currentPage={currentPage}
-                  totalItems={filteredExpenses.length}
-                  pageSize={PAGE_SIZE}
-                  onPageChange={setCurrentPage}
-                />
-              </>
-            )}
-          </div>
-        </div>
+                  ))}
+                </tbody>
+              </table>
+              <Pagination
+                currentPage={currentPage}
+                totalItems={filteredExpenses.length}
+                pageSize={PAGE_SIZE}
+                onPageChange={setCurrentPage}
+              />
+            </div>
+          )}
+        </>
       )}
 
       {/* CATEGORIES TAB */}
       {activeTab === 'CATEGORIES' && (
-        <div style={{ maxWidth: '900px', margin: '0 auto' }}>
-          {canCreate && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
-              <button className="btn btn--primary" onClick={handleOpenCategoryCreateModal}>
-                <Plus size={18} />
-                <span>{t('expenses.addCategory')}</span>
-              </button>
-            </div>
-          )}
+        <>
+          {/* Category Toolbar (Aligned with Reference WO Filter Design) */}
+          <section className="wo-toolbar-panel">
+            <div className="wo-toolbar__top">
+              <div className="wo-search-box">
+                <Search size={15} className="wo-search-box__icon" />
+                <input
+                  type="text"
+                  className="wo-search-box__input"
+                  placeholder={t('common.search')}
+                  value={categorySearchQuery}
+                  onChange={(e) => setCategorySearchQuery(e.target.value)}
+                />
+                {categorySearchQuery && (
+                  <button type="button" className="wo-search-box__clear" onClick={() => setCategorySearchQuery('')}>
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
 
-          {/* Category Toolbar */}
-          <div className="table-toolbar" style={{ gap: '1rem', marginBottom: '1.5rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center' }}>
-            <div className="search-input-wrap" style={{ flexGrow: 1 }}>
-              <Search size={16} className="search-input__icon" />
-              <input
-                type="text"
-                className="form-input search-input"
-                placeholder={t('common.search')}
-                value={categorySearchQuery}
-                onChange={(e) => setCategorySearchQuery(e.target.value)}
-                style={{ width: '100%', height: '38px' }}
-              />
               {categorySearchQuery && (
-                <button className="search-input__clear" onClick={() => setCategorySearchQuery('')}>
-                  <X size={14} />
+                <div className="wo-toolbar__top-right">
+                  <button
+                    type="button"
+                    className="wo-reset-btn"
+                    onClick={() => setCategorySearchQuery('')}
+                  >
+                    <RotateCcw size={13} />
+                    <span>{t('common.reset')}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Categories Grid Table UI */}
+          {loading ? (
+            <div className="table-loading">
+              <Loader2 size={32} className="spinner" />
+              <span>{t('common.loading')}</span>
+            </div>
+          ) : filteredCategories.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-state__icon">
+                <Layers size={48} />
+              </div>
+              <h3 className="empty-state__title">
+                {t('expenses.messages.noCategories')}
+              </h3>
+              <p className="empty-state__text">
+                {categories.length === 0
+                  ? t('expenses.subtitle')
+                  : t('processesPage.adjustFilters', { defaultValue: 'Try adjusting your search or filter criteria.' })}
+              </p>
+              {categories.length === 0 && canCreate && (
+                <button className="btn btn--primary" onClick={handleOpenCategoryCreateModal}>
+                  <Plus size={18} />
+                  <span>{t('expenses.addCategory')}</span>
                 </button>
               )}
             </div>
-            <button
-              type="button"
-              className="btn btn--secondary"
-              onClick={() => setCategorySearchQuery('')}
-              style={{ height: '38px', padding: '0 1.25rem', borderRadius: '8px' }}
-            >
-              {t('common.reset')}
-            </button>
-          </div>
-
-          {/* Categories Grid Table UI */}
-          <div>
-            {loading ? (
-              <div className="loading-state" style={{ display: 'flex', justifyContent: 'center', padding: '3rem' }}>
-                <Loader2 size={36} className="spinner" />
-              </div>
-            ) : filteredCategories.length === 0 ? (
-              <div className="empty-state" style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
-                <Layers size={48} style={{ margin: '0 auto 1rem', opacity: 0.5 }} />
-                <p>{t('expenses.messages.noCategories')}</p>
-              </div>
-            ) : (
-              <>
-                <div className="data-table-wrap" style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '12px', overflow: 'hidden' }}>
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th style={{ width: '40px' }}></th>
-                        <th>{t('expenses.fields.categoryName')}</th>
-                        <th>{t('expenses.fields.categoryDescription')}</th>
-                        <th>{t('expenses.subcategories.title', { defaultValue: 'Subcategories' })}</th>
-                        <th>{t('common.actions')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {paginatedCategories.map((cat) => {
-                        const isExpanded = expandedCategoryIds.includes(cat.id);
-                        const subCount = cat.subcategories?.length || 0;
-                        return (
-                          <React.Fragment key={cat.id}>
-                            <tr style={{ backgroundColor: isExpanded ? 'var(--bg-light)' : undefined }}>
-                              <td>
+          ) : (
+            <div className="data-table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: '40px' }}></th>
+                    <th>{t('expenses.fields.categoryName')}</th>
+                    <th>{t('expenses.fields.categoryDescription')}</th>
+                    <th>{t('expenses.subcategories.title', { defaultValue: 'Subcategories' })}</th>
+                    <th>{t('common.actions')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginatedCategories.map((cat) => {
+                    const isExpanded = expandedCategoryIds.includes(cat.id);
+                    const subCount = cat.subcategories?.length || 0;
+                    return (
+                      <React.Fragment key={cat.id}>
+                        <tr style={{ backgroundColor: isExpanded ? 'var(--bg-light)' : undefined }}>
+                          <td>
+                            <button
+                              type="button"
+                              onClick={() => toggleExpandCategory(cat.id)}
+                              className="btn-action"
+                              title={isExpanded ? t('common.collapse', { defaultValue: 'Collapse' }) : t('common.expand', { defaultValue: 'Expand' })}
+                              style={{ padding: '4px', cursor: 'pointer' }}
+                            >
+                              {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                            </button>
+                          </td>
+                          <td style={{ fontWeight: 600 }}>{cat.name}</td>
+                          <td>{cat.description || '-'}</td>
+                          <td>
+                            <span className="badge badge--neutral" style={{ fontSize: '0.75rem' }}>
+                              {subCount} {subCount === 1 ? t('expenses.subcategories.singular', { defaultValue: 'subcategory' }) : t('expenses.subcategories.plural', { defaultValue: 'subcategories' })}
+                            </span>
+                          </td>
+                          <td>
+                            <div style={{ display: 'inline-flex', gap: '0.5rem', alignItems: 'center' }}>
+                              {canCreate && (
                                 <button
-                                  type="button"
-                                  onClick={() => toggleExpandCategory(cat.id)}
                                   className="btn-action"
-                                  title={isExpanded ? t('common.collapse', { defaultValue: 'Collapse' }) : t('common.expand', { defaultValue: 'Expand' })}
-                                  style={{ padding: '4px', cursor: 'pointer' }}
+                                  onClick={() => handleOpenAddSubcategory(cat)}
+                                  title={t('expenses.subcategories.addSubcategory', { defaultValue: 'Add Subcategory' })}
+                                  style={{ color: 'var(--primary)' }}
                                 >
-                                  {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                                  <FolderPlus size={16} />
                                 </button>
-                              </td>
-                              <td style={{ fontWeight: 600 }}>{cat.name}</td>
-                              <td>{cat.description || '-'}</td>
-                              <td>
-                                <span className="badge badge--neutral" style={{ fontSize: '0.75rem' }}>
-                                  {subCount} {subCount === 1 ? t('expenses.subcategories.singular', { defaultValue: 'subcategory' }) : t('expenses.subcategories.plural', { defaultValue: 'subcategories' })}
-                                </span>
-                              </td>
-                              <td>
-                                <div style={{ display: 'inline-flex', gap: '0.5rem', alignItems: 'center' }}>
+                              )}
+                              <button
+                                className="btn-action btn-action--edit"
+                                onClick={() => handleOpenCategoryEditModal(cat)}
+                                title={t('common.edit')}
+                              >
+                                <Edit2 size={16} />
+                              </button>
+                              {canDelete && (
+                                <button
+                                  className="btn-action btn-action--danger"
+                                  onClick={() => handleOpenDeleteCategory(cat)}
+                                  title={t('common.delete')}
+                                >
+                                  <Trash2 size={16} style={{ color: 'var(--danger)' }} />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                        {isExpanded && (
+                          <tr style={{ backgroundColor: 'var(--bg-light)' }}>
+                            <td colSpan={5} style={{ padding: '0.75rem 1rem 1.25rem 3rem' }}>
+                              <div style={{
+                                backgroundColor: 'var(--bg-surface)',
+                                border: '1px solid var(--border)',
+                                borderRadius: '8px',
+                                padding: '1rem',
+                              }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                                  <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                                    {t('expenses.subcategories.subcategoriesOf', { defaultValue: 'Subcategories of' })} <strong>{cat.name}</strong>
+                                  </span>
                                   {canCreate && (
                                     <button
-                                      className="btn-action"
+                                      type="button"
+                                      className="btn btn--secondary btn--sm"
                                       onClick={() => handleOpenAddSubcategory(cat)}
-                                      title={t('expenses.subcategories.addSubcategory', { defaultValue: 'Add Subcategory' })}
-                                      style={{ color: 'var(--primary)' }}
+                                      style={{ fontSize: '0.75rem', padding: '0.25rem 0.75rem', height: '28px' }}
                                     >
-                                      <FolderPlus size={16} />
-                                    </button>
-                                  )}
-                                  <button
-                                    className="btn-action btn-action--edit"
-                                    onClick={() => handleOpenCategoryEditModal(cat)}
-                                    title={t('common.edit')}
-                                  >
-                                    <Edit2 size={16} />
-                                  </button>
-                                  {canDelete && (
-                                    <button
-                                      className="btn-action btn-action--danger"
-                                      onClick={() => handleOpenDeleteCategory(cat)}
-                                      title={t('common.delete')}
-                                    >
-                                      <Trash2 size={16} style={{ color: 'var(--danger)' }} />
+                                      <Plus size={14} />
+                                      <span>{t('expenses.subcategories.addSubcategory', { defaultValue: 'Add Subcategory' })}</span>
                                     </button>
                                   )}
                                 </div>
-                              </td>
-                            </tr>
-                            {isExpanded && (
-                              <tr style={{ backgroundColor: 'var(--bg-light)' }}>
-                                <td colSpan={5} style={{ padding: '0.75rem 1rem 1.25rem 3rem' }}>
-                                  <div style={{
-                                    backgroundColor: 'var(--bg-surface)',
-                                    border: '1px solid var(--border)',
-                                    borderRadius: '8px',
-                                    padding: '1rem',
-                                  }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                                      <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                                        {t('expenses.subcategories.subcategoriesOf', { defaultValue: 'Subcategories of' })} <strong>{cat.name}</strong>
-                                      </span>
-                                      {canCreate && (
-                                        <button
-                                          type="button"
-                                          className="btn btn--secondary btn--sm"
-                                          onClick={() => handleOpenAddSubcategory(cat)}
-                                          style={{ fontSize: '0.75rem', padding: '0.25rem 0.75rem', height: '28px' }}
-                                        >
-                                          <Plus size={14} />
-                                          <span>{t('expenses.subcategories.addSubcategory', { defaultValue: 'Add Subcategory' })}</span>
-                                        </button>
-                                      )}
-                                    </div>
 
-                                    {(!cat.subcategories || cat.subcategories.length === 0) ? (
-                                      <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                                        {t('expenses.subcategories.noSubcategoriesYet', { defaultValue: 'No subcategories yet. Click "Add Subcategory" to create one.' })}
-                                      </p>
-                                    ) : (
-                                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                                        {cat.subcategories.map((sub) => (
-                                          <div
-                                            key={sub.id}
-                                            style={{
-                                              display: 'flex',
-                                              justifyContent: 'space-between',
-                                              alignItems: 'center',
-                                              padding: '0.5rem 0.75rem',
-                                              backgroundColor: 'var(--bg-light)',
-                                              border: '1px solid var(--border)',
-                                              borderRadius: '6px',
-                                            }}
+                                {(!cat.subcategories || cat.subcategories.length === 0) ? (
+                                  <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                                    {t('expenses.subcategories.noSubcategoriesYet', { defaultValue: 'No subcategories yet. Click "Add Subcategory" to create one.' })}
+                                  </p>
+                                ) : (
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                                    {cat.subcategories.map((sub) => (
+                                      <div
+                                        key={sub.id}
+                                        style={{
+                                          display: 'flex',
+                                          justifyContent: 'space-between',
+                                          alignItems: 'center',
+                                          padding: '0.5rem 0.75rem',
+                                          backgroundColor: 'var(--bg-light)',
+                                          border: '1px solid var(--border)',
+                                          borderRadius: '6px',
+                                        }}
+                                      >
+                                        <div>
+                                          <span style={{ fontWeight: 600, fontSize: '0.875rem', color: 'var(--text-primary)' }}>
+                                            {sub.name}
+                                          </span>
+                                          {sub.description && (
+                                            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginLeft: '0.5rem' }}>
+                                              — {sub.description}
+                                            </span>
+                                          )}
+                                        </div>
+                                        <div style={{ display: 'inline-flex', gap: '0.375rem' }}>
+                                          <button
+                                            className="btn-action btn-action--edit"
+                                            onClick={() => handleOpenEditSubcategory(sub, cat)}
+                                            title={t('common.edit')}
+                                            style={{ padding: '2px' }}
                                           >
-                                            <div>
-                                              <span style={{ fontWeight: 600, fontSize: '0.875rem', color: 'var(--text-primary)' }}>
-                                                {sub.name}
-                                              </span>
-                                              {sub.description && (
-                                                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginLeft: '0.5rem' }}>
-                                                  — {sub.description}
-                                                </span>
-                                              )}
-                                            </div>
-                                            <div style={{ display: 'inline-flex', gap: '0.375rem' }}>
-                                              <button
-                                                className="btn-action btn-action--edit"
-                                                onClick={() => handleOpenEditSubcategory(sub, cat)}
-                                                title={t('common.edit')}
-                                                style={{ padding: '2px' }}
-                                              >
-                                                <Edit2 size={14} />
-                                              </button>
-                                              {canDelete && (
-                                                <button
-                                                  className="btn-action btn-action--danger"
-                                                  onClick={() => handleOpenDeleteSubcategory(sub)}
-                                                  title={t('common.delete')}
-                                                  style={{ padding: '2px' }}
-                                                >
-                                                  <Trash2 size={14} style={{ color: 'var(--danger)' }} />
-                                                </button>
-                                              )}
-                                            </div>
-                                          </div>
-                                        ))}
+                                            <Edit2 size={14} />
+                                          </button>
+                                          {canDelete && (
+                                            <button
+                                              className="btn-action btn-action--danger"
+                                              onClick={() => handleOpenDeleteSubcategory(sub)}
+                                              title={t('common.delete')}
+                                              style={{ padding: '2px' }}
+                                            >
+                                              <Trash2 size={14} style={{ color: 'var(--danger)' }} />
+                                            </button>
+                                          )}
+                                        </div>
                                       </div>
-                                    )}
+                                    ))}
                                   </div>
-                                </td>
-                              </tr>
-                            )}
-                          </React.Fragment>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-                <Pagination
-                  currentPage={categoryCurrentPage}
-                  totalItems={filteredCategories.length}
-                  pageSize={PAGE_SIZE}
-                  onPageChange={setCategoryCurrentPage}
-                />
-              </>
-            )}
-          </div>
-        </div>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <Pagination
+                currentPage={categoryCurrentPage}
+                totalItems={filteredCategories.length}
+                pageSize={PAGE_SIZE}
+                onPageChange={setCategoryCurrentPage}
+              />
+            </div>
+          )}
+        </>
       )}
 
       {/* EXPENSE FORM MODAL OVERLAY */}

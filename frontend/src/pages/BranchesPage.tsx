@@ -14,6 +14,7 @@ import {
   Phone,
   MapPin,
   Trash2,
+  RotateCcw,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
@@ -328,36 +329,53 @@ export function BranchesPage() {
         </div>
       </div>
 
-      {/* Toolbar */}
-      <div className="table-toolbar">
-        <div className="search-input-wrap">
-          <Search size={16} className="search-input__icon" />
-          <input
-            id="input-branch-search"
-            type="text"
-            className="form-input search-input"
-            placeholder={t('branches.searchPlaceholder')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button className="search-input__clear" onClick={() => setSearch('')}>
-              <X size={14} />
-            </button>
-          )}
+      {/* Toolbar (Aligned with Reference WO Filter Design) */}
+      <section className="wo-toolbar-panel">
+        <div className="wo-toolbar__top">
+          <div className="wo-search-box">
+            <Search size={15} className="wo-search-box__icon" />
+            <input
+              id="input-branch-search"
+              type="text"
+              className="wo-search-box__input"
+              placeholder={t('branches.searchPlaceholder')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button type="button" className="wo-search-box__clear" onClick={() => setSearch('')}>
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          <div className="wo-status-pills">
+            {(['ALL', 'ACTIVE', 'INACTIVE'] as StatusFilter[]).map((s) => (
+              <button
+                key={s}
+                type="button"
+                className={`wo-status-pill ${statusFilter === s ? 'wo-status-pill--active' : ''}`}
+                onClick={() => setStatusFilter(s)}
+              >
+                <span>{s === 'ALL' ? t('common.all') : s === 'ACTIVE' ? t('enums.userStatus.ACTIVE') : t('enums.userStatus.INACTIVE')}</span>
+              </button>
+            ))}
+            {(search || statusFilter !== 'ALL') && (
+              <button
+                type="button"
+                className="wo-reset-btn"
+                onClick={() => {
+                  setSearch('');
+                  setStatusFilter('ALL');
+                }}
+              >
+                <RotateCcw size={13} />
+                <span>{t('workOrders.resetFilters', { defaultValue: 'Reset' })}</span>
+              </button>
+            )}
+          </div>
         </div>
-        <div className="table-toolbar__filters">
-          {(['ALL', 'ACTIVE', 'INACTIVE'] as StatusFilter[]).map((s) => (
-            <button
-              key={s}
-              className={`filter-chip ${statusFilter === s ? 'filter-chip--active' : ''}`}
-              onClick={() => setStatusFilter(s)}
-            >
-              {s === 'ALL' ? t('common.all') : s === 'ACTIVE' ? t('enums.userStatus.ACTIVE') : t('enums.userStatus.INACTIVE')}
-            </button>
-          ))}
-        </div>
-      </div>
+      </section>
 
       {/* Table */}
       {loading ? (

@@ -834,7 +834,7 @@ export const WorkOrderOdontogramModal: React.FC<WorkOrderOdontogramModalProps> =
                   width: '34px',
                   height: '34px',
                   borderRadius: 'var(--radius-md)',
-                  backgroundColor: 'rgba(59, 130, 246, 0.12)',
+                  backgroundColor: 'rgba(37, 99, 235, 0.12)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -949,69 +949,33 @@ export const WorkOrderOdontogramModal: React.FC<WorkOrderOdontogramModalProps> =
 
         {/* ─── 2. SEPARATE TABS HEADER ──────────────────────── */}
         <div
+          className="modal-tabs"
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            padding: '0.75rem 1.25rem 0 1.25rem',
-            borderBottom: '1px solid var(--border)',
+            padding: '0 1.25rem',
             backgroundColor: 'var(--bg-surface)',
+            marginBottom: 0,
           }}
         >
           <button
             type="button"
-            className={`btn ${activeTab === 'DIAGNOSTICS' ? 'btn--primary' : 'btn--ghost'}`}
+            className={`modal-tab-btn ${activeTab === 'DIAGNOSTICS' ? 'modal-tab-btn--active' : ''}`}
             onClick={() => setActiveTab('DIAGNOSTICS')}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              fontWeight: 600,
-              borderRadius: 'var(--radius-md) var(--radius-md) 0 0',
-              padding: '0.5rem 1rem',
-            }}
           >
             <Activity size={16} />
             <span>{t('odontogramSettings.tabs.diagnostics', { defaultValue: 'Diagnostics' })}</span>
-            <span
-              style={{
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                padding: '2px 7px',
-                borderRadius: '100px',
-                backgroundColor: activeTab === 'DIAGNOSTICS' ? 'rgba(255, 255, 255, 0.25)' : 'var(--bg-overlay)',
-                color: activeTab === 'DIAGNOSTICS' ? '#fff' : 'var(--text-muted)',
-              }}
-            >
+            <span className="modal-tab-btn__badge">
               {diagnosticTeethCount}
             </span>
           </button>
 
           <button
             type="button"
-            className={`btn ${activeTab === 'TREATMENT_PLAN' ? 'btn--primary' : 'btn--ghost'}`}
+            className={`modal-tab-btn ${activeTab === 'TREATMENT_PLAN' ? 'modal-tab-btn--active' : ''}`}
             onClick={() => setActiveTab('TREATMENT_PLAN')}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              fontWeight: 600,
-              borderRadius: 'var(--radius-md) var(--radius-md) 0 0',
-              padding: '0.5rem 1rem',
-            }}
           >
             <Layers size={16} />
             <span>{t('odontogram.treatmentPlan', { defaultValue: 'Treatment Plan' })}</span>
-            <span
-              style={{
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                padding: '2px 7px',
-                borderRadius: '100px',
-                backgroundColor: activeTab === 'TREATMENT_PLAN' ? 'rgba(255, 255, 255, 0.25)' : 'var(--bg-overlay)',
-                color: activeTab === 'TREATMENT_PLAN' ? '#fff' : 'var(--text-muted)',
-              }}
-            >
+            <span className="modal-tab-btn__badge">
               {treatmentTeethCount}
             </span>
           </button>

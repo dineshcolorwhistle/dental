@@ -21,6 +21,7 @@ import {
   FileText,
   QrCode,
   MessageCircle,
+  RotateCcw,
 } from 'lucide-react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -93,11 +94,11 @@ function ProcessTimer({ startedAt, lastPausedAt, totalPauseDuration, status }: {
       fontFamily: 'monospace',
       fontSize: '1.25rem',
       fontWeight: 700,
-      color: status === 'PAUSED' ? 'var(--warning)' : 'var(--accent-primary)',
-      backgroundColor: status === 'PAUSED' ? 'rgba(241,196,15,0.08)' : 'rgba(111,174,217,0.08)',
+      color: status === 'PAUSED' ? 'var(--warning)' : 'var(--primary-text)',
+      backgroundColor: status === 'PAUSED' ? 'rgba(241,196,15,0.08)' : 'var(--primary-light)',
       padding: '4px 12px',
       borderRadius: '6px',
-      border: `1px solid ${status === 'PAUSED' ? 'var(--warning)' : 'var(--accent-primary)'}`,
+      border: `1px solid ${status === 'PAUSED' ? 'var(--warning)' : 'var(--primary)'}`,
       display: 'inline-flex',
       alignItems: 'center',
       gap: '6px'
@@ -551,7 +552,7 @@ export function TechnicianWorkOrdersPage() {
       case 'COMPLETED':
         return 'rgba(46,204,113,0.1)';
       case 'IN_PROGRESS':
-        return 'rgba(111,174,217,0.1)';
+        return 'var(--primary-light)';
       case 'PAUSED':
         return 'rgba(241,196,15,0.1)';
       default:
@@ -597,95 +598,101 @@ export function TechnicianWorkOrdersPage() {
 
   return (
     <div className="work-orders-page animate-fade-in" style={{ position: 'relative' }}>
-      {/* Search and Tabs Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
+      {/* Page Header */}
+      <div className="page-header" style={{ marginBottom: '1.25rem' }}>
         <div>
-          <h1 className="dashboard-page__title">{t('navigation.workOrders')}</h1>
-          <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
+          <h1 className="page-header__title">{t('navigation.workOrders')}</h1>
+          <p className="page-header__subtitle">
             {t('workOrder.manageAssignedProcesses')}
           </p>
         </div>
+      </div>
 
-        <div className="search-input-wrap">
-          <Search size={16} className="search-input__icon" />
-          <input
-            id="input-tech-wo-search"
-            type="text"
-            className="form-input search-input"
-            placeholder={t('workOrders.searchPlaceholder', { defaultValue: 'Search by folio, patient, doctor...' })}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          {searchQuery && (
+      {/* Filter & Search Toolbar (Aligned with Reference WO Filter Design) */}
+      <section className="wo-toolbar-panel" style={{ marginBottom: '1.5rem' }}>
+        <div className="wo-toolbar__top">
+          <div className="wo-search-box">
+            <Search size={15} className="wo-search-box__icon" />
+            <input
+              id="input-tech-wo-search"
+              type="text"
+              className="wo-search-box__input"
+              placeholder={t('workOrders.searchPlaceholder', { defaultValue: 'Search by folio, patient, doctor...' })}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                className="wo-search-box__clear"
+                onClick={() => setSearchQuery('')}
+                title={t('common.clear', { defaultValue: 'Clear' })}
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          <div className="wo-toolbar__top-right">
             <button
               type="button"
-              className="search-input__clear"
-              onClick={() => setSearchQuery('')}
-              title={t('common.clear', { defaultValue: 'Clear' })}
+              className={`wo-unread-btn ${
+                onlyUnreadFilter
+                  ? 'wo-unread-btn--active'
+                  : unreadWOCount > 0
+                    ? 'wo-unread-btn--has-unread'
+                    : ''
+              }`}
+              onClick={() => {
+                setOnlyUnreadFilter((prev) => !prev);
+                setSelectedOrder(null);
+              }}
             >
-              <X size={14} />
+              <MessageCircle size={15} />
+              <span>{t('workOrders.unreadChats', { defaultValue: 'Unread Chats' })}</span>
+              {unreadWOCount > 0 && (
+                <span className="wo-unread-btn__badge">{unreadWOCount}</span>
+              )}
+            </button>
+          </div>
+        </div>
+
+        <div className="wo-status-pills">
+          {(['ALL', 'PENDING', 'IN_PROGRESS', 'COMPLETED'] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              className={`wo-status-pill ${activeTab === tab && !onlyUnreadFilter ? 'wo-status-pill--active' : ''}`}
+              onClick={() => { setActiveTab(tab); setSelectedOrder(null); setOnlyUnreadFilter(false); }}
+            >
+              <span>
+                {tab === 'ALL'
+                  ? t('workOrder.allAssigned')
+                  : tab === 'PENDING'
+                    ? t('enums.processStatus.NOT_STARTED')
+                    : tab === 'IN_PROGRESS'
+                      ? t('workOrder.inProgressPausedTab')
+                      : t('enums.processStatus.COMPLETED')}
+              </span>
+            </button>
+          ))}
+          {(searchQuery || activeTab !== 'ALL' || onlyUnreadFilter) && (
+            <button
+              type="button"
+              className="wo-reset-btn"
+              onClick={() => {
+                setSearchQuery('');
+                setActiveTab('ALL');
+                setOnlyUnreadFilter(false);
+                setSelectedOrder(null);
+              }}
+            >
+              <RotateCcw size={13} />
+              <span>{t('workOrders.resetFilters', { defaultValue: 'Reset' })}</span>
             </button>
           )}
         </div>
-      </div>
-
-      {/* Tabs Row */}
-      <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid var(--border)', paddingBottom: '0.75rem', marginBottom: '1.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-        {(['ALL', 'PENDING', 'IN_PROGRESS', 'COMPLETED'] as const).map((tab) => (
-          <button
-            key={tab}
-            className={`btn btn--sm ${activeTab === tab && !onlyUnreadFilter ? 'btn--primary' : 'btn--outline'}`}
-            style={{ padding: '0.35rem 1rem', borderRadius: '100px', fontSize: '0.75rem', textTransform: 'capitalize' }}
-            onClick={() => { setActiveTab(tab); setSelectedOrder(null); setOnlyUnreadFilter(false); }}
-          >
-            {tab === 'ALL' ? t('workOrder.allAssigned') : tab === 'PENDING' ? t('enums.processStatus.NOT_STARTED') : tab === 'IN_PROGRESS' ? t('workOrder.inProgressPausedTab') : t('enums.processStatus.COMPLETED')}
-          </button>
-        ))}
-
-        {/* Unread Chats Filter */}
-        <button
-          type="button"
-          className={`btn btn--sm ${onlyUnreadFilter ? 'btn--primary' : 'btn--outline'}`}
-          style={{
-            padding: '0.35rem 1rem',
-            borderRadius: '100px',
-            fontSize: '0.75rem',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.4rem',
-            borderColor: onlyUnreadFilter ? '#7C3AED' : unreadWOCount > 0 ? 'var(--info-border)' : undefined,
-            backgroundColor: onlyUnreadFilter ? '#7C3AED' : unreadWOCount > 0 ? 'var(--info-bg)' : undefined,
-            color: onlyUnreadFilter ? '#FFFFFF' : unreadWOCount > 0 ? 'var(--info-text)' : undefined,
-            cursor: 'pointer',
-          }}
-          onClick={() => {
-            setOnlyUnreadFilter((prev) => !prev);
-            setSelectedOrder(null);
-          }}
-        >
-          <MessageCircle size={14} />
-          <span>{t('workOrders.unreadChats', { defaultValue: 'Unread Chats' })}</span>
-          {unreadWOCount > 0 && (
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                minWidth: '16px',
-                height: '16px',
-                padding: '0 4px',
-                borderRadius: '9999px',
-                fontSize: '0.65rem',
-                fontWeight: 700,
-                backgroundColor: onlyUnreadFilter ? '#ffffff' : '#EF4444',
-                color: onlyUnreadFilter ? '#7C3AED' : '#ffffff',
-              }}
-            >
-              {unreadWOCount}
-            </span>
-          )}
-        </button>
-      </div>
+      </section>
 
       {/* Main Container: Full width card list since detail drawer is now a premium modal */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -743,7 +750,7 @@ export function TechnicianWorkOrdersPage() {
                             border: 'none',
                             background: 'transparent',
                             cursor: 'pointer',
-                            color: 'var(--accent-primary, #6FAED9)',
+                            color: 'var(--primary-text)',
                             display: 'inline-flex',
                             alignItems: 'center',
                             padding: '2px',
@@ -780,7 +787,7 @@ export function TechnicianWorkOrdersPage() {
                             border: 'none',
                             background: 'transparent',
                             cursor: 'pointer',
-                            color: '#0284C7',
+                            color: 'var(--primary-text)',
                             display: 'inline-flex',
                             alignItems: 'center',
                             padding: '2px',
@@ -935,9 +942,9 @@ export function TechnicianWorkOrdersPage() {
                     fontWeight: 600,
                     padding: '3px 10px',
                     borderRadius: '6px',
-                    backgroundColor: 'rgba(111, 174, 217, 0.1)',
-                    color: 'var(--accent-primary)',
-                    border: '1px solid rgba(111, 174, 217, 0.2)'
+                    backgroundColor: 'var(--primary-light)',
+                    color: 'var(--primary-text)',
+                    border: '1px solid rgba(37, 99, 235, 0.22)'
                   }}>
                     {selectedOrder.patient}
                   </span>
@@ -965,17 +972,7 @@ export function TechnicianWorkOrdersPage() {
                   <button
                     type="button"
                     className="btn btn--outline btn--sm"
-                    style={{
-                      padding: '3px 10px',
-                      fontSize: '0.75rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      borderRadius: '6px',
-                      height: '26px',
-                      color: 'var(--primary)',
-                      borderColor: 'var(--info-border)'
-                    }}
+                    style={{ padding: '3px 10px', height: '26px' }}
                     onClick={(e) => {
                       e.stopPropagation();
                       navigate(`/work-orders/${selectedOrder.id}/odontogram`);
@@ -1029,11 +1026,11 @@ export function TechnicianWorkOrdersPage() {
                         fontWeight: 700,
                         textTransform: 'uppercase',
                         letterSpacing: '0.04em',
-                        color: 'var(--accent-primary)',
-                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        color: 'var(--primary-text)',
+                        backgroundColor: 'var(--primary-light)',
                         padding: '3px 8px',
                         borderRadius: '4px',
-                        border: '1px solid rgba(59, 130, 246, 0.2)'
+                        border: '1px solid rgba(37, 99, 235, 0.22)'
                       }}
                     >
                       {t('workOrder.step')} {myStep.sequence + 1} / {selectedOrder.processes.length}
@@ -1095,8 +1092,8 @@ export function TechnicianWorkOrdersPage() {
                           gap: '5px',
                           fontSize: '0.75rem',
                           fontWeight: 600,
-                          color: 'var(--accent-primary)',
-                          backgroundColor: 'rgba(59, 130, 246, 0.12)',
+                          color: 'var(--primary-text)',
+                          backgroundColor: 'var(--primary-light)',
                           padding: '3px 9px',
                           borderRadius: '12px'
                         }}
@@ -1160,8 +1157,8 @@ export function TechnicianWorkOrdersPage() {
                           gap: '5px',
                           fontSize: '0.75rem',
                           fontWeight: 600,
-                          color: '#0284C7',
-                          backgroundColor: 'rgba(2, 132, 199, 0.1)',
+                          color: 'var(--primary-text)',
+                          backgroundColor: 'var(--primary-light)',
                           padding: '3px 9px',
                           borderRadius: '12px'
                         }}
@@ -1210,18 +1207,6 @@ export function TechnicianWorkOrdersPage() {
                       <button
                         type="button"
                         className={myStep.reworkActive ? 'btn btn--danger' : 'btn btn--primary'}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          padding: '0.55rem 1.35rem',
-                          fontWeight: 700,
-                          fontSize: '0.875rem',
-                          backgroundColor: myStep.reworkActive ? '#DC2626' : undefined,
-                          borderColor: myStep.reworkActive ? '#DC2626' : undefined,
-                          color: myStep.reworkActive ? '#ffffff' : undefined,
-                          boxShadow: myStep.reworkActive ? '0 2px 8px rgba(220, 38, 38, 0.35)' : '0 2px 8px rgba(59, 130, 246, 0.35)'
-                        }}
                         onClick={() => handleAction(myStep.id, 'start')}
                       >
                         <Play size={16} /> {myStep.reworkActive ? t('workOrder.startRework', { defaultValue: 'Start Rework' }) : t('workOrder.startProcess')}
@@ -1233,14 +1218,6 @@ export function TechnicianWorkOrdersPage() {
                         <button
                           type="button"
                           className="btn btn--warning"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: '0.5rem 1rem',
-                            fontWeight: 600,
-                            fontSize: '0.85rem'
-                          }}
                           onClick={() => handleAction(myStep.id, 'pause')}
                         >
                           <Pause size={15} /> {t('workOrder.pauseProcess')}
@@ -1248,14 +1225,6 @@ export function TechnicianWorkOrdersPage() {
                         <button
                           type="button"
                           className="btn btn--primary"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: '0.5rem 1rem',
-                            fontWeight: 600,
-                            fontSize: '0.85rem'
-                          }}
                           onClick={() => handleAction(myStep.id, 'end')}
                         >
                           <CheckCircle2 size={15} /> {t('workOrder.endProcess')}
@@ -1268,15 +1237,6 @@ export function TechnicianWorkOrdersPage() {
                         <button
                           type="button"
                           className="btn btn--success"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: '0.5rem 1rem',
-                            fontWeight: 600,
-                            fontSize: '0.85rem',
-                            color: '#fff'
-                          }}
                           onClick={() => handleAction(myStep.id, 'resume')}
                         >
                           <Play size={15} /> {t('workOrder.resumeProcess')}
@@ -1390,21 +1350,11 @@ export function TechnicianWorkOrdersPage() {
 
             {/* Modal Tabs navigation */}
             <div style={{ padding: '0 1.75rem', marginTop: '0.75rem', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
-              <div className="modal-tabs" style={{ display: 'flex', gap: '1.5rem' }}>
+              <div className="modal-tabs" style={{ borderBottom: 'none' }}>
                 <button
                   type="button"
                   className={`modal-tab-btn ${detailTab === 'general' ? 'modal-tab-btn--active' : ''}`}
                   onClick={() => setDetailTab('general')}
-                  style={{
-                    padding: '0.75rem 0.5rem',
-                    fontWeight: 600,
-                    border: 'none',
-                    borderBottom: detailTab === 'general' ? '2px solid var(--accent-primary)' : '2px solid transparent',
-                    color: detailTab === 'general' ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                    backgroundColor: 'transparent',
-                    cursor: 'pointer',
-                    fontSize: '0.875rem'
-                  }}
                 >
                   {t('workOrder.generalInformation')}
                 </button>
@@ -1412,16 +1362,6 @@ export function TechnicianWorkOrdersPage() {
                   type="button"
                   className={`modal-tab-btn ${detailTab === 'process' ? 'modal-tab-btn--active' : ''}`}
                   onClick={() => setDetailTab('process')}
-                  style={{
-                    padding: '0.75rem 0.5rem',
-                    fontWeight: 600,
-                    border: 'none',
-                    borderBottom: detailTab === 'process' ? '2px solid var(--accent-primary)' : '2px solid transparent',
-                    color: detailTab === 'process' ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                    backgroundColor: 'transparent',
-                    cursor: 'pointer',
-                    fontSize: '0.875rem'
-                  }}
                 >
                   {t('workOrder.processAndAudit')}
                 </button>
@@ -1429,16 +1369,6 @@ export function TechnicianWorkOrdersPage() {
                   type="button"
                   className={`modal-tab-btn ${detailTab === 'chat' ? 'modal-tab-btn--active' : ''}`}
                   onClick={() => setDetailTab('chat')}
-                  style={{
-                    padding: '0.75rem 0.5rem',
-                    fontWeight: 600,
-                    border: 'none',
-                    borderBottom: detailTab === 'chat' ? '2px solid var(--accent-primary)' : '2px solid transparent',
-                    color: detailTab === 'chat' ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                    backgroundColor: 'transparent',
-                    cursor: 'pointer',
-                    fontSize: '0.875rem'
-                  }}
                 >
                   {t('workOrders.chatTab', { defaultValue: 'Chat' })}
                 </button>
@@ -1483,7 +1413,7 @@ export function TechnicianWorkOrdersPage() {
                           fontSize: '0.8rem',
                           fontWeight: 700,
                           color: 'var(--text-primary)',
-                          backgroundColor: 'rgba(111, 174, 217, 0.1)',
+                          backgroundColor: 'var(--primary-light)',
                           padding: '2px 8px',
                           borderRadius: '6px',
                           border: '1px solid var(--border)',
@@ -1526,9 +1456,9 @@ export function TechnicianWorkOrdersPage() {
                     <div style={{
                       marginTop: '1rem',
                       padding: '0.875rem 1rem',
-                      backgroundColor: 'rgba(2, 132, 199, 0.05)',
+                      backgroundColor: 'var(--primary-light)',
                       borderRadius: '8px',
-                      border: '1px solid rgba(2, 132, 199, 0.2)',
+                      border: '1px solid rgba(37, 99, 235, 0.22)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
@@ -1560,16 +1490,6 @@ export function TechnicianWorkOrdersPage() {
                       <button
                         type="button"
                         className="btn btn--outline btn--sm"
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          color: 'var(--primary)',
-                          borderColor: 'var(--info-border)',
-                          backgroundColor: 'var(--bg-surface)',
-                          fontSize: '0.8rem',
-                          fontWeight: 600
-                        }}
                         onClick={() => {
                           navigate(`/work-orders/${selectedOrder.id}/odontogram`);
                         }}
@@ -1606,7 +1526,7 @@ export function TechnicianWorkOrdersPage() {
                         <FileText size={16} />
                         <span>{t('workOrders.notesHistory', { defaultValue: 'Notes & Thread' })}</span>
                         {((selectedOrder as any).notesList?.length || selectedOrder.notes) ? (
-                          <span style={{ fontSize: '0.75rem', backgroundColor: 'rgba(59, 130, 246, 0.1)', color: 'var(--accent-primary, #3B82F6)', padding: '1px 6px', borderRadius: '10px' }}>
+                          <span style={{ fontSize: '0.75rem', backgroundColor: 'var(--primary-light)', color: 'var(--primary-text)', padding: '1px 6px', borderRadius: '10px', fontWeight: 700 }}>
                             {((selectedOrder as any).notesList?.length || 0) + (selectedOrder.notes ? 1 : 0)}
                           </span>
                         ) : null}
@@ -1843,9 +1763,9 @@ export function TechnicianWorkOrdersPage() {
 
                     const getActionColor = (act: string) => {
                       switch (act) {
-                        case 'START': return 'var(--accent-primary, #3B82F6)';
+                        case 'START': return 'var(--primary-text)';
                         case 'PAUSE': return 'var(--warning, #F59E0B)';
-                        case 'RESUME': return 'var(--accent-primary, #3B82F6)';
+                        case 'RESUME': return 'var(--primary-text)';
                         case 'END': return 'var(--success, #10B981)';
                         case 'REWORK_TRIGGERED':
                         case 'REWORK_ASSIGNED': return '#EF4444';

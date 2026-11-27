@@ -312,46 +312,19 @@ export function SendWhatsAppModal({
         </div>
 
         {/* Modal Footer */}
-        <div
-          style={{
-            padding: '1rem 1.5rem',
-            backgroundColor: 'var(--bg-surface-secondary, #F8FAFC)',
-            borderTop: '1px solid var(--border)',
-            display: 'flex',
-            justifyContent: 'flex-end',
-            gap: '0.75rem',
-          }}
-        >
+        <div className="modal__footer" style={{ padding: '1rem 1.5rem', backgroundColor: 'var(--bg-surface-secondary)', marginTop: 0 }}>
           <button
             type="button"
             className="btn btn--secondary"
             onClick={onClose}
-            style={{
-              padding: '0.5rem 1.25rem',
-              borderRadius: '8px',
-              fontWeight: 600,
-            }}
           >
             {t('whatsappModal.cancel')}
           </button>
           <button
             type="button"
+            className="btn btn--success"
             onClick={handleSend}
             disabled={loading || !recipientPhone}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '0.5rem 1.25rem',
-              borderRadius: '8px',
-              backgroundColor: '#10B981',
-              color: '#FFFFFF',
-              border: 'none',
-              fontWeight: 600,
-              cursor: loading || !recipientPhone ? 'not-allowed' : 'pointer',
-              opacity: loading || !recipientPhone ? 0.6 : 1,
-              boxShadow: '0 2px 4px rgba(16, 185, 129, 0.2)',
-            }}
           >
             <WhatsAppIcon size={18} />
             <span>{t('whatsappModal.send')}</span>
