@@ -1,12 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MessageSquare, Plus, Save, X, Trash2, Edit2, RefreshCw } from 'lucide-react';
+import { MessageSquare, Plus, Save, X, Trash2, Edit2, Loader2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import {
   whatsappTemplateService,
   WhatsAppTemplate,
   WhatsAppTemplateStatus,
 } from '../services/whatsapp-template.service';
+import {
+  PageHeader,
+  Card,
+  StatusBadge,
+  LoadingState,
+  ConfirmModal,
+} from '../components';
 
 const ALLOWED_PLACEHOLDERS = [
   'doctor_name',
@@ -26,7 +33,7 @@ export function WhatsAppTemplatesPage() {
   const [deleting, setDeleting] = useState(false);
 
   // Form & View State
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null); // null = New Template Mode
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [status, setStatus] = useState<WhatsAppTemplateStatus>('ACTIVE');
   const [message, setMessage] = useState('');
@@ -101,7 +108,6 @@ export function WhatsAppTemplatesPage() {
     setSaving(true);
     try {
       if (selectedTemplateId) {
-        // Update existing template
         const updated = await whatsappTemplateService.update(selectedTemplateId, {
           name,
           status,
@@ -109,11 +115,12 @@ export function WhatsAppTemplatesPage() {
           placeholders: ALLOWED_PLACEHOLDERS,
         });
 
-        toast.success(t('whatsappTemplates.saveSuccess', { defaultValue: 'WhatsApp template updated successfully!' }));
-        setTemplates((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+        toast.success(
+          t('whatsappTemplates.saveSuccess', { defaultValue: 'WhatsApp template updated successfully!' })
+        );
+        setTemplates((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
         selectForEdit(updated);
       } else {
-        // Create new template
         const created = await whatsappTemplateService.create({
           name,
           status,
@@ -121,13 +128,18 @@ export function WhatsAppTemplatesPage() {
           placeholders: ALLOWED_PLACEHOLDERS,
         });
 
-        toast.success(t('whatsappTemplates.createSuccess', { defaultValue: 'WhatsApp template created successfully!' }));
+        toast.success(
+          t('whatsappTemplates.createSuccess', { defaultValue: 'WhatsApp template created successfully!' })
+        );
         setTemplates((prev) => [...prev, created]);
         selectForEdit(created);
       }
     } catch (err: any) {
       console.error(err);
-      toast.error(err?.response?.data?.message || t('whatsappTemplates.saveError', { defaultValue: 'Failed to save WhatsApp template' }));
+      toast.error(
+        err?.response?.data?.message ||
+          t('whatsappTemplates.saveError', { defaultValue: 'Failed to save WhatsApp template' })
+      );
     } finally {
       setSaving(false);
     }
@@ -145,8 +157,10 @@ export function WhatsAppTemplatesPage() {
     setDeleting(true);
     try {
       await whatsappTemplateService.delete(templateToDelete.id);
-      toast.success(t('whatsappTemplates.deleteSuccess', { defaultValue: 'WhatsApp template deleted successfully' }));
-      const remaining = templates.filter((t) => t.id !== templateToDelete.id);
+      toast.success(
+        t('whatsappTemplates.deleteSuccess', { defaultValue: 'WhatsApp template deleted successfully' })
+      );
+      const remaining = templates.filter((item) => item.id !== templateToDelete.id);
       setTemplates(remaining);
       if (selectedTemplateId === templateToDelete.id) {
         if (remaining.length > 0) {
@@ -167,212 +181,145 @@ export function WhatsAppTemplatesPage() {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '350px' }}>
-        <RefreshCw size={24} className="spin-icon" style={{ color: 'var(--primary, #3B82F6)' }} />
-        <span style={{ marginLeft: '10px', color: 'var(--text-secondary)' }}>{t('common.loading')}</span>
+      <div className="bento-page animate-fade-in">
+        <LoadingState variant="spinner" height="320px" label={t('common.loading')} />
       </div>
     );
   }
 
   return (
-    <div style={{ padding: '1.5rem', maxWidth: '1200px', margin: '0 auto' }}>
-      {/* Page Header */}
-      <div style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <MessageSquare size={24} style={{ color: '#25D366' }} />
-            {t('whatsappTemplates.title')}
-          </h1>
-          <p style={{ margin: '4px 0 0 0', color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
-            {t('whatsappTemplates.subtitle')}
-          </p>
-        </div>
+    <div className="bento-page animate-fade-in" style={{ maxWidth: '1240px', margin: '0 auto' }}>
+      <PageHeader
+        title={t('whatsappTemplates.title')}
+        subtitle={t('whatsappTemplates.subtitle')}
+        icon={<MessageSquare size={20} style={{ color: 'var(--success)' }} />}
+        actions={
+          <button type="button" className="btn btn--primary" onClick={startCreateNew}>
+            <Plus size={18} />
+            <span>{t('whatsappTemplates.createTemplate', { defaultValue: 'Create New Template' })}</span>
+          </button>
+        }
+      />
 
-        <button
-          type="button"
-          onClick={startCreateNew}
-          style={{
-            padding: '0.625rem 1.25rem',
-            borderRadius: '8px',
-            border: 'none',
-            backgroundColor: 'var(--primary, #3B82F6)',
-            color: '#ffffff',
-            fontWeight: 600,
-            fontSize: '0.875rem',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            boxShadow: '0 1px 2px rgba(0,0,0,0.1)',
-          }}
-        >
-          <Plus size={18} />
-          {t('whatsappTemplates.createTemplate', { defaultValue: 'Create New Template' })}
-        </button>
-      </div>
-
-      {/* Main Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: templates.length > 0 ? '300px 1fr' : '1fr', gap: '1.5rem' }}>
+      {/* Main Split Grid */}
+      <div className={templates.length > 0 ? 'wa-templates-layout' : 'wa-templates-layout--single'}>
         {/* Sidebar Template List */}
         {templates.length > 0 && (
-          <div
-            style={{
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              borderRadius: '12px',
-              border: '1px solid var(--border, #e5e7eb)',
-              padding: '1rem',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px',
-              height: 'fit-content',
-            }}
-          >
-            <h3 style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', margin: '0 0 8px 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              {t('whatsappTemplates.title')} ({templates.length})
-            </h3>
-
-            {templates.map((tpl) => {
-              const isSelected = selectedTemplateId === tpl.id;
-              return (
-                <div
-                  key={tpl.id}
-                  onClick={() => selectForEdit(tpl)}
-                  style={{
-                    padding: '12px',
-                    borderRadius: '8px',
-                    cursor: 'pointer',
-                    backgroundColor: isSelected ? 'var(--primary-light, #EEF2FF)' : 'transparent',
-                    border: isSelected ? '1px solid var(--primary, #4F46E5)' : '1px solid transparent',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: 600, fontSize: '0.875rem', color: isSelected ? 'var(--primary, #4F46E5)' : 'var(--text-main)', flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginRight: '6px' }}>
-                      {tpl.name}
-                    </span>
-                    <span
+          <Card title={`${t('whatsappTemplates.title')} (${templates.length})`} padding="sm">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {templates.map((tpl) => {
+                const isSelected = selectedTemplateId === tpl.id;
+                return (
+                  <div
+                    key={tpl.id}
+                    onClick={() => selectForEdit(tpl)}
+                    style={{
+                      padding: '12px',
+                      borderRadius: '12px',
+                      cursor: 'pointer',
+                      backgroundColor: isSelected ? 'var(--primary-light)' : 'var(--bg-base)',
+                      border: isSelected ? '1px solid var(--primary)' : '1px solid var(--border)',
+                      transition: 'all var(--transition-fast)',
+                    }}
+                  >
+                    <div
                       style={{
-                        fontSize: '0.7rem',
-                        fontWeight: 600,
-                        padding: '2px 6px',
-                        borderRadius: '10px',
-                        backgroundColor: tpl.status === 'ACTIVE' ? '#DEF7EC' : '#FDE8E8',
-                        color: tpl.status === 'ACTIVE' ? '#03543F' : '#9B1C1C',
-                      }}
-                    >
-                      {t(`whatsappTemplates.${tpl.status === 'ACTIVE' ? 'active' : 'inactive'}`)}
-                    </span>
-                  </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px' }}>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '180px' }}>
-                      {tpl.message}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => confirmDelete(tpl, e)}
-                      disabled={deleting && templateToDelete?.id === tpl.id}
-                      title={t('common.delete')}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: '#EF4444',
-                        cursor: 'pointer',
-                        padding: '2px',
                         display: 'flex',
+                        justifyContent: 'space-between',
                         alignItems: 'center',
-                        opacity: deleting && templateToDelete?.id === tpl.id ? 0.5 : 0.8,
+                        gap: '6px',
+                        marginBottom: '6px',
                       }}
                     >
-                      <Trash2 size={14} />
-                    </button>
+                      <span
+                        style={{
+                          fontWeight: 600,
+                          fontSize: '0.875rem',
+                          color: isSelected ? 'var(--primary)' : 'var(--text-heading)',
+                          flex: 1,
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {tpl.name}
+                      </span>
+                      <StatusBadge
+                        variant={tpl.status === 'ACTIVE' ? 'success' : 'danger'}
+                        dot={false}
+                        label={t(`whatsappTemplates.${tpl.status === 'ACTIVE' ? 'active' : 'inactive'}`)}
+                      />
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                      <span
+                        style={{
+                          fontSize: '0.75rem',
+                          color: 'var(--text-secondary)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                          flex: 1,
+                        }}
+                      >
+                        {tpl.message}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-action btn-action--danger"
+                        onClick={(e) => confirmDelete(tpl, e)}
+                        disabled={deleting && templateToDelete?.id === tpl.id}
+                        title={t('common.delete')}
+                        style={{ width: '28px', height: '28px', padding: 0 }}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          </Card>
         )}
 
         {/* Edit / Create Form Card */}
-        <div
-          style={{
-            backgroundColor: 'var(--card-bg, #ffffff)',
-            borderRadius: '12px',
-            border: '1px solid var(--border, #e5e7eb)',
-            padding: '1.5rem',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-          }}
-        >
-          {/* Form Header */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', paddingBottom: '1rem', borderBottom: '1px solid var(--border, #e5e7eb)' }}>
-            <h2 style={{ fontSize: '1.125rem', fontWeight: 600, margin: 0, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              {selectedTemplateId ? <Edit2 size={18} /> : <Plus size={18} />}
-              {selectedTemplateId ? t('whatsappTemplates.editTemplate') : t('whatsappTemplates.createTemplate')}
-            </h2>
-            {selectedTemplateId && (
-              <button
-                type="button"
-                onClick={startCreateNew}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--primary, #4F46E5)',
-                  fontSize: '0.875rem',
-                  fontWeight: 500,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                }}
-              >
+        <Card
+          title={selectedTemplateId ? t('whatsappTemplates.editTemplate') : t('whatsappTemplates.createTemplate')}
+          icon={selectedTemplateId ? <Edit2 size={18} /> : <Plus size={18} />}
+          headerActions={
+            selectedTemplateId ? (
+              <button type="button" className="btn btn--outline btn--sm" onClick={startCreateNew}>
                 <Plus size={14} />
-                {t('whatsappTemplates.createTemplate')}
+                <span>{t('whatsappTemplates.createTemplate')}</span>
               </button>
-            )}
-          </div>
-
+            ) : undefined
+          }
+          padding="lg"
+        >
           <form onSubmit={handleSave}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 200px', gap: '1rem', marginBottom: '1.25rem' }}>
-              {/* Template Name */}
-              <div>
-                <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-main)', marginBottom: '6px' }}>
-                  {t('whatsappTemplates.templateName')} <span style={{ color: '#EF4444' }}>*</span>
+            <div className="wa-form-top-row">
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">
+                  {t('whatsappTemplates.templateName')} <span style={{ color: 'var(--danger)' }}>*</span>
                 </label>
                 <input
                   type="text"
+                  className="form-input"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. External Verification Reminder"
                   required
-                  style={{
-                    width: '100%',
-                    padding: '0.625rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border, #D1D5DB)',
-                    backgroundColor: 'var(--bg-main, #ffffff)',
-                    fontSize: '0.875rem',
-                    color: 'var(--text-main)',
-                  }}
                 />
               </div>
 
-              {/* Status */}
-              <div>
-                <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-main)', marginBottom: '6px' }}>
-                  {t('whatsappTemplates.status')} <span style={{ color: '#EF4444' }}>*</span>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">
+                  {t('whatsappTemplates.status')} <span style={{ color: 'var(--danger)' }}>*</span>
                 </label>
                 <select
+                  className="form-input"
                   value={status}
                   onChange={(e) => setStatus(e.target.value as WhatsAppTemplateStatus)}
-                  style={{
-                    width: '100%',
-                    padding: '0.625rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border, #D1D5DB)',
-                    backgroundColor: 'var(--bg-main, #ffffff)',
-                    fontSize: '0.875rem',
-                    color: 'var(--text-main)',
-                  }}
                 >
                   <option value="ACTIVE">{t('whatsappTemplates.active')}</option>
                   <option value="INACTIVE">{t('whatsappTemplates.inactive')}</option>
@@ -380,64 +327,51 @@ export function WhatsAppTemplatesPage() {
               </div>
             </div>
 
-            {/* Message Textarea */}
-            <div style={{ marginBottom: '1rem' }}>
-              <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-main)', marginBottom: '6px' }}>
-                {t('whatsappTemplates.message')} <span style={{ color: '#EF4444' }}>*</span>
+            <div className="form-group" style={{ marginBottom: '1rem' }}>
+              <label className="form-label">
+                {t('whatsappTemplates.message')} <span style={{ color: 'var(--danger)' }}>*</span>
               </label>
               <textarea
                 ref={textareaRef}
+                className="form-input"
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 rows={6}
                 required
                 placeholder="Hello {doctor_name}, work order #{workorder_number} (Folio: {folio_number}, Box: {boxnumber}) requires verification..."
-                style={{
-                  width: '100%',
-                  padding: '0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border, #D1D5DB)',
-                  backgroundColor: 'var(--bg-main, #ffffff)',
-                  fontSize: '0.875rem',
-                  fontFamily: 'inherit',
-                  color: 'var(--text-main)',
-                  lineHeight: '1.5',
-                  resize: 'vertical',
-                }}
+                style={{ lineHeight: '1.5', resize: 'vertical' }}
               />
             </div>
 
             {/* Placeholders Toolbar */}
-            <div style={{ marginBottom: '1.75rem', backgroundColor: 'var(--bg-subtle, #F9FAFB)', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid var(--border, #F3F4F6)' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '6px', fontWeight: 600 }}>
-                {t('whatsappTemplates.placeholdersLabel')} <span style={{ fontWeight: 400, fontStyle: 'italic' }}>({t('whatsappTemplates.insertPlaceholderHint')})</span>
+            <div
+              style={{
+                marginBottom: '1.5rem',
+                backgroundColor: 'var(--bg-base)',
+                padding: '0.875rem 1rem',
+                borderRadius: '12px',
+                border: '1px solid var(--border)',
+              }}
+            >
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: 600 }}>
+                {t('whatsappTemplates.placeholdersLabel')}{' '}
+                <span style={{ fontWeight: 400, fontStyle: 'italic' }}>
+                  ({t('whatsappTemplates.insertPlaceholderHint')})
+                </span>
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                 {ALLOWED_PLACEHOLDERS.map((ph) => (
                   <button
                     key={ph}
                     type="button"
                     onClick={() => handleInsertPlaceholder(ph)}
+                    className="btn btn--outline btn--sm"
                     style={{
-                      fontSize: '0.75rem',
                       fontFamily: 'monospace',
-                      fontWeight: 600,
-                      padding: '5px 10px',
-                      borderRadius: '6px',
-                      backgroundColor: 'var(--card-bg, #ffffff)',
-                      border: '1px solid var(--border, #D1D5DB)',
-                      color: 'var(--primary, #4F46E5)',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s ease',
-                      boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
-                    }}
-                    onMouseOver={(e) => {
-                      e.currentTarget.style.borderColor = 'var(--primary, #4F46E5)';
-                      e.currentTarget.style.backgroundColor = 'var(--primary-light, #EEF2FF)';
-                    }}
-                    onMouseOut={(e) => {
-                      e.currentTarget.style.borderColor = 'var(--border, #D1D5DB)';
-                      e.currentTarget.style.backgroundColor = 'var(--card-bg, #ffffff)';
+                      fontSize: '0.75rem',
+                      color: 'var(--primary)',
+                      padding: '4px 10px',
+                      height: '28px',
                     }}
                   >
                     {`{${ph}}`}
@@ -447,145 +381,56 @@ export function WhatsAppTemplatesPage() {
             </div>
 
             {/* Form Actions */}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', flexWrap: 'wrap' }}>
               <button
                 type="button"
+                className="btn btn--secondary"
                 onClick={() => {
                   if (templates.length > 0 && selectedTemplateId) {
-                    const current = templates.find((t) => t.id === selectedTemplateId);
+                    const current = templates.find((item) => item.id === selectedTemplateId);
                     if (current) selectForEdit(current);
                   } else {
                     startCreateNew();
                   }
                 }}
-                style={{
-                  padding: '0.625rem 1.25rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border, #D1D5DB)',
-                  backgroundColor: '#EF4444',
-                  color: '#ffffff',
-                  fontWeight: 600,
-                  fontSize: '0.875rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                }}
               >
                 <X size={16} />
-                {t('whatsappTemplates.cancel')}
+                <span>{t('whatsappTemplates.cancel')}</span>
               </button>
 
-              <button
-                type="submit"
-                disabled={saving}
-                style={{
-                  padding: '0.625rem 1.25rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  backgroundColor: 'var(--primary, #3B82F6)',
-                  color: '#ffffff',
-                  fontWeight: 600,
-                  fontSize: '0.875rem',
-                  cursor: saving ? 'not-allowed' : 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  opacity: saving ? 0.7 : 1,
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.1)',
-                }}
-              >
-                {saving ? (
-                  <RefreshCw size={16} className="spin-icon" />
-                ) : (
-                  <Save size={16} />
-                )}
-                {selectedTemplateId
-                  ? t('whatsappTemplates.updateTemplate')
-                  : t('whatsappTemplates.createTemplate')}
+              <button type="submit" className="btn btn--primary" disabled={saving}>
+                {saving ? <Loader2 size={16} className="spinner" /> : <Save size={16} />}
+                <span>
+                  {selectedTemplateId
+                    ? t('whatsappTemplates.updateTemplate')
+                    : t('whatsappTemplates.createTemplate')}
+                </span>
               </button>
             </div>
           </form>
-        </div>
+        </Card>
       </div>
 
       {/* Delete Confirmation Modal */}
-      {deleteModalOpen && templateToDelete && (
-        <div
-          className="modal-overlay"
-          onClick={() => !deleting && setDeleteModalOpen(false)}
-        >
-          <div
-            className="modal"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '420px' }}
-          >
-            <div className="modal__header">
-              <div>
-                <h2 className="modal__title">
-                  {t('whatsappTemplates.deleteConfirm', {
-                    defaultValue: 'Delete Template',
-                  })}
-                </h2>
-              </div>
-              <button
-                className="modal__close"
-                onClick={() => !deleting && setDeleteModalOpen(false)}
-                aria-label="Close"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="modal__body" style={{ padding: '1rem 1.75rem' }}>
-              <p style={{ margin: 0, color: 'var(--text-body)' }}>
-                {t('whatsappTemplates.deleteConfirmText', {
-                  name: templateToDelete.name,
-                  defaultValue: `Are you sure you want to delete template "${templateToDelete.name}"? This action cannot be undone.`,
-                })}
-              </p>
-            </div>
-
-            <div
-              className="modal__footer"
-              style={{
-                padding: '1rem 1.75rem',
-                borderTop: '1px solid var(--border)',
-                display: 'flex',
-                justifyContent: 'flex-end',
-                gap: '0.75rem',
-              }}
-            >
-              <button
-                type="button"
-                className="btn btn--ghost"
-                onClick={() => setDeleteModalOpen(false)}
-                disabled={deleting}
-              >
-                {t('common.cancel', { defaultValue: 'Cancel' })}
-              </button>
-              <button
-                type="button"
-                className="btn btn--danger"
-                onClick={handleDelete}
-                disabled={deleting}
-              >
-                {deleting ? (
-                  <>
-                    <RefreshCw size={16} className="spin-icon" />
-                    <span>{t('common.deleting', { defaultValue: 'Deleting...' })}</span>
-                  </>
-                ) : (
-                  <>
-                    <Trash2 size={16} />
-                    <span>{t('common.delete', { defaultValue: 'Delete' })}</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmModal
+        isOpen={deleteModalOpen && !!templateToDelete}
+        onClose={() => !deleting && setDeleteModalOpen(false)}
+        onConfirm={handleDelete}
+        title={t('whatsappTemplates.deleteConfirm', { defaultValue: 'Delete Template' })}
+        message={
+          templateToDelete
+            ? t('whatsappTemplates.deleteConfirmText', {
+                name: templateToDelete.name,
+                defaultValue: `Are you sure you want to delete template "${templateToDelete.name}"? This action cannot be undone.`,
+              })
+            : ''
+        }
+        confirmLabel={t('common.delete', { defaultValue: 'Delete' })}
+        cancelLabel={t('common.cancel', { defaultValue: 'Cancel' })}
+        variant="danger"
+        loading={deleting}
+        loadingLabel={t('common.deleting', { defaultValue: 'Deleting...' })}
+      />
     </div>
   );
 }

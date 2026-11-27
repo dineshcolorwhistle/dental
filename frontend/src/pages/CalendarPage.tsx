@@ -30,19 +30,23 @@ import {
 } from '../services';
 import { SearchableSelect, ViewWorkOrderModal } from '../components';
 import { useAuth } from '../context';
+import { useAppDate } from '../hooks';
 
 type ViewMode = 'month' | 'week' | 'day';
 
 const STATUS_CONFIG: Record<string, { color: string; bg: string; border: string; icon: React.ReactNode }> = {
-  CREATED: { color: '#4B5563', bg: 'var(--bg-secondary, #F3F4F6)', border: '#D1D5DB', icon: <CircleDot size={12} /> },
-  ASSIGNED: { color: '#2563EB', bg: 'rgba(59, 130, 246, 0.08)', border: '#BFDBFE', icon: <Clock size={12} /> },
-  IN_PROGRESS: { color: '#D97706', bg: 'rgba(245, 158, 11, 0.08)', border: '#FDE68A', icon: <PlayCircle size={12} /> },
-  INTERNAL_VERIFICATION: { color: '#7C3AED', bg: 'rgba(124, 58, 237, 0.08)', border: '#DDD6FE', icon: <ShieldCheck size={12} /> },
-  EXTERNAL_VERIFICATION: { color: '#4F46E5', bg: 'rgba(79, 70, 229, 0.08)', border: '#C7D2FE', icon: <ShieldCheck size={12} /> },
-  COMPLETED: { color: '#059669', bg: 'rgba(16, 185, 129, 0.08)', border: '#A7F3D0', icon: <CheckCircle2 size={12} /> },
-  FAILED: { color: '#DC2626', bg: 'rgba(239, 68, 68, 0.08)', border: '#FECACA', icon: <AlertCircle size={12} /> },
-  CANCELLED: { color: '#EA580C', bg: 'rgba(234, 88, 12, 0.08)', border: '#FFEDD5', icon: <X size={12} /> },
+  CREATED: { color: 'var(--text-secondary)', bg: 'var(--bg-muted)', border: 'var(--border)', icon: <CircleDot size={12} /> },
+  ASSIGNED: { color: 'var(--primary)', bg: 'var(--primary-light)', border: 'var(--info-border)', icon: <Clock size={12} /> },
+  IN_PROGRESS: { color: 'var(--warning-text)', bg: 'var(--warning-bg)', border: 'var(--warning-border)', icon: <PlayCircle size={12} /> },
+  INTERNAL_VERIFICATION: { color: 'var(--info-text)', bg: 'var(--info-bg)', border: 'var(--info-border)', icon: <ShieldCheck size={12} /> },
+  EXTERNAL_VERIFICATION: { color: 'var(--primary)', bg: 'var(--primary-light)', border: 'var(--info-border)', icon: <ShieldCheck size={12} /> },
+  COMPLETED: { color: 'var(--success-text)', bg: 'var(--success-bg)', border: 'var(--success-border)', icon: <CheckCircle2 size={12} /> },
+  FAILED: { color: 'var(--danger-text)', bg: 'var(--danger-bg)', border: 'var(--danger-border)', icon: <AlertCircle size={12} /> },
+  CANCELLED: { color: 'var(--warning-text)', bg: 'var(--warning-bg)', border: 'var(--warning-border)', icon: <X size={12} /> },
 };
+
+const toNoonDate = (d: Date): Date =>
+  new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0));
 
 const getLocalDateKey = (d: Date): string => {
   const year = d.getFullYear();
@@ -59,7 +63,8 @@ const getDeliveryDateKey = (deliveryDateStr?: string | null): string | null => {
 };
 
 export function CalendarPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { formatDate: appFormatDate } = useAppDate();
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -209,14 +214,11 @@ export function CalendarPage() {
     setCurrentDate(new Date());
   };
 
-  // Locale-aware month & day formatters
-  const locale = i18n.language?.startsWith('es') ? 'es-MX' : 'en-US';
-
   const currentFormattedLabel = useMemo(() => {
     if (viewMode === 'month') {
-      return currentDate.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+      return appFormatDate(toNoonDate(currentDate), { month: 'long', year: 'numeric', day: undefined });
     } else if (viewMode === 'day') {
-      return currentDate.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+      return appFormatDate(toNoonDate(currentDate), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
     } else {
       // Week View
       const startOfWeek = new Date(currentDate);
@@ -225,11 +227,11 @@ export function CalendarPage() {
       const endOfWeek = new Date(startOfWeek);
       endOfWeek.setDate(endOfWeek.getDate() + 6);
 
-      const startStr = startOfWeek.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
-      const endStr = endOfWeek.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' });
+      const startStr = appFormatDate(toNoonDate(startOfWeek), { month: 'short', day: 'numeric', year: undefined });
+      const endStr = appFormatDate(toNoonDate(endOfWeek), { month: 'short', day: 'numeric', year: 'numeric' });
       return `${startStr} - ${endStr}`;
     }
-  }, [currentDate, viewMode, locale]);
+  }, [currentDate, viewMode, appFormatDate]);
 
   // Month Grid calculation
   const monthGridDays = useMemo(() => {
@@ -288,10 +290,10 @@ export function CalendarPage() {
     for (let i = 0; i < 7; i++) {
       const d = new Date(tempDate);
       d.setDate(d.getDate() + i);
-      names.push(d.toLocaleDateString(locale, { weekday: 'short' }));
+      names.push(appFormatDate(toNoonDate(d), { weekday: 'short', day: undefined, month: undefined, year: undefined }));
     }
     return names;
-  }, [locale]);
+  }, [appFormatDate]);
 
   // Stats calculation kept intact for data model/integrity (Hidden in UI per user request)
   const stats = useMemo(() => {
@@ -339,7 +341,7 @@ export function CalendarPage() {
           {/* Quick List View Button */}
           <button
             onClick={() => navigate('/work-orders')}
-            className="btn btn-outline"
+            className="btn btn--outline"
             style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', height: '38px' }}
           >
             <List size={16} />
@@ -349,7 +351,7 @@ export function CalendarPage() {
           {/* Today Button */}
           <button
             onClick={handleToday}
-            className="btn btn-outline"
+            className="btn btn--outline"
             style={{ height: '38px' }}
           >
             {t('calendar.today')}
@@ -359,7 +361,7 @@ export function CalendarPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', border: '1px solid var(--border)', borderRadius: '8px', padding: '2px', backgroundColor: 'var(--bg-surface)' }}>
             <button
               onClick={handlePrev}
-              className="btn btn-icon"
+              className="btn-action"
               style={{ padding: '6px', height: '32px', width: '32px' }}
               title={t('calendar.previous')}
             >
@@ -372,7 +374,7 @@ export function CalendarPage() {
 
             <button
               onClick={handleNext}
-              className="btn btn-icon"
+              className="btn-action"
               style={{ padding: '6px', height: '32px', width: '32px' }}
               title={t('calendar.next')}
             >
@@ -381,7 +383,7 @@ export function CalendarPage() {
           </div>
 
           {/* View Mode Switcher Segment */}
-          <div style={{ display: 'flex', gap: '2px', backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border)', borderRadius: '8px', padding: '2px' }}>
+          <div style={{ display: 'flex', gap: '2px', backgroundColor: 'var(--bg-muted)', border: '1px solid var(--border)', borderRadius: '8px', padding: '2px' }}>
             {(['month', 'week', 'day'] as ViewMode[]).map((mode) => (
               <button
                 key={mode}
@@ -491,7 +493,7 @@ export function CalendarPage() {
             <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
               <div style={{ minWidth: '700px' }}>
                 {/* Days Header */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', backgroundColor: 'var(--bg-secondary)', borderBottom: '1px solid var(--border)' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', backgroundColor: 'var(--bg-muted)', borderBottom: '1px solid var(--border)' }}>
                 {dayNamesHeader.map((dName, i) => (
                   <div
                     key={i}
@@ -526,7 +528,7 @@ export function CalendarPage() {
                         padding: '0.5rem',
                         borderRight: (idx + 1) % 7 === 0 ? 'none' : '1px solid var(--border)',
                         borderBottom: '1px solid var(--border)',
-                        backgroundColor: isToday ? 'rgba(59, 130, 246, 0.04)' : cell.isCurrentMonth ? 'var(--bg-surface)' : 'var(--bg-secondary)',
+                        backgroundColor: isToday ? 'rgba(59, 130, 246, 0.04)' : cell.isCurrentMonth ? 'var(--bg-surface)' : 'var(--bg-muted)',
                         opacity: cell.isCurrentMonth ? 1 : 0.45,
                         minHeight: '125px',
                         display: 'flex',
@@ -651,11 +653,11 @@ export function CalendarPage() {
           {viewMode === 'week' && (
             <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
               <div style={{ minWidth: '700px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', backgroundColor: 'var(--bg-secondary)', borderBottom: '1px solid var(--border)' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', backgroundColor: 'var(--bg-muted)', borderBottom: '1px solid var(--border)' }}>
                 {weekGridDays.map((wDate, idx) => {
                   const dateKey = getLocalDateKey(wDate);
                   const isToday = dateKey === todayKeyStr;
-                  const dayName = wDate.toLocaleDateString(locale, { weekday: 'short' });
+                  const dayName = appFormatDate(toNoonDate(wDate), { weekday: 'short', day: undefined, month: undefined, year: undefined });
 
                   return (
                     <div
@@ -800,7 +802,7 @@ export function CalendarPage() {
                                 color: config.color,
                                 padding: '3px 9px',
                                 borderRadius: '12px',
-                                backgroundColor: 'rgba(255,255,255,0.85)',
+                                backgroundColor: 'var(--bg-surface)',
                               }}
                             >
                               {config.icon}
@@ -822,7 +824,7 @@ export function CalendarPage() {
 
                           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.25rem' }}>
                             <button
-                              className="btn btn-outline"
+                              className="btn btn--outline"
                               style={{ fontSize: '0.75rem', padding: '4px 10px', height: 'auto', display: 'flex', alignItems: 'center', gap: '0.25rem' }}
                             >
                               <Eye size={14} />
@@ -848,14 +850,14 @@ export function CalendarPage() {
             onClick={(e) => e.stopPropagation()}
             style={{ maxWidth: '650px', width: '100%', maxHeight: '85vh', overflowY: 'auto' }}
           >
-            <div className="modal-header">
-              <h3 style={{ fontSize: '1.125rem', fontWeight: 600 }}>
+            <div className="modal__header">
+              <h3 className="modal__title" style={{ fontSize: '1.125rem', fontWeight: 600 }}>
                 {t('calendar.dayDetailsTitle', {
-                  date: dayModal.date.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
+                  date: appFormatDate(toNoonDate(dayModal.date), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
                 })}
               </h3>
               <button
-                className="modal-close"
+                className="modal__close"
                 onClick={() => setDayModal({ isOpen: false, date: null, workOrders: [] })}
               >
                 <X size={20} />
@@ -906,7 +908,7 @@ export function CalendarPage() {
                         gap: '0.25rem',
                         padding: '4px 8px',
                         borderRadius: '6px',
-                        backgroundColor: 'rgba(255,255,255,0.85)',
+                        backgroundColor: 'var(--bg-surface)',
                       }}
                     >
                       {config.icon}

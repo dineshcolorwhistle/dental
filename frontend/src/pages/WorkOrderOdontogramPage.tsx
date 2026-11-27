@@ -29,7 +29,7 @@ import {
   type AppliedFinding,
 } from '../services';
 import { ToothSvg, getSurfaceDisplayName } from '../components/ToothSvg';
-import { ToothIcon } from '../components';
+import { ToothIcon, ConfirmModal } from '../components';
 
 type ViewMode = 'ADULT' | 'CHILD' | 'BOTH';
 type ActiveTab = 'DIAGNOSTICS' | 'TREATMENT_PLAN';
@@ -99,6 +99,7 @@ export const WorkOrderOdontogramPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [hasError, setHasError] = useState(false);
+  const [clearConfirmScope, setClearConfirmScope] = useState<'diagnostics' | 'treatments' | null>(null);
 
   // Work order metadata
   const [workOrderInfo, setWorkOrderInfo] = useState<{
@@ -325,9 +326,7 @@ export const WorkOrderOdontogramPage: React.FC = () => {
 
   const handleClearAllDiagnostics = () => {
     if (Object.keys(diagnosticTeethData).length === 0) return;
-    if (window.confirm(t('odontogram.confirmClearAll', { defaultValue: 'Are you sure you want to clear all markings on this odontogram?' }))) {
-      setDiagnosticTeethData({});
-    }
+    setClearConfirmScope('diagnostics');
   };
 
   // ─── Click Handlers for Treatments ──────────────────────
@@ -422,9 +421,7 @@ export const WorkOrderOdontogramPage: React.FC = () => {
 
   const handleClearAllTreatments = () => {
     if (Object.keys(treatmentTeethData).length === 0) return;
-    if (window.confirm(t('odontogram.confirmClearAll', { defaultValue: 'Are you sure you want to clear all markings on this odontogram?' }))) {
-      setTreatmentTeethData({});
-    }
+    setClearConfirmScope('treatments');
   };
 
   // ─── Save ───────────────────────────────────────────────
@@ -749,10 +746,10 @@ export const WorkOrderOdontogramPage: React.FC = () => {
       <div
         className="odontogram-quadrant-box"
         style={{
-          backgroundColor: '#FFFFFF',
-          border: '1px solid #E2E8F0',
-          borderLeft: accentBorderColor ? `3.5px solid ${accentBorderColor}` : '1px solid #E2E8F0',
-          borderRadius: '8px',
+          backgroundColor: 'var(--bg-surface)',
+          border: '1px solid var(--border)',
+          borderLeft: accentBorderColor ? `3.5px solid ${accentBorderColor}` : '1px solid var(--border)',
+          borderRadius: '10px',
           padding: '0.75rem 1rem',
           minHeight: items.length === 0 ? '46px' : '72px',
           maxHeight: '220px',
@@ -767,8 +764,8 @@ export const WorkOrderOdontogramPage: React.FC = () => {
             style={{
               fontSize: '0.75rem',
               fontWeight: 800,
-              color: '#334155',
-              backgroundColor: '#F1F5F9',
+              color: 'var(--text-heading)',
+              backgroundColor: 'var(--bg-muted)',
               borderRadius: '4px',
               padding: '2px 8px',
               letterSpacing: '0.03em',
@@ -1155,18 +1152,18 @@ export const WorkOrderOdontogramPage: React.FC = () => {
                   gap: '0.45rem',
                   padding: '6px 14px',
                   borderRadius: 'var(--radius-md)',
-                  border: isDiagnosticEraserActive ? '1.5px solid #EF4444' : '1px solid var(--border)',
-                  backgroundColor: isDiagnosticEraserActive ? '#FEF2F2' : 'var(--bg-card)',
-                  color: isDiagnosticEraserActive ? '#DC2626' : 'var(--text-primary)',
+                  border: isDiagnosticEraserActive ? '1.5px solid var(--danger)' : '1px solid var(--border)',
+                  backgroundColor: isDiagnosticEraserActive ? 'var(--danger-bg)' : 'var(--bg-card)',
+                  color: isDiagnosticEraserActive ? 'var(--danger-text)' : 'var(--text-primary)',
                   fontSize: '0.8125rem',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  boxShadow: isDiagnosticEraserActive ? '0 0 0 1px #EF4444' : 'none',
+                  boxShadow: isDiagnosticEraserActive ? '0 0 0 1px var(--danger)' : 'none',
                   transition: 'all 0.15s ease',
                 }}
                 title={t('odontogram.eraserHelp')}
               >
-                <Eraser size={14} style={{ color: isDiagnosticEraserActive ? '#DC2626' : 'var(--text-muted)' }} />
+                <Eraser size={14} style={{ color: isDiagnosticEraserActive ? 'var(--danger-text)' : 'var(--text-muted)' }} />
                 <span>{t('odontogram.clear', { defaultValue: 'Clear' })}</span>
               </button>
 
@@ -1418,18 +1415,18 @@ export const WorkOrderOdontogramPage: React.FC = () => {
                   gap: '0.45rem',
                   padding: '6px 14px',
                   borderRadius: 'var(--radius-md)',
-                  border: isTreatmentEraserActive ? '1.5px solid #EF4444' : '1px solid var(--border)',
-                  backgroundColor: isTreatmentEraserActive ? '#FEF2F2' : 'var(--bg-card)',
-                  color: isTreatmentEraserActive ? '#DC2626' : 'var(--text-primary)',
+                  border: isTreatmentEraserActive ? '1.5px solid var(--danger)' : '1px solid var(--border)',
+                  backgroundColor: isTreatmentEraserActive ? 'var(--danger-bg)' : 'var(--bg-card)',
+                  color: isTreatmentEraserActive ? 'var(--danger-text)' : 'var(--text-primary)',
                   fontSize: '0.8125rem',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  boxShadow: isTreatmentEraserActive ? '0 0 0 1px #EF4444' : 'none',
+                  boxShadow: isTreatmentEraserActive ? '0 0 0 1px var(--danger)' : 'none',
                   transition: 'all 0.15s ease',
                 }}
                 title={t('odontogram.eraserHelp')}
               >
-                <Eraser size={14} style={{ color: isTreatmentEraserActive ? '#DC2626' : 'var(--text-muted)' }} />
+                <Eraser size={14} style={{ color: isTreatmentEraserActive ? 'var(--danger-text)' : 'var(--text-muted)' }} />
                 <span>{t('odontogram.clear', { defaultValue: 'Clear' })}</span>
               </button>
 
@@ -1784,6 +1781,26 @@ export const WorkOrderOdontogramPage: React.FC = () => {
         })(),
         document.body
       )}
+
+      <ConfirmModal
+        isOpen={clearConfirmScope !== null}
+        onClose={() => setClearConfirmScope(null)}
+        onConfirm={() => {
+          if (clearConfirmScope === 'diagnostics') {
+            setDiagnosticTeethData({});
+          } else if (clearConfirmScope === 'treatments') {
+            setTreatmentTeethData({});
+          }
+          setClearConfirmScope(null);
+        }}
+        title={t('odontogram.clear', { defaultValue: 'Clear All' })}
+        message={t('odontogram.confirmClearAll', {
+          defaultValue: 'Are you sure you want to clear all markings on this odontogram?',
+        })}
+        confirmLabel={t('odontogram.clear', { defaultValue: 'Clear' })}
+        cancelLabel={t('common.cancel')}
+        variant="danger"
+      />
     </div>
   );
 };

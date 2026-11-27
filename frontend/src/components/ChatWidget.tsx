@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
+import { useAppDate } from '../hooks';
 import {
   messagingService,
   type Contact,
@@ -53,7 +54,8 @@ function avatarInitials(firstName: string, lastName: string): string {
 // ─── Component ─────────────────────────────────────────────
 
 export function ChatWidget() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { formatTime: appFormatTime, formatDate: appFormatDate, getTodayKey, getDateKeyInTz } = useAppDate();
   const { user } = useAuth();
   const { socket, isConnected } = useSocket();
 
@@ -510,48 +512,36 @@ export function ChatWidget() {
 
   const formatTime = (dateStr: string): string => {
     const date = new Date(dateStr);
-    const now = new Date();
-    const locale = i18n.language?.startsWith('es') ? 'es-MX' : 'en-US';
+    const todayKey = getTodayKey();
+    const yesterdayKey = getDateKeyInTz(new Date(Date.now() - 86400000));
+    const dateKey = getDateKeyInTz(date);
 
-    if (date.toDateString() === now.toDateString()) {
-      return date.toLocaleTimeString(locale, {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
+    if (dateKey === todayKey) {
+      return appFormatTime(date);
     }
 
-    const yesterday = new Date(now);
-    yesterday.setDate(yesterday.getDate() - 1);
-    if (date.toDateString() === yesterday.toDateString()) {
+    if (dateKey === yesterdayKey) {
       return t('messaging.yesterday');
     }
 
-    return date.toLocaleDateString(locale, {
-      day: 'numeric',
-      month: 'short',
-    });
+    return appFormatDate(date, { day: 'numeric', month: 'short', year: undefined });
   };
 
   const formatMessageDate = (dateStr: string): string => {
     const date = new Date(dateStr);
-    const now = new Date();
-    const locale = i18n.language?.startsWith('es') ? 'es-MX' : 'en-US';
+    const todayKey = getTodayKey();
+    const yesterdayKey = getDateKeyInTz(new Date(Date.now() - 86400000));
+    const dateKey = getDateKeyInTz(date);
 
-    if (date.toDateString() === now.toDateString()) {
+    if (dateKey === todayKey) {
       return t('messaging.today');
     }
 
-    const yesterday = new Date(now);
-    yesterday.setDate(yesterday.getDate() - 1);
-    if (date.toDateString() === yesterday.toDateString()) {
+    if (dateKey === yesterdayKey) {
       return t('messaging.yesterday');
     }
 
-    return date.toLocaleDateString(locale, {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
+    return appFormatDate(date, { day: 'numeric', month: 'long', year: 'numeric' });
   };
 
   const shouldShowDateSeparator = (
@@ -984,12 +974,7 @@ export function ChatWidget() {
                           <div className="chat-bubble__content">{msg.content}</div>
                           <div className="chat-bubble__footer">
                             <span className="chat-bubble__time">
-                              {new Date(msg.createdAt).toLocaleTimeString(
-                                i18n.language?.startsWith('es')
-                                  ? 'es-MX'
-                                  : 'en-US',
-                                { hour: '2-digit', minute: '2-digit' },
-                              )}
+                              {appFormatTime(msg.createdAt)}
                             </span>
                             {isMine && (
                               <span

@@ -92,7 +92,8 @@
     "mins": "min",
     "minutes": "minutos",
     "hour": "hora",
-    "min": "min"
+    "min": "min",
+    "errorOccurred": "Ocurrió un error"
   },
   "navigation": {
     "dashboard": "Panel Principal",
@@ -306,7 +307,8 @@
     "fieldRequired": "Este campo es requerido",
     "invalidEmail": "Correo electrónico inválido",
     "minLength": "Debe tener al menos {{count}} caracteres",
-    "maxLength": "Debe tener como máximo {{count}} caracteres"
+    "maxLength": "Debe tener como máximo {{count}} caracteres",
+    "invalidNumber": "Por favor ingrese un número válido"
   },
   "notifications": {
     "title": "Notificaciones",
@@ -339,13 +341,15 @@
     "invalidQrToken": "Token de código QR inválido.",
     "qrValidationFailed": "Error al validar el token QR. Asegúrate de tener permiso para acceder a esta orden de trabajo.",
     "validatingQrCode": "Validando Código QR",
-    "verifyingAuth": "Verificando autorización y cargando detalles de la orden de trabajo..."
+    "verifyingAuth": "Verificando autorización y cargando detalles de la orden de trabajo...",
+    "generic": "Ocurrió un error inesperado"
   },
   "pagination": {
     "showing": "Mostrando",
     "to": "a",
     "of": "de",
-    "entries": "registros"
+    "entries": "registros",
+    "loadMore": "Cargar más"
   },
   "dashboard": {
     "greetingMorning": "Buenos días",
@@ -825,7 +829,8 @@
     "nSelected": "{{count}} Sucursales",
     "clearFilter": "Limpiar filtro de sucursales",
     "totalBranches": "Total de Sucursales",
-    "deleteConfirmText": "¿Está seguro de que desea eliminar la sucursal {{name}}? Esta acción eliminará permanentemente la sucursal. Los usuarios asociados con esta sucursal tendrán su referencia de sucursal establecida como nula."
+    "deleteConfirmText": "¿Está seguro de que desea eliminar la sucursal {{name}}? Esta acción eliminará permanentemente la sucursal. Los usuarios asociados con esta sucursal tendrán su referencia de sucursal establecida como nula.",
+    "selectBranch": "Seleccionar sucursal..."
   },
   "doctors": {
     "title": "Doctores",
@@ -959,7 +964,9 @@
     "limitReachedDesc": "Su organización ha alcanzado el límite de {{count}} Administrador(es) de Laboratorio. Para invitar a más, por favor contacte a soporte para actualizar su plan.",
     "noBranchesTitle": "No se encontraron sucursales activas",
     "noBranchesDesc": "Debe crear al menos una sucursal activa antes de invitar o administrar administradores de sucursales. Vaya a la pestaña Sucursales para crear una sucursal.",
-    "deleteConfirmText": "¿Está seguro de que desea eliminar al administrador {{name}}? Esta acción eliminará permanentemente su cuenta de usuario."
+    "deleteConfirmText": "¿Está seguro de que desea eliminar al administrador {{name}}? Esta acción eliminará permanentemente su cuenta de usuario.",
+    "loading": "Cargando administradores...",
+    "statusChanged": "Estado del administrador cambiado a {{status}}"
   },
   "prosthesisTypes": {
     "title": "Tipos de Prótesis",
@@ -1820,7 +1827,8 @@
     "noClinicsFound": "No se encontraron clínicas.",
     "noClinicsSubtitle": "Comienza agregando tu primera clínica.",
     "selectBranch": "Seleccionar Sucursal",
-    "saving": "Guardando..."
+    "saving": "Guardando...",
+    "affectedProsthesis": "{{count}} Tipo(s) de Prótesis"
   },
   "workOrderChat": {
     "title": "Chat de Orden de Trabajo",

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useAppDate } from '../hooks';
 
 interface DateRangePickerProps {
   startDate: string; // 'YYYY-MM-DD'
@@ -20,6 +21,7 @@ export function DateRangePicker({
   showLabel = true,
 }: DateRangePickerProps) {
   const { t, i18n } = useTranslation();
+  const { formatDate: appFormatDate } = useAppDate();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -241,7 +243,8 @@ export function DateRangePicker({
 
   const renderMonthCalendar = (monthDate: Date, isRightMonth: boolean) => {
     const days = getDaysInMonth(monthDate);
-    const monthName = monthDate.toLocaleDateString(i18n.language?.startsWith('es') ? 'es-MX' : 'en-US', { month: 'long' });
+    const noonMonth = new Date(Date.UTC(monthDate.getFullYear(), monthDate.getMonth(), 15, 12, 0, 0));
+    const monthName = appFormatDate(noonMonth, { month: 'long', day: undefined, year: undefined });
     const capitalizedMonth = monthName.charAt(0).toUpperCase() + monthName.slice(1);
     const year = monthDate.getFullYear();
 
@@ -317,11 +320,7 @@ export function DateRangePicker({
     }
     if (!startDate || !endDate) return t('common.selectOption', { defaultValue: 'Select date range...' });
     const fmt = (dStr: string) => {
-      const [y, m, d] = dStr.split('-');
-      return new Date(Number(y), Number(m) - 1, Number(d)).toLocaleDateString(
-        i18n.language?.startsWith('es') ? 'es-MX' : 'en-US',
-        { year: 'numeric', month: '2-digit', day: '2-digit' }
-      );
+      return appFormatDate(dStr.slice(0, 10), { year: 'numeric', month: '2-digit', day: '2-digit' });
     };
     return `${fmt(startDate)} ${t('common.to', { defaultValue: 'to' })} ${fmt(endDate)}`;
   };

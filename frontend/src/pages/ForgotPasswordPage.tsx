@@ -37,15 +37,18 @@ export function ForgotPasswordPage() {
 
   if (success) {
     return (
-      <div className="login-page">
-        <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <CheckCircle2 size={48} style={{ color: 'var(--success)', marginBottom: '1rem', display: 'inline-block' }} />
+      <div className="login-page animate-fade-in">
+        <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
+          <div className="login-page__status-badge login-page__status-badge--success">
+            <CheckCircle2 size={28} />
+          </div>
           <h2 className="login-page__heading">{t('forgotPassword.successTitle')}</h2>
-          <p className="login-page__subheading" style={{ marginTop: '0.5rem' }}>
+          <p className="login-page__subheading" style={{ marginTop: '0.5rem', marginBottom: 0 }}>
             {t('forgotPassword.successMessage')}
           </p>
         </div>
         <button
+          type="button"
           className="btn btn--primary btn--full"
           onClick={() => navigate('/login')}
         >
@@ -56,7 +59,7 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <div className="login-page">
+    <div className="login-page animate-fade-in">
       <h2 className="login-page__heading">{t('forgotPassword.title')}</h2>
       <p className="login-page__subheading">
         {t('forgotPassword.subtitle')}
@@ -86,7 +89,6 @@ export function ForgotPasswordPage() {
           type="submit"
           className="btn btn--primary btn--full"
           disabled={isSubmitting || !email}
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
         >
           {isSubmitting ? (
             <div className="btn__spinner" />
@@ -100,8 +102,7 @@ export function ForgotPasswordPage() {
 
         <button
           type="button"
-          className="btn btn--ghost btn--full"
-          style={{ marginTop: '1rem', border: '1px solid var(--border)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+          className="btn btn--secondary btn--full"
           onClick={() => navigate('/login')}
           disabled={isSubmitting}
         >

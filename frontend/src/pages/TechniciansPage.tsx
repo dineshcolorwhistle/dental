@@ -591,7 +591,7 @@ export function TechniciansPage() {
                 <tr key={tech.id}>
                   <td>
                     <div className="cell-primary">
-                      <div className="cell-avatar" style={{ background: 'linear-gradient(135deg, #A1C4FD, #C2E9FB)' }}>
+                      <div className="cell-avatar" style={{ background: 'linear-gradient(135deg, #0284C7, #2563EB)' }}>
                         {tech.firstName.charAt(0)}
                         {tech.lastName.charAt(0)}
                       </div>
@@ -1033,12 +1033,13 @@ export function TechniciansPage() {
                   alignItems: 'flex-start',
                   gap: '0.75rem',
                   padding: '0.875rem',
-                  background: 'var(--danger-light, #fee2e2)',
-                  borderRadius: '8px',
+                  background: 'var(--danger-bg)',
+                  border: '1px solid var(--danger-border)',
+                  borderRadius: '10px',
                   marginBottom: '1rem',
                 }}
               >
-                <AlertCircle size={18} style={{ color: 'var(--danger)', flexShrink: 0, marginTop: '2px' }} />
+                <AlertCircle size={18} style={{ color: 'var(--danger-text)', flexShrink: 0, marginTop: '2px' }} />
                 <span style={{ fontSize: '0.8125rem', color: 'var(--text-primary)', lineHeight: 1.5 }}>
                   {t('technicians.inactivationBlockedDesc', {
                     defaultValue: 'This technician currently has active or paused processes in the following Work Orders:',
@@ -1129,12 +1130,13 @@ export function TechniciansPage() {
                   alignItems: 'flex-start',
                   gap: '0.75rem',
                   padding: '0.875rem',
-                  background: 'var(--warning-light, #fef3c7)',
-                  borderRadius: '8px',
+                  background: 'var(--warning-bg)',
+                  border: '1px solid var(--warning-border)',
+                  borderRadius: '10px',
                   marginBottom: '1rem',
                 }}
               >
-                <AlertTriangle size={18} style={{ color: 'var(--warning, #d97706)', flexShrink: 0, marginTop: '2px' }} />
+                <AlertTriangle size={18} style={{ color: 'var(--warning-text)', flexShrink: 0, marginTop: '2px' }} />
                 <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)' }}>
                   {t('technicians.deactivationWarningCard', {
                     defaultValue: 'Pending Process Reassignment Warning',
@@ -1143,9 +1145,9 @@ export function TechniciansPage() {
               </div>
               <div
                 style={{
-                  background: 'var(--bg-card, #f8fafc)',
-                  border: '1px solid var(--border-color, #e2e8f0)',
-                  borderRadius: '8px',
+                  background: 'var(--bg-base)',
+                  border: '1px solid var(--border)',
+                  borderRadius: '10px',
                   padding: '0.875rem 1rem',
                   fontSize: '0.8125rem',
                   lineHeight: 1.6,

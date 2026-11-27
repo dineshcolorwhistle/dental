@@ -251,46 +251,24 @@ export function LoginPage() {
           {t('auth.selectRoleSubtitle')}
         </p>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '2rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '1.5rem' }}>
           {roleSelectionData.roles.map((role) => (
             <button
               key={role}
               type="button"
-              className="btn btn--primary btn--full animate-fade-in"
-              style={{
-                padding: '1.25rem 1rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                background: 'linear-gradient(135deg, var(--accent-primary, #3B82F6), var(--accent-secondary, #1D4ED8))',
-                borderRadius: '12px',
-                border: 'none',
-                boxShadow: '0 4px 12px rgba(59, 130, 246, 0.15)',
-                transition: 'all 0.2s ease-in-out',
-                cursor: 'pointer',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'translateY(-2px)';
-                e.currentTarget.style.boxShadow = '0 6px 16px rgba(59, 130, 246, 0.25)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = 'none';
-                e.currentTarget.style.boxShadow = '0 4px 12px rgba(59, 130, 246, 0.15)';
-              }}
+              className="login-page__role-btn animate-fade-in"
               onClick={() => handleRoleSelect(role)}
               disabled={isSubmitting}
             >
-              <span style={{ fontWeight: 600, fontSize: '1rem' }}>
-                {t(`enums.userRole.${role}`)}
-              </span>
+              <span>{t(`enums.userRole.${role}`)}</span>
               <LogIn size={18} />
             </button>
           ))}
 
           <button
             type="button"
-            className="btn btn--ghost btn--full"
-            style={{ marginTop: '1rem', border: '1px solid var(--border)', cursor: 'pointer' }}
+            className="btn btn--secondary btn--full"
+            style={{ marginTop: '0.5rem' }}
             onClick={() => setRoleSelectionData(null)}
             disabled={isSubmitting}
           >

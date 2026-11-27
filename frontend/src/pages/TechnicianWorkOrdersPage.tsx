@@ -653,9 +653,9 @@ export function TechnicianWorkOrdersPage() {
             display: 'inline-flex',
             alignItems: 'center',
             gap: '0.4rem',
-            borderColor: onlyUnreadFilter ? '#7C3AED' : unreadWOCount > 0 ? '#C4B5FD' : undefined,
-            backgroundColor: onlyUnreadFilter ? '#7C3AED' : unreadWOCount > 0 ? '#F5F3FF' : undefined,
-            color: onlyUnreadFilter ? '#ffffff' : unreadWOCount > 0 ? '#6D28D9' : undefined,
+            borderColor: onlyUnreadFilter ? '#7C3AED' : unreadWOCount > 0 ? 'var(--info-border)' : undefined,
+            backgroundColor: onlyUnreadFilter ? '#7C3AED' : unreadWOCount > 0 ? 'var(--info-bg)' : undefined,
+            color: onlyUnreadFilter ? '#FFFFFF' : unreadWOCount > 0 ? 'var(--info-text)' : undefined,
             cursor: 'pointer',
           }}
           onClick={() => {
@@ -824,8 +824,8 @@ export function TechnicianWorkOrdersPage() {
                       </div>
                       <div>{t('workOrder.boxNo')}: <strong>{wo.boxNumber || t('common.na')}</strong></div>
                       {wo.deliveryDate && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#D97706', fontWeight: 600 }}>
-                          <Calendar size={13} style={{ color: '#D97706', flexShrink: 0 }} />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--warning-text)', fontWeight: 600 }}>
+                          <Calendar size={13} style={{ color: 'var(--warning-text)', flexShrink: 0 }} />
                           <span>{t('workOrders.deliveryDate', { defaultValue: 'Delivery Date' })}: <strong>{appFormatDate(wo.deliveryDate)}</strong></span>
                         </div>
                       )}
@@ -973,8 +973,8 @@ export function TechnicianWorkOrdersPage() {
                       gap: '5px',
                       borderRadius: '6px',
                       height: '26px',
-                      color: '#0284C7',
-                      borderColor: '#BAE6FD'
+                      color: 'var(--primary)',
+                      borderColor: 'var(--info-border)'
                     }}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -1540,8 +1540,8 @@ export function TechnicianWorkOrdersPage() {
                           width: '32px',
                           height: '32px',
                           borderRadius: '6px',
-                          backgroundColor: '#E0F2FE',
-                          color: '#0284C7',
+                          backgroundColor: 'var(--primary-light)',
+                          color: 'var(--primary)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center'
@@ -1564,9 +1564,9 @@ export function TechnicianWorkOrdersPage() {
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '6px',
-                          color: '#0284C7',
-                          borderColor: '#BAE6FD',
-                          backgroundColor: '#FFFFFF',
+                          color: 'var(--primary)',
+                          borderColor: 'var(--info-border)',
+                          backgroundColor: 'var(--bg-surface)',
                           fontSize: '0.8rem',
                           fontWeight: 600
                         }}

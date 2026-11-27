@@ -25,6 +25,7 @@ import {
 } from '../services';
 import { ToothSvg, getSurfaceDisplayName } from './ToothSvg';
 import { ToothIcon } from './ToothIcon';
+import { ConfirmModal } from './ui/ConfirmModal';
 import { useAppDate } from '../hooks';
 
 interface WorkOrderOdontogramModalProps {
@@ -100,6 +101,7 @@ export const WorkOrderOdontogramModal: React.FC<WorkOrderOdontogramModalProps> =
 }) => {
   const { t, i18n } = useTranslation();
   const { formatDateTime } = useAppDate();
+  const [clearConfirmScope, setClearConfirmScope] = useState<'diagnostics' | 'treatments' | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -292,9 +294,7 @@ export const WorkOrderOdontogramModal: React.FC<WorkOrderOdontogramModalProps> =
 
   const handleClearAllDiagnostics = () => {
     if (Object.keys(diagnosticTeethData).length === 0) return;
-    if (window.confirm(t('odontogram.confirmClearAll', { defaultValue: 'Are you sure you want to clear all markings on this odontogram?' }))) {
-      setDiagnosticTeethData({});
-    }
+    setClearConfirmScope('diagnostics');
   };
 
   // ─── Click Handlers for Treatments ──────────────────────
@@ -389,9 +389,7 @@ export const WorkOrderOdontogramModal: React.FC<WorkOrderOdontogramModalProps> =
 
   const handleClearAllTreatments = () => {
     if (Object.keys(treatmentTeethData).length === 0) return;
-    if (window.confirm(t('odontogram.confirmClearAll', { defaultValue: 'Are you sure you want to clear all markings on this odontogram?' }))) {
-      setTreatmentTeethData({});
-    }
+    setClearConfirmScope('treatments');
   };
   void handleClearAllTreatments;
 
@@ -704,9 +702,9 @@ export const WorkOrderOdontogramModal: React.FC<WorkOrderOdontogramModalProps> =
       <div
         className="odontogram-quadrant-box"
         style={{
-          backgroundColor: '#FFFFFF',
-          border: '1px solid #E2E8F0',
-          borderLeft: accentBorderColor ? `3px solid ${accentBorderColor}` : '1px solid #E2E8F0',
+          backgroundColor: 'var(--bg-surface)',
+          border: '1px solid var(--border)',
+          borderLeft: accentBorderColor ? `3px solid ${accentBorderColor}` : '1px solid var(--border)',
           borderRadius: '8px',
           padding: '0.75rem 1rem',
           minHeight: items.length === 0 ? '46px' : '72px',
@@ -722,8 +720,8 @@ export const WorkOrderOdontogramModal: React.FC<WorkOrderOdontogramModalProps> =
             style={{
               fontSize: '0.6875rem',
               fontWeight: 700,
-              color: '#475569',
-              backgroundColor: '#F1F5F9',
+              color: 'var(--text-heading)',
+              backgroundColor: 'var(--bg-muted)',
               borderRadius: '4px',
               padding: '2px 6px',
               letterSpacing: '0.02em',
@@ -1606,6 +1604,26 @@ export const WorkOrderOdontogramModal: React.FC<WorkOrderOdontogramModalProps> =
           </div>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={clearConfirmScope !== null}
+        onClose={() => setClearConfirmScope(null)}
+        onConfirm={() => {
+          if (clearConfirmScope === 'diagnostics') {
+            setDiagnosticTeethData({});
+          } else if (clearConfirmScope === 'treatments') {
+            setTreatmentTeethData({});
+          }
+          setClearConfirmScope(null);
+        }}
+        title={t('odontogram.clear', { defaultValue: 'Clear All' })}
+        message={t('odontogram.confirmClearAll', {
+          defaultValue: 'Are you sure you want to clear all markings on this odontogram?',
+        })}
+        confirmLabel={t('odontogram.clear', { defaultValue: 'Clear' })}
+        cancelLabel={t('common.cancel', { defaultValue: 'Cancel' })}
+        variant="danger"
+      />
     </div>
   );
 };

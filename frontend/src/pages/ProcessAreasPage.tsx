@@ -20,7 +20,7 @@ import {
   type CreateProcessAreaPayload,
 } from '../services';
 import { useAuth } from '../context';
-import { Pagination } from '../components';
+import { Pagination, ConfirmModal } from '../components';
 import { formatDate } from '../utils/dateUtils';
 
 export function ProcessAreasPage() {
@@ -239,11 +239,11 @@ export function ProcessAreasPage() {
   };
 
   return (
-    <div className="fade-in">
+    <div className="admins-page animate-fade-in">
       <div className="page-header">
-        <div>
-          <h1 className="page-title">{t('processAreasPage.title')}</h1>
-          <p className="page-subtitle">{t('processAreasPage.subtitle')}</p>
+        <div className="page-header__left">
+          <h1 className="page-header__title">{t('processAreasPage.title')}</h1>
+          <p className="page-header__subtitle">{t('processAreasPage.subtitle')}</p>
         </div>
 
         {canCreate && (
@@ -353,7 +353,7 @@ export function ProcessAreasPage() {
                 <tr key={area.id}>
                   <td>
                     <div className="cell-primary">
-                      <div className="cell-avatar" style={{ background: 'linear-gradient(135deg, #a1c4fd, #c2e9fb)' }}>
+                      <div className="cell-avatar" style={{ background: 'linear-gradient(135deg, #0284C7, #2563EB)' }}>
                         A
                       </div>
                       <div>
@@ -613,53 +613,26 @@ export function ProcessAreasPage() {
         </div>
       )}
 
-      {/* Delete Confirmation Modal Overlay */}
-      {deleteModalOpen && areaToDelete && (
-        <div className="modal-overlay" onClick={() => !deleting && setDeleteModalOpen(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '400px' }}>
-            <div className="modal__header">
-              <div>
-                <h2 className="modal__title">{t('processAreasPage.deleteConfirmTitle')}</h2>
-              </div>
-              <button className="modal__close" onClick={() => !deleting && setDeleteModalOpen(false)} aria-label="Close">
-                <X size={20} />
-              </button>
-            </div>
-            <div className="modal__body" style={{ padding: '1rem 1.75rem' }}>
-              <p style={{ margin: 0, color: 'var(--text-body)' }}>
-                {t('processAreasPage.deleteConfirmMessage')}
-              </p>
-              <p style={{ marginTop: '0.5rem', marginBottom: 0 }}>
-                {t('common.name')}: <strong>{areaToDelete.name}</strong>
-              </p>
-            </div>
-            <div className="modal__footer" style={{ padding: '1rem 1.75rem' }}>
-              <button type="button" className="btn btn--ghost" onClick={() => setDeleteModalOpen(false)} disabled={deleting}>
-                {t('common.cancel')}
-              </button>
-              <button
-                type="button"
-                className="btn btn--primary"
-                style={{ backgroundColor: 'var(--danger)' }}
-                onClick={handleDeleteConfirm}
-                disabled={deleting}
-              >
-                {deleting ? (
-                  <>
-                    <Loader2 size={16} className="spinner" />
-                    <span>{t('common.deleting')}</span>
-                  </>
-                ) : (
-                  <>
-                    <Trash2 size={16} />
-                    <span>{t('common.delete')}</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Delete Confirmation Modal */}
+      <ConfirmModal
+        isOpen={deleteModalOpen && !!areaToDelete}
+        onClose={() => !deleting && setDeleteModalOpen(false)}
+        onConfirm={handleDeleteConfirm}
+        title={t('processAreasPage.deleteConfirmTitle')}
+        message={t('processAreasPage.deleteConfirmMessage')}
+        warningText={
+          areaToDelete ? (
+            <>
+              {t('common.name')}: <strong>{areaToDelete.name}</strong>
+            </>
+          ) : undefined
+        }
+        confirmLabel={t('common.delete')}
+        cancelLabel={t('common.cancel')}
+        variant="danger"
+        loading={deleting}
+        loadingLabel={t('common.deleting')}
+      />
     </div>
   );
 }

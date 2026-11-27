@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
+import { useAppDate } from '../hooks';
 import {
   messagingService,
   type ConversationSummary,
@@ -46,7 +47,8 @@ interface WorkOrderChatProps {
 // ─── Component ─────────────────────────────────────────────
 
 export function WorkOrderChat({ workOrderId }: WorkOrderChatProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { formatTime: appFormatTime, formatDate: appFormatDate, getTodayKey, getDateKeyInTz } = useAppDate();
   const { user } = useAuth();
   const { socket, isConnected } = useSocket();
 
@@ -249,23 +251,15 @@ export function WorkOrderChat({ workOrderId }: WorkOrderChatProps) {
 
   const formatMessageTime = (dateStr: string) => {
     const date = new Date(dateStr);
-    const now = new Date();
-    const isToday = date.toDateString() === now.toDateString();
-    const yesterday = new Date(now);
-    yesterday.setDate(yesterday.getDate() - 1);
-    const isYesterday = date.toDateString() === yesterday.toDateString();
+    const todayKey = getTodayKey();
+    const yesterdayKey = getDateKeyInTz(new Date(Date.now() - 86400000));
+    const dateKey = getDateKeyInTz(date);
 
-    const timeStr = date.toLocaleTimeString(
-      i18n.language?.startsWith('es') ? 'es-MX' : 'en-US',
-      { hour: '2-digit', minute: '2-digit' },
-    );
+    const timeStr = appFormatTime(date);
 
-    if (isToday) return timeStr;
-    if (isYesterday) return `${t('messaging.yesterday')} ${timeStr}`;
-    return date.toLocaleDateString(
-      i18n.language?.startsWith('es') ? 'es-MX' : 'en-US',
-      { day: 'numeric', month: 'short' },
-    ) + ` ${timeStr}`;
+    if (dateKey === todayKey) return timeStr;
+    if (dateKey === yesterdayKey) return `${t('messaging.yesterday')} ${timeStr}`;
+    return appFormatDate(date, { day: 'numeric', month: 'short', year: undefined }) + ` ${timeStr}`;
   };
 
   // ─── Render ────────────────────────────────────────────

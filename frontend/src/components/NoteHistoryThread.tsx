@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { MessageSquare, Plus, Edit2, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { WorkOrderNoteItem } from '../services/work-order.service';
+import { useAppDate } from '../hooks';
 
 interface NoteHistoryThreadProps {
   notesList: WorkOrderNoteItem[];
@@ -21,7 +22,8 @@ export const NoteHistoryThread: React.FC<NoteHistoryThreadProps> = ({
   onUpdateNote,
   onDeleteNote,
 }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { formatDateTime } = useAppDate();
   const [newNoteContent, setNewNoteContent] = useState('');
   const [adding, setAdding] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
@@ -117,18 +119,15 @@ export const NoteHistoryThread: React.FC<NoteHistoryThreadProps> = ({
                         borderRadius: '4px',
                         fontWeight: 600,
                         textTransform: 'uppercase',
-                        backgroundColor: authorRole === 'TECHNICIAN' ? 'rgba(139, 92, 246, 0.1)' : 'rgba(59, 130, 246, 0.1)',
-                        color: authorRole === 'TECHNICIAN' ? '#8B5CF6' : '#3B82F6',
+                        backgroundColor: authorRole === 'TECHNICIAN' ? 'var(--info-bg)' : 'var(--primary-light)',
+                        color: authorRole === 'TECHNICIAN' ? 'var(--info-text)' : 'var(--primary)',
                       }}
                     >
                       {authorRole}
                     </span>
                   </div>
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    {new Date(note.createdAt).toLocaleString(
-                      i18n.language?.startsWith('es') ? 'es-MX' : 'en-US',
-                      { dateStyle: 'short', timeStyle: 'short' }
-                    )}
+                    {formatDateTime(note.createdAt)}
                   </span>
                 </div>
 

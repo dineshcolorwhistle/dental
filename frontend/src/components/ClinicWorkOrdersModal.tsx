@@ -363,7 +363,7 @@ export function ClinicWorkOrdersModal({
             >
               <div
                 className="stat-card__icon"
-                style={{ backgroundColor: '#F1F5F9', color: '#475569' }}
+                style={{ backgroundColor: 'var(--bg-muted)', color: 'var(--text-secondary)' }}
               >
                 <DollarSign size={20} />
               </div>

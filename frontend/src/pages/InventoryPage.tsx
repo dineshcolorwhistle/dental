@@ -806,7 +806,7 @@ export function InventoryPage() {
                             </div>
                             {item.sku && (
                               <div style={{ marginTop: '2px' }}>
-                                <code style={{ backgroundColor: 'var(--bg-light)', padding: '1px 6px', borderRadius: '4px', border: '1px solid var(--border)', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                                <code style={{ backgroundColor: 'var(--bg-muted)', padding: '1px 6px', borderRadius: '4px', border: '1px solid var(--border)', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                                   {item.sku}
                                 </code>
                               </div>
@@ -2240,15 +2240,15 @@ export function InventoryPage() {
                         alignItems: 'flex-start',
                         gap: '0.75rem',
                         padding: '0.875rem 1rem',
-                        backgroundColor: 'rgba(234, 179, 8, 0.1)',
-                        border: '1px solid rgba(234, 179, 8, 0.3)',
+                        backgroundColor: 'var(--warning-bg)',
+                        border: '1px solid var(--warning-border)',
                         borderRadius: '10px',
                         color: 'var(--text-primary)',
                         fontSize: '0.85rem',
                         lineHeight: 1.45,
                       }}
                     >
-                      <Info size={18} style={{ color: '#eab308', flexShrink: 0, marginTop: '2px' }} />
+                      <Info size={18} style={{ color: 'var(--warning-text)', flexShrink: 0, marginTop: '2px' }} />
                       <div>
                         {t('inventory.increaseModal.discontinuedWarning')}
                       </div>

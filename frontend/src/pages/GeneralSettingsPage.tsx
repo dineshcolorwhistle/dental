@@ -11,10 +11,11 @@ import {
   Clock,
   Coins,
   Save,
+  Settings,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { tenantService } from '../services';
-import { SearchableSelect } from '../components';
+import { SearchableSelect, PageHeader, Card, LoadingState } from '../components';
 
 const TIMEZONE_OPTIONS = [
   { value: 'America/Mexico_City', label: 'Mexico City, Guadalajara, Monterrey, Puebla (UTC-6) - Central' },
@@ -109,10 +110,10 @@ export function GeneralSettingsPage() {
         await tenantService.updateMyProfile({ logoUrl: base64Url });
         setLogoUrl(base64Url);
         toast.success(t('generalSettings.saveSuccess'));
-        
+
         // Dispatch logo update event to update sidebar
         window.dispatchEvent(new CustomEvent('tenantLogoUpdated', { detail: base64Url }));
-        
+
         // Sync logo in local storage session
         const storedUser = localStorage.getItem('user');
         if (storedUser) {
@@ -136,10 +137,10 @@ export function GeneralSettingsPage() {
       await tenantService.updateMyProfile({ logoUrl: '' });
       setLogoUrl(null);
       toast.success(t('generalSettings.saveSuccess'));
-      
+
       // Dispatch logo update event to update sidebar
       window.dispatchEvent(new CustomEvent('tenantLogoUpdated', { detail: null }));
-      
+
       const storedUser = localStorage.getItem('user');
       if (storedUser) {
         const parsed = JSON.parse(storedUser);
@@ -182,48 +183,52 @@ export function GeneralSettingsPage() {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '4rem' }}>
-        <Loader2 size={36} className="spinner" style={{ color: 'var(--accent-primary)' }} />
+      <div className="bento-page animate-fade-in" style={{ maxWidth: '820px', margin: '0 auto' }}>
+        <LoadingState variant="spinner" height="240px" />
       </div>
     );
   }
 
   return (
-    <div className="fade-in" style={{ maxWidth: '720px', margin: '0 auto' }}>
-      <div className="page-header" style={{ marginBottom: '2rem' }}>
-        <h1 className="page-title" style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--text-heading)', margin: 0 }}>
-          {t('generalSettings.title')}
-        </h1>
-        <p className="page-subtitle" style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
-          {t('generalSettings.subtitle')}
-        </p>
-      </div>
+    <div className="bento-page animate-fade-in" style={{ maxWidth: '820px', margin: '0 auto' }}>
+      <PageHeader
+        title={t('generalSettings.title')}
+        subtitle={t('generalSettings.subtitle')}
+        icon={<Settings size={20} />}
+      />
 
-      <div className="card" style={{ backgroundColor: 'var(--bg-card)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', padding: '2rem', backdropFilter: 'blur(12px)' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-          
+      <Card padding="lg">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
           {/* Logo Upload Section */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <label className="form-label" style={{ fontWeight: 600 }}>{t('generalSettings.labLogo')}</label>
-            
+            <label className="form-label" style={{ fontWeight: 600 }}>
+              {t('generalSettings.labLogo')}
+            </label>
+
             <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-              <div style={{
-                width: '120px',
-                height: '120px',
-                borderRadius: 'var(--radius-md)',
-                border: '2px dashed var(--border)',
-                backgroundColor: 'rgba(111, 174, 217, 0.03)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                overflow: 'hidden',
-                position: 'relative',
-                flexShrink: 0,
-              }}>
+              <div
+                style={{
+                  width: '120px',
+                  height: '120px',
+                  borderRadius: '14px',
+                  border: '2px dashed var(--border)',
+                  backgroundColor: 'var(--bg-base)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden',
+                  position: 'relative',
+                  flexShrink: 0,
+                }}
+              >
                 {uploading ? (
-                  <Loader2 size={24} className="spinner" style={{ color: 'var(--accent-primary)' }} />
+                  <Loader2 size={24} className="spinner" style={{ color: 'var(--primary)' }} />
                 ) : logoUrl ? (
-                  <img src={logoUrl} alt="Laboratory Logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                  <img
+                    src={logoUrl}
+                    alt="Laboratory Logo"
+                    style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                  />
                 ) : (
                   <ImageIcon size={32} style={{ color: 'var(--text-muted)', opacity: 0.5 }} />
                 )}
@@ -234,8 +239,8 @@ export function GeneralSettingsPage() {
                   {t('generalSettings.logoHint')}
                 </p>
 
-                <div style={{ display: 'flex', gap: '0.75rem' }}>
-                  <label className="btn btn--primary" style={{ cursor: 'pointer', padding: '0.5rem 1rem', fontSize: '0.8125rem' }}>
+                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                  <label className="btn btn--primary btn--sm" style={{ cursor: 'pointer' }}>
                     <Upload size={14} />
                     <span>{t('generalSettings.uploadLogo')}</span>
                     <input
@@ -250,8 +255,7 @@ export function GeneralSettingsPage() {
                   {logoUrl && (
                     <button
                       type="button"
-                      className="btn btn--danger btn--ghost"
-                      style={{ padding: '0.5rem 1rem', fontSize: '0.8125rem' }}
+                      className="btn btn--danger btn--sm"
                       onClick={handleRemoveLogo}
                       disabled={uploading}
                     >
@@ -264,15 +268,18 @@ export function GeneralSettingsPage() {
             </div>
           </div>
 
-          <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '0.5rem 0' }} />
+          <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: 0 }} />
 
           {/* Timezone & Currency Configuration Form */}
-          <form onSubmit={handleSaveSettings} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-            
+          <form onSubmit={handleSaveSettings} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             {/* Timezone */}
             <div className="form-group">
-              <label className="form-label" htmlFor="settings-timezone" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
-                <Clock size={14} style={{ color: 'var(--accent-primary)' }} />
+              <label
+                className="form-label"
+                htmlFor="settings-timezone"
+                style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}
+              >
+                <Clock size={14} style={{ color: 'var(--primary)' }} />
                 {t('generalSettings.timezone')}
               </label>
               <SearchableSelect
@@ -289,8 +296,12 @@ export function GeneralSettingsPage() {
 
             {/* Currency */}
             <div className="form-group">
-              <label className="form-label" htmlFor="settings-currency" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
-                <Coins size={14} style={{ color: 'var(--accent-primary)' }} />
+              <label
+                className="form-label"
+                htmlFor="settings-currency"
+                style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}
+              >
+                <Coins size={14} style={{ color: 'var(--primary)' }} />
                 {t('generalSettings.currency')}
               </label>
               <SearchableSelect
@@ -305,63 +316,76 @@ export function GeneralSettingsPage() {
               </p>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
-              <button
-                type="submit"
-                className="btn btn--primary"
-                disabled={savingSettings}
-                style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-              >
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.25rem' }}>
+              <button type="submit" className="btn btn--primary" disabled={savingSettings}>
                 {savingSettings ? <Loader2 size={15} className="spinner" /> : <Save size={15} />}
                 <span>{t('generalSettings.saveSettings')}</span>
               </button>
             </div>
           </form>
 
-          <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '0.5rem 0' }} />
+          <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: 0 }} />
 
-          {/* Lab Name (Read-Only) */}
-          <div className="form-group">
-            <label className="form-label" htmlFor="settings-lab-name" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Building2 size={14} />
-              {t('generalSettings.labName')}
-            </label>
-            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-              <input
-                id="settings-lab-name"
-                type="text"
-                className="form-input"
-                style={{ paddingRight: '2.5rem', backgroundColor: 'var(--bg-overlay)', cursor: 'not-allowed', color: 'var(--text-secondary)' }}
-                value={labName}
-                readOnly
-                disabled
-              />
-              <Lock size={14} style={{ position: 'absolute', right: '12px', color: 'var(--text-muted)', opacity: 0.7 }} />
+          {/* Read-Only Tenant Identity */}
+          <div className="bento-two-col">
+            <div className="form-group">
+              <label
+                className="form-label"
+                htmlFor="settings-lab-name"
+                style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+              >
+                <Building2 size={14} />
+                {t('generalSettings.labName')}
+              </label>
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <input
+                  id="settings-lab-name"
+                  type="text"
+                  className="form-input"
+                  style={{
+                    paddingRight: '2.5rem',
+                    backgroundColor: 'var(--bg-muted)',
+                    cursor: 'not-allowed',
+                    color: 'var(--text-secondary)',
+                  }}
+                  value={labName}
+                  readOnly
+                  disabled
+                />
+                <Lock size={14} style={{ position: 'absolute', right: '12px', color: 'var(--text-muted)', opacity: 0.7 }} />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label
+                className="form-label"
+                htmlFor="settings-subdomain"
+                style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+              >
+                <Globe size={14} />
+                {t('generalSettings.subdomain')}
+              </label>
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <input
+                  id="settings-subdomain"
+                  type="text"
+                  className="form-input"
+                  style={{
+                    paddingRight: '2.5rem',
+                    backgroundColor: 'var(--bg-muted)',
+                    cursor: 'not-allowed',
+                    color: 'var(--text-secondary)',
+                  }}
+                  value={`${subdomain}.dentallab.com`}
+                  readOnly
+                  disabled
+                />
+                <Lock size={14} style={{ position: 'absolute', right: '12px', color: 'var(--text-muted)', opacity: 0.7 }} />
+              </div>
             </div>
           </div>
-
-          {/* Subdomain (Read-Only) */}
-          <div className="form-group">
-            <label className="form-label" htmlFor="settings-subdomain" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Globe size={14} />
-              {t('generalSettings.subdomain')}
-            </label>
-            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-              <input
-                id="settings-subdomain"
-                type="text"
-                className="form-input"
-                style={{ paddingRight: '2.5rem', backgroundColor: 'var(--bg-overlay)', cursor: 'not-allowed', color: 'var(--text-secondary)' }}
-                value={`${subdomain}.dentallab.com`}
-                readOnly
-                disabled
-              />
-              <Lock size={14} style={{ position: 'absolute', right: '12px', color: 'var(--text-muted)', opacity: 0.7 }} />
-            </div>
-          </div>
-
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

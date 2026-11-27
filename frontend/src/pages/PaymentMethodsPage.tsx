@@ -8,6 +8,8 @@ import {
   Loader2,
   Trash2,
   Pencil,
+  CheckCircle2,
+  XCircle,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -18,7 +20,15 @@ import {
 } from '../services';
 import { useAuth } from '../context';
 import { useAppDate } from '../hooks';
-import { Pagination } from '../components';
+import {
+  Pagination,
+  PageHeader,
+  KPICard,
+  StatusBadge,
+  EmptyState,
+  LoadingState,
+  ConfirmModal,
+} from '../components';
 
 export function PaymentMethodsPage() {
   const { t } = useTranslation();
@@ -64,7 +74,7 @@ export function PaymentMethodsPage() {
     } catch (err: any) {
       toast.error(
         err?.response?.data?.message ||
-          t('paymentMethods.failedLoad', { defaultValue: 'Failed to load payment methods' }),
+          t('paymentMethods.failedLoad', { defaultValue: 'Failed to load payment methods' })
       );
     } finally {
       setLoading(false);
@@ -79,7 +89,6 @@ export function PaymentMethodsPage() {
     setCurrentPage(0);
   }, [search, statusFilter]);
 
-  // Filtered methods
   const filtered = useMemo(() => {
     return methods.filter((m) => {
       if (statusFilter === 'ACTIVE' && !m.isActive) return false;
@@ -107,7 +116,6 @@ export function PaymentMethodsPage() {
     };
   }, [methods]);
 
-  // Form Handlers
   const handleOpenCreate = () => {
     setForm({ name: '', description: '', isActive: true });
     setFormErrors({});
@@ -146,14 +154,14 @@ export function PaymentMethodsPage() {
         isActive: form.isActive,
       });
       toast.success(
-        t('paymentMethods.createSuccess', { defaultValue: 'Payment method created successfully' }),
+        t('paymentMethods.createSuccess', { defaultValue: 'Payment method created successfully' })
       );
       setShowCreateModal(false);
       await fetchData();
     } catch (err: any) {
       toast.error(
         err?.response?.data?.message ||
-          t('paymentMethods.failedCreate', { defaultValue: 'Failed to create payment method' }),
+          t('paymentMethods.failedCreate', { defaultValue: 'Failed to create payment method' })
       );
     } finally {
       setSaving(false);
@@ -172,7 +180,7 @@ export function PaymentMethodsPage() {
         isActive: form.isActive,
       });
       toast.success(
-        t('paymentMethods.updateSuccess', { defaultValue: 'Payment method updated successfully' }),
+        t('paymentMethods.updateSuccess', { defaultValue: 'Payment method updated successfully' })
       );
       setShowEditModal(false);
       setSelectedMethod(null);
@@ -180,7 +188,7 @@ export function PaymentMethodsPage() {
     } catch (err: any) {
       toast.error(
         err?.response?.data?.message ||
-          t('paymentMethods.failedUpdate', { defaultValue: 'Failed to update payment method' }),
+          t('paymentMethods.failedUpdate', { defaultValue: 'Failed to update payment method' })
       );
     } finally {
       setSaving(false);
@@ -197,12 +205,12 @@ export function PaymentMethodsPage() {
       toast.success(
         updated.isActive
           ? t('paymentMethods.activated', { defaultValue: 'Payment method activated' })
-          : t('paymentMethods.deactivated', { defaultValue: 'Payment method deactivated' }),
+          : t('paymentMethods.deactivated', { defaultValue: 'Payment method deactivated' })
       );
     } catch (err: any) {
       toast.error(
         err?.response?.data?.message ||
-          t('paymentMethods.failedStatusUpdate', { defaultValue: 'Failed to update status' }),
+          t('paymentMethods.failedStatusUpdate', { defaultValue: 'Failed to update status' })
       );
     }
   };
@@ -213,7 +221,7 @@ export function PaymentMethodsPage() {
       setDeleting(true);
       await paymentMethodService.delete(methodToDelete.id);
       toast.success(
-        t('paymentMethods.deleteSuccess', { defaultValue: 'Payment method deleted successfully' }),
+        t('paymentMethods.deleteSuccess', { defaultValue: 'Payment method deleted successfully' })
       );
       setDeleteModalOpen(false);
       setMethodToDelete(null);
@@ -221,7 +229,7 @@ export function PaymentMethodsPage() {
     } catch (err: any) {
       toast.error(
         err?.response?.data?.message ||
-          t('paymentMethods.failedDelete', { defaultValue: 'Failed to delete payment method' }),
+          t('paymentMethods.failedDelete', { defaultValue: 'Failed to delete payment method' })
       );
     } finally {
       setDeleting(false);
@@ -229,327 +237,233 @@ export function PaymentMethodsPage() {
   };
 
   return (
-    <div className="page-container" style={{ padding: '2rem', maxWidth: '1200px', margin: '0 auto' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
-            <div style={{
-              width: '42px',
-              height: '42px',
-              borderRadius: '10px',
-              backgroundColor: 'rgba(59, 130, 246, 0.1)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--accent-primary, #3B82F6)'
-            }}>
-              <CreditCard size={24} />
-            </div>
-            <div>
-              <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-heading, #1E293B)', margin: 0 }}>
-                {t('paymentMethods.title', { defaultValue: 'Payment Methods' })}
-              </h1>
-              <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted, #64748B)' }}>
-                {t('paymentMethods.subtitle', { defaultValue: 'Manage payment methods available for work order payments and invoices.' })}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {canManage && (
-          <button
-            id="btn-add-payment-method"
-            type="button"
-            className="btn btn--primary"
-            style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-            onClick={handleOpenCreate}
-          >
-            <Plus size={18} />
-            <span>{t('paymentMethods.addMethod', { defaultValue: 'Add Payment Method' })}</span>
-          </button>
-        )}
-      </div>
+    <div className="bento-page animate-fade-in">
+      <PageHeader
+        title={t('paymentMethods.title', { defaultValue: 'Payment Methods' })}
+        subtitle={t('paymentMethods.subtitle', {
+          defaultValue: 'Manage payment methods available for work order payments and invoices.',
+        })}
+        icon={<CreditCard size={20} />}
+        actions={
+          canManage ? (
+            <button
+              id="btn-add-payment-method"
+              type="button"
+              className="btn btn--primary"
+              onClick={handleOpenCreate}
+            >
+              <Plus size={18} />
+              <span>{t('paymentMethods.addMethod', { defaultValue: 'Add Payment Method' })}</span>
+            </button>
+          ) : undefined
+        }
+      />
 
       {/* Metrics Row */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-        gap: '1rem',
-        marginBottom: '1.75rem'
-      }}>
-        <div style={{
-          backgroundColor: 'var(--bg-surface, #FFFFFF)',
-          border: '1px solid var(--border, #E2E8F0)',
-          borderRadius: '12px',
-          padding: '1.25rem',
-          boxShadow: 'var(--shadow-sm)'
-        }}>
-          <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted, #64748B)', textTransform: 'uppercase' }}>
-            {t('common.total', { defaultValue: 'Total Methods' })}
-          </span>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-heading, #1E293B)', marginTop: '0.25rem' }}>
-            {stats.total}
-          </div>
-        </div>
-
-        <div style={{
-          backgroundColor: 'var(--bg-surface, #FFFFFF)',
-          border: '1px solid var(--border, #E2E8F0)',
-          borderRadius: '12px',
-          padding: '1.25rem',
-          boxShadow: 'var(--shadow-sm)'
-        }}>
-          <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted, #64748B)', textTransform: 'uppercase' }}>
-            {t('common.active', { defaultValue: 'Active' })}
-          </span>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--success, #10B981)', marginTop: '0.25rem' }}>
-            {stats.active}
-          </div>
-        </div>
-
-        <div style={{
-          backgroundColor: 'var(--bg-surface, #FFFFFF)',
-          border: '1px solid var(--border, #E2E8F0)',
-          borderRadius: '12px',
-          padding: '1.25rem',
-          boxShadow: 'var(--shadow-sm)'
-        }}>
-          <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted, #64748B)', textTransform: 'uppercase' }}>
-            {t('common.inactive', { defaultValue: 'Inactive' })}
-          </span>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-muted, #64748B)', marginTop: '0.25rem' }}>
-            {stats.inactive}
-          </div>
-        </div>
+      <div className="bento-kpi-grid-3">
+        <KPICard
+          label={t('common.total', { defaultValue: 'Total Methods' })}
+          value={stats.total}
+          icon={<CreditCard size={20} />}
+          tone="blue"
+        />
+        <KPICard
+          label={t('common.active', { defaultValue: 'Active' })}
+          value={stats.active}
+          icon={<CheckCircle2 size={20} />}
+          tone="emerald"
+          valueTone="emerald"
+        />
+        <KPICard
+          label={t('common.inactive', { defaultValue: 'Inactive' })}
+          value={stats.inactive}
+          icon={<XCircle size={20} />}
+          tone="amber"
+        />
       </div>
 
       {/* Filters & Search */}
-      <div style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: '1rem',
-        flexWrap: 'wrap',
-        gap: '0.75rem'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: '260px', maxWidth: '420px' }}>
-          <div className="search-input-wrapper" style={{ position: 'relative', width: '100%' }}>
-            <Search size={16} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-            <input
-              type="text"
-              className="form-input"
-              placeholder={t('paymentMethods.searchPlaceholder', { defaultValue: 'Search by method name or description...' })}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={{ paddingLeft: '2.25rem', height: '40px' }}
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                style={{ position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
-              >
-                <X size={14} />
-              </button>
-            )}
-          </div>
+      <div className="table-toolbar" style={{ gap: '1rem' }}>
+        <div className="search-input-wrap">
+          <Search size={16} className="search-input__icon" />
+          <input
+            type="text"
+            className="form-input search-input"
+            placeholder={t('paymentMethods.searchPlaceholder', {
+              defaultValue: 'Search by method name or description...',
+            })}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button type="button" className="search-input__clear" onClick={() => setSearch('')}>
+              <X size={14} />
+            </button>
+          )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <div className="table-toolbar__filters">
           {(['ALL', 'ACTIVE', 'INACTIVE'] as const).map((filter) => (
             <button
               key={filter}
               type="button"
-              className={`btn btn--sm ${statusFilter === filter ? 'btn--primary' : 'btn--ghost'}`}
+              className={`filter-chip ${statusFilter === filter ? 'filter-chip--active' : ''}`}
               onClick={() => setStatusFilter(filter)}
-              style={{ fontWeight: 600 }}
             >
               {filter === 'ALL'
                 ? t('common.all', { defaultValue: 'All' })
                 : filter === 'ACTIVE'
-                ? t('common.active', { defaultValue: 'Active' })
-                : t('common.inactive', { defaultValue: 'Inactive' })}
+                  ? t('common.active', { defaultValue: 'Active' })
+                  : t('common.inactive', { defaultValue: 'Inactive' })}
             </button>
           ))}
         </div>
       </div>
 
       {/* Table */}
-      <div style={{
-        backgroundColor: 'var(--bg-surface, #FFFFFF)',
-        border: '1px solid var(--border, #E2E8F0)',
-        borderRadius: '12px',
-        overflow: 'hidden',
-        boxShadow: 'var(--shadow-sm)'
-      }}>
-        {loading ? (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '4rem 1rem', gap: '0.75rem' }}>
-            <Loader2 size={36} className="spinner" style={{ color: 'var(--accent-primary, #3B82F6)' }} />
-            <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-              {t('common.loading', { defaultValue: 'Loading payment methods...' })}
-            </span>
-          </div>
-        ) : paginated.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '4rem 1rem' }}>
-            <CreditCard size={42} style={{ color: 'var(--text-muted)', opacity: 0.4, marginBottom: '0.75rem' }} />
-            <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-heading)' }}>
-              {t('paymentMethods.noMethodsFound', { defaultValue: 'No payment methods found' })}
-            </h3>
-            <p style={{ margin: '0.25rem 0 1rem', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-              {search || statusFilter !== 'ALL'
-                ? t('common.noMatchingResults', { defaultValue: 'Try adjusting your search or filters' })
-                : t('paymentMethods.emptyHint', { defaultValue: 'Get started by creating your first payment method.' })}
-            </p>
-            {canManage && (
-              <button type="button" className="btn btn--outline btn--sm" onClick={handleOpenCreate}>
-                <Plus size={14} />
+      {loading ? (
+        <LoadingState
+          variant="spinner"
+          height="240px"
+          label={t('common.loading', { defaultValue: 'Loading payment methods...' })}
+        />
+      ) : paginated.length === 0 ? (
+        <EmptyState
+          icon={<CreditCard size={32} />}
+          title={t('paymentMethods.noMethodsFound', { defaultValue: 'No payment methods found' })}
+          description={
+            search || statusFilter !== 'ALL'
+              ? t('common.noMatchingResults', { defaultValue: 'Try adjusting your search or filters' })
+              : t('paymentMethods.emptyHint', {
+                  defaultValue: 'Get started by creating your first payment method.',
+                })
+          }
+          action={
+            canManage ? (
+              <button type="button" className="btn btn--primary" onClick={handleOpenCreate}>
+                <Plus size={16} />
                 <span>{t('paymentMethods.addMethod', { defaultValue: 'Add Payment Method' })}</span>
               </button>
-            )}
-          </div>
-        ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
-              <thead>
-                <tr style={{ backgroundColor: 'var(--bg-muted, #F8FAFC)', borderBottom: '1px solid var(--border, #E2E8F0)' }}>
-                  <th style={{ padding: '0.875rem 1.25rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-                    {t('paymentMethods.methodName', { defaultValue: 'Payment Method' })}
+            ) : undefined
+          }
+        />
+      ) : (
+        <div className="data-table-wrap">
+          <table className="data-table" id="payment-methods-table">
+            <thead>
+              <tr>
+                <th>{t('paymentMethods.methodName', { defaultValue: 'Payment Method' })}</th>
+                <th>{t('common.description', { defaultValue: 'Description' })}</th>
+                <th style={{ width: '140px' }}>{t('common.status', { defaultValue: 'Status' })}</th>
+                <th style={{ width: '160px' }}>{t('common.created', { defaultValue: 'Created' })}</th>
+                {canManage && (
+                  <th style={{ textAlign: 'right', width: '120px' }}>
+                    {t('common.actions', { defaultValue: 'Actions' })}
                   </th>
-                  <th style={{ padding: '0.875rem 1.25rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-                    {t('common.description', { defaultValue: 'Description' })}
-                  </th>
-                  <th style={{ padding: '0.875rem 1.25rem', fontWeight: 700, color: 'var(--text-muted)', width: '140px' }}>
-                    {t('common.status', { defaultValue: 'Status' })}
-                  </th>
-                  <th style={{ padding: '0.875rem 1.25rem', fontWeight: 700, color: 'var(--text-muted)', width: '160px' }}>
-                    {t('common.created', { defaultValue: 'Created' })}
-                  </th>
-                  {canManage && (
-                    <th style={{ padding: '0.875rem 1.25rem', fontWeight: 700, color: 'var(--text-muted)', textAlign: 'right', width: '120px' }}>
-                      {t('common.actions', { defaultValue: 'Actions' })}
-                    </th>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {paginated.map((method) => (
-                  <tr
-                    key={method.id}
-                    style={{
-                      borderBottom: '1px solid var(--border, #E2E8F0)',
-                      transition: 'background-color 0.15s ease',
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(59, 130, 246, 0.02)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
-                  >
-                    <td style={{ padding: '1rem 1.25rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
-                        <div style={{
-                          width: '32px',
-                          height: '32px',
-                          borderRadius: '8px',
-                          backgroundColor: method.isActive ? 'rgba(59, 130, 246, 0.1)' : 'rgba(148, 163, 184, 0.1)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          color: method.isActive ? 'var(--accent-primary, #3B82F6)' : 'var(--text-muted)',
-                          flexShrink: 0
-                        }}>
-                          <CreditCard size={16} />
-                        </div>
-                        <span>{method.name}</span>
-                      </div>
-                    </td>
-
-                    <td style={{ padding: '1rem 1.25rem', color: 'var(--text-secondary)' }}>
-                      {method.description || (
-                        <span style={{ color: 'var(--text-muted)', fontStyle: 'italic', fontSize: '0.8125rem' }}>
-                          {t('common.noDescription', { defaultValue: 'No description' })}
-                        </span>
-                      )}
-                    </td>
-
-                    <td style={{ padding: '1rem 1.25rem' }}>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleActive(method)}
-                        disabled={!canManage}
-                        title={canManage ? t('paymentMethods.clickToToggle', { defaultValue: 'Click to toggle status' }) : undefined}
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {paginated.map((method) => (
+                <tr key={method.id}>
+                  <td>
+                    <div className="cell-primary">
+                      <div
+                        className="cell-avatar"
                         style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.375rem',
-                          padding: '3px 10px',
-                          borderRadius: '100px',
-                          fontSize: '0.75rem',
-                          fontWeight: 700,
-                          cursor: canManage ? 'pointer' : 'default',
-                          border: 'none',
-                          backgroundColor: method.isActive ? 'rgba(16, 185, 129, 0.1)' : 'rgba(148, 163, 184, 0.1)',
-                          color: method.isActive ? 'var(--success, #10B981)' : 'var(--text-muted, #64748B)',
-                          transition: 'opacity 0.15s ease'
+                          background: method.isActive
+                            ? 'linear-gradient(135deg, #0284C7, #2563EB)'
+                            : 'var(--bg-muted)',
+                          color: method.isActive ? '#FFFFFF' : 'var(--text-muted)',
                         }}
                       >
-                        <span style={{
-                          width: '6px',
-                          height: '6px',
-                          borderRadius: '50%',
-                          backgroundColor: method.isActive ? 'var(--success, #10B981)' : 'var(--text-muted, #64748B)'
-                        }} />
-                        {method.isActive ? t('common.active', { defaultValue: 'Active' }) : t('common.inactive', { defaultValue: 'Inactive' })}
-                      </button>
-                    </td>
+                        <CreditCard size={16} />
+                      </div>
+                      <span className="cell-primary__name">{method.name}</span>
+                    </div>
+                  </td>
 
-                    <td style={{ padding: '1rem 1.25rem', color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>
-                      {formatDate(method.createdAt, { year: 'numeric', month: 'short', day: 'numeric' })}
-                    </td>
-
-                    {canManage && (
-                      <td style={{ padding: '1rem 1.25rem', textAlign: 'right' }}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                          <button
-                            type="button"
-
-
-                            className="btn-action btn-action--edit" onClick={() => handleOpenEdit(method)}
-                            title={t('common.edit')}
-                          >
-                            <Pencil size={15} />
-                          </button>
-                          <button
-                            type="button"
-
-                            className="btn-action btn-action--danger"
-                            onClick={() => {
-                              setMethodToDelete(method);
-                              setDeleteModalOpen(true);
-                            }}
-                            title={t('common.delete')}
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
-                      </td>
+                  <td style={{ color: 'var(--text-secondary)' }}>
+                    {method.description || (
+                      <span style={{ color: 'var(--text-muted)', fontStyle: 'italic', fontSize: '0.8125rem' }}>
+                        {t('common.noDescription', { defaultValue: 'No description' })}
+                      </span>
                     )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+                  </td>
 
-        {filtered.length > PAGE_SIZE && (
-          <div style={{ padding: '1rem', borderTop: '1px solid var(--border)' }}>
+                  <td>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleActive(method)}
+                      disabled={!canManage}
+                      title={
+                        canManage
+                          ? t('paymentMethods.clickToToggle', { defaultValue: 'Click to toggle status' })
+                          : undefined
+                      }
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        padding: 0,
+                        cursor: canManage ? 'pointer' : 'default',
+                      }}
+                    >
+                      <StatusBadge
+                        variant={method.isActive ? 'success' : 'neutral'}
+                        dot
+                        label={
+                          method.isActive
+                            ? t('common.active', { defaultValue: 'Active' })
+                            : t('common.inactive', { defaultValue: 'Inactive' })
+                        }
+                      />
+                    </button>
+                  </td>
+
+                  <td style={{ color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>
+                    {formatDate(method.createdAt, { year: 'numeric', month: 'short', day: 'numeric' })}
+                  </td>
+
+                  {canManage && (
+                    <td style={{ textAlign: 'right' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                        <button
+                          type="button"
+                          className="btn-action btn-action--edit"
+                          onClick={() => handleOpenEdit(method)}
+                          title={t('common.edit')}
+                        >
+                          <Pencil size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-action btn-action--danger"
+                          onClick={() => {
+                            setMethodToDelete(method);
+                            setDeleteModalOpen(true);
+                          }}
+                          title={t('common.delete')}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {filtered.length > PAGE_SIZE && (
             <Pagination
               currentPage={currentPage}
               totalItems={filtered.length}
               pageSize={PAGE_SIZE}
               onPageChange={setCurrentPage}
             />
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       {/* Create Modal */}
       {showCreateModal && (
@@ -557,15 +471,22 @@ export function PaymentMethodsPage() {
           <div className="modal modal--sm" onClick={(e) => e.stopPropagation()}>
             <div className="modal__header">
               <div>
-                <h2 className="modal__title">{t('paymentMethods.addTitle', { defaultValue: 'Add Payment Method' })}</h2>
-                <p className="modal__subtitle">{t('paymentMethods.addSubtitle', { defaultValue: 'Create a payment method option for work order invoices.' })}</p>
+                <h2 className="modal__title">
+                  {t('paymentMethods.addTitle', { defaultValue: 'Add Payment Method' })}
+                </h2>
+                <p className="modal__subtitle">
+                  {t('paymentMethods.addSubtitle', {
+                    defaultValue: 'Create a payment method option for work order invoices.',
+                  })}
+                </p>
               </div>
               <button
+                type="button"
                 className="modal__close"
                 onClick={() => !saving && setShowCreateModal(false)}
                 disabled={saving}
               >
-                <X size={20} />
+                <X size={18} />
               </button>
             </div>
 
@@ -579,7 +500,9 @@ export function PaymentMethodsPage() {
                     id="pm-name"
                     type="text"
                     className={`form-input ${formErrors.name ? 'form-input--error' : ''}`}
-                    placeholder={t('paymentMethods.namePlaceholder', { defaultValue: 'e.g., Credit Card, Wire Transfer, Cash' })}
+                    placeholder={t('paymentMethods.namePlaceholder', {
+                      defaultValue: 'e.g., Credit Card, Wire Transfer, Cash',
+                    })}
                     value={form.name}
                     onChange={(e) => {
                       setForm((prev) => ({ ...prev, name: e.target.value }));
@@ -589,7 +512,9 @@ export function PaymentMethodsPage() {
                     autoFocus
                   />
                   {formErrors.name && (
-                    <span className="form-error"><AlertCircle size={12} /> {formErrors.name}</span>
+                    <span className="form-error">
+                      <AlertCircle size={12} /> {formErrors.name}
+                    </span>
                   )}
                 </div>
 
@@ -601,7 +526,9 @@ export function PaymentMethodsPage() {
                     id="pm-desc"
                     className="form-input"
                     rows={3}
-                    placeholder={t('paymentMethods.descPlaceholder', { defaultValue: 'Optional notes or account details for this method...' })}
+                    placeholder={t('paymentMethods.descPlaceholder', {
+                      defaultValue: 'Optional notes or account details for this method...',
+                    })}
                     value={form.description || ''}
                     onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
                     disabled={saving}
@@ -609,20 +536,30 @@ export function PaymentMethodsPage() {
                 </div>
 
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', cursor: 'pointer', fontSize: '0.875rem' }}>
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.625rem',
+                      cursor: 'pointer',
+                      fontSize: '0.875rem',
+                    }}
+                  >
                     <input
                       type="checkbox"
                       checked={form.isActive}
                       onChange={(e) => setForm((prev) => ({ ...prev, isActive: e.target.checked }))}
                       disabled={saving}
-                      style={{ width: '16px', height: '16px', accentColor: 'var(--accent-primary, #3B82F6)' }}
+                      style={{ width: '16px', height: '16px', accentColor: 'var(--primary)' }}
                     />
-                    <span style={{ fontWeight: 600 }}>{t('paymentMethods.isActiveLabel', { defaultValue: 'Active (available for selection)' })}</span>
+                    <span style={{ fontWeight: 600 }}>
+                      {t('paymentMethods.isActiveLabel', { defaultValue: 'Active (available for selection)' })}
+                    </span>
                   </label>
                 </div>
               </div>
 
-              <div className="modal__footer" style={{ borderTop: '1px solid var(--border)', padding: '1rem 1.5rem', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+              <div className="modal__footer">
                 <button
                   type="button"
                   className="btn btn--ghost"
@@ -631,13 +568,11 @@ export function PaymentMethodsPage() {
                 >
                   {t('common.cancel')}
                 </button>
-                <button
-                  type="submit"
-                  className="btn btn--primary"
-                  disabled={saving}
-                >
+                <button type="submit" className="btn btn--primary" disabled={saving}>
                   {saving ? (
-                    <><Loader2 size={16} className="spinner" /> <span>{t('common.saving')}</span></>
+                    <>
+                      <Loader2 size={16} className="spinner" /> <span>{t('common.saving')}</span>
+                    </>
                   ) : (
                     <span>{t('common.create')}</span>
                   )}
@@ -654,15 +589,23 @@ export function PaymentMethodsPage() {
           <div className="modal modal--sm" onClick={(e) => e.stopPropagation()}>
             <div className="modal__header">
               <div>
-                <h2 className="modal__title">{t('paymentMethods.editTitle', { defaultValue: 'Edit Payment Method' })}</h2>
-                <p className="modal__subtitle">{t('paymentMethods.editSubtitle', { name: selectedMethod.name, defaultValue: `Update ${selectedMethod.name}` })}</p>
+                <h2 className="modal__title">
+                  {t('paymentMethods.editTitle', { defaultValue: 'Edit Payment Method' })}
+                </h2>
+                <p className="modal__subtitle">
+                  {t('paymentMethods.editSubtitle', {
+                    name: selectedMethod.name,
+                    defaultValue: `Update ${selectedMethod.name}`,
+                  })}
+                </p>
               </div>
               <button
+                type="button"
                 className="modal__close"
                 onClick={() => !saving && setShowEditModal(false)}
                 disabled={saving}
               >
-                <X size={20} />
+                <X size={18} />
               </button>
             </div>
 
@@ -685,7 +628,9 @@ export function PaymentMethodsPage() {
                     autoFocus
                   />
                   {formErrors.name && (
-                    <span className="form-error"><AlertCircle size={12} /> {formErrors.name}</span>
+                    <span className="form-error">
+                      <AlertCircle size={12} /> {formErrors.name}
+                    </span>
                   )}
                 </div>
 
@@ -704,20 +649,30 @@ export function PaymentMethodsPage() {
                 </div>
 
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', cursor: 'pointer', fontSize: '0.875rem' }}>
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.625rem',
+                      cursor: 'pointer',
+                      fontSize: '0.875rem',
+                    }}
+                  >
                     <input
                       type="checkbox"
                       checked={form.isActive}
                       onChange={(e) => setForm((prev) => ({ ...prev, isActive: e.target.checked }))}
                       disabled={saving}
-                      style={{ width: '16px', height: '16px', accentColor: 'var(--accent-primary, #3B82F6)' }}
+                      style={{ width: '16px', height: '16px', accentColor: 'var(--primary)' }}
                     />
-                    <span style={{ fontWeight: 600 }}>{t('paymentMethods.isActiveLabel', { defaultValue: 'Active (available for selection)' })}</span>
+                    <span style={{ fontWeight: 600 }}>
+                      {t('paymentMethods.isActiveLabel', { defaultValue: 'Active (available for selection)' })}
+                    </span>
                   </label>
                 </div>
               </div>
 
-              <div className="modal__footer" style={{ borderTop: '1px solid var(--border)', padding: '1rem 1.5rem', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+              <div className="modal__footer">
                 <button
                   type="button"
                   className="btn btn--ghost"
@@ -726,13 +681,11 @@ export function PaymentMethodsPage() {
                 >
                   {t('common.cancel')}
                 </button>
-                <button
-                  type="submit"
-                  className="btn btn--primary"
-                  disabled={saving}
-                >
+                <button type="submit" className="btn btn--primary" disabled={saving}>
                   {saving ? (
-                    <><Loader2 size={16} className="spinner" /> <span>{t('common.saving')}</span></>
+                    <>
+                      <Loader2 size={16} className="spinner" /> <span>{t('common.saving')}</span>
+                    </>
                   ) : (
                     <span>{t('common.save')}</span>
                   )}
@@ -744,56 +697,25 @@ export function PaymentMethodsPage() {
       )}
 
       {/* Delete Confirmation Modal */}
-      {deleteModalOpen && methodToDelete && (
-        <div className="modal-overlay" onClick={() => !deleting && setDeleteModalOpen(false)}>
-          <div className="modal modal--sm" onClick={(e) => e.stopPropagation()}>
-            <div className="modal__header">
-              <h2 className="modal__title" style={{ color: '#EF4444', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <AlertCircle size={20} />
-                <span>{t('paymentMethods.deleteTitle', { defaultValue: 'Delete Payment Method' })}</span>
-              </h2>
-              <button
-                className="modal__close"
-                onClick={() => !deleting && setDeleteModalOpen(false)}
-                disabled={deleting}
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <div className="modal__body">
-              <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-                {t('paymentMethods.deleteConfirm', {
-                  name: methodToDelete.name,
-                  defaultValue: `Are you sure you want to delete payment method "${methodToDelete.name}"? This action cannot be undone.`,
-                })}
-              </p>
-            </div>
-            <div className="modal__footer" style={{ borderTop: '1px solid var(--border)', padding: '1rem 1.5rem', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-              <button
-                type="button"
-                className="btn btn--ghost"
-                onClick={() => setDeleteModalOpen(false)}
-                disabled={deleting}
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                type="button"
-                className="btn btn--danger"
-                onClick={handleDelete}
-                disabled={deleting}
-                style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}
-              >
-                {deleting ? (
-                  <><Loader2 size={16} className="spinner" /> <span>{t('common.deleting')}</span></>
-                ) : (
-                  <span>{t('common.delete')}</span>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmModal
+        isOpen={deleteModalOpen && !!methodToDelete}
+        onClose={() => !deleting && setDeleteModalOpen(false)}
+        onConfirm={handleDelete}
+        title={t('paymentMethods.deleteTitle', { defaultValue: 'Delete Payment Method' })}
+        message={
+          methodToDelete
+            ? t('paymentMethods.deleteConfirm', {
+                name: methodToDelete.name,
+                defaultValue: `Are you sure you want to delete payment method "${methodToDelete.name}"? This action cannot be undone.`,
+              })
+            : ''
+        }
+        confirmLabel={t('common.delete')}
+        cancelLabel={t('common.cancel')}
+        variant="danger"
+        loading={deleting}
+        loadingLabel={t('common.deleting')}
+      />
     </div>
   );
 }

@@ -166,7 +166,7 @@ export function PublicWorkOrderPage() {
       minHeight: '100vh',
       background: 'radial-gradient(ellipse at top, #1e293b 0%, #0f172a 100%)',
       color: '#e2e8f0',
-      fontFamily: "'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif",
+      fontFamily: "'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif",
       WebkitFontSmoothing: 'antialiased',
     }}>
       {/* ── Top Header Bar ── */}
@@ -215,9 +215,9 @@ export function PublicWorkOrderPage() {
             style={{
               display: 'flex', alignItems: 'center', gap: '0.4rem',
               padding: '0.45rem 0.9rem', borderRadius: '20px', border: 'none',
-              background: 'linear-gradient(135deg, #6FAED9 0%, #3B82F6 100%)',
+              background: 'linear-gradient(135deg, #0284C7 0%, #2563EB 100%)',
               color: '#fff', fontWeight: 700, fontSize: '0.75rem',
-              cursor: 'pointer', boxShadow: '0 2px 12px rgba(111, 174, 217, 0.3)',
+              cursor: 'pointer', boxShadow: '0 2px 12px rgba(37, 99, 235, 0.35)',
             }}
           >
             <Heart size={13} />
@@ -570,9 +570,9 @@ export function PublicWorkOrderPage() {
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.6rem',
               width: '100%', maxWidth: '360px',
               padding: '1rem 2rem', borderRadius: '16px', border: 'none',
-              background: 'linear-gradient(135deg, #6FAED9 0%, #3B82F6 100%)',
+              background: 'linear-gradient(135deg, #0284C7 0%, #2563EB 100%)',
               color: '#fff', fontWeight: 800, fontSize: '1rem',
-              cursor: 'pointer', boxShadow: '0 8px 30px rgba(111, 174, 217, 0.4)',
+              cursor: 'pointer', boxShadow: '0 8px 30px rgba(37, 99, 235, 0.35)',
               transition: 'all 0.25 ease',
               letterSpacing: '0.01em',
             }}
@@ -723,13 +723,13 @@ export function PublicWorkOrderPage() {
                       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
                       width: '100%', padding: '0.875rem', borderRadius: '14px', border: 'none',
                       background: submitting
-                        ? 'rgba(111, 174, 217, 0.3)'
-                        : 'linear-gradient(135deg, #6FAED9 0%, #3B82F6 100%)',
+                        ? 'rgba(2, 132, 199, 0.35)'
+                        : 'linear-gradient(135deg, #0284C7 0%, #2563EB 100%)',
                       color: '#fff', fontWeight: 800, fontSize: '0.9375rem',
                       cursor: submitting ? 'not-allowed' : 'pointer',
                       transition: 'all 0.2s ease',
                       marginTop: '0.25rem',
-                      boxShadow: '0 4px 20px rgba(111, 174, 217, 0.3)',
+                      boxShadow: '0 4px 20px rgba(37, 99, 235, 0.3)',
                     }}
                   >
                     {submitting ? (

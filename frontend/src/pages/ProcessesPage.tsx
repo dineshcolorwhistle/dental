@@ -472,7 +472,7 @@ export function ProcessesPage() {
                 <tr key={proc.id}>
                   <td>
                     <div className="cell-primary">
-                      <div className="cell-avatar" style={{ background: proc.type === 'INTERNAL_VERIFICATION' ? 'linear-gradient(135deg, #C7D2FE, #818CF8)' : proc.type === 'EXTERNAL_VERIFICATION' ? 'linear-gradient(135deg, #A7F3D0, #34D399)' : 'linear-gradient(135deg, #FFECD2, #FCB69F)' }}>
+                      <div className="cell-avatar" style={{ background: proc.type === 'INTERNAL_VERIFICATION' ? 'linear-gradient(135deg, #6366F1, #4F46E5)' : proc.type === 'EXTERNAL_VERIFICATION' ? 'linear-gradient(135deg, #10B981, #059669)' : 'linear-gradient(135deg, #0284C7, #2563EB)', color: '#FFFFFF' }}>
                         {proc.type === 'INTERNAL_VERIFICATION' || proc.type === 'EXTERNAL_VERIFICATION' ? <ShieldCheck size={16} color="#fff" /> : 'P'}
                       </div>
                       <div>
@@ -482,12 +482,12 @@ export function ProcessesPage() {
                   </td>
                   <td>
                     {proc.type === 'INTERNAL_VERIFICATION' ? (
-                      <span className="badge" style={{ backgroundColor: '#EEF2FF', color: '#4F46E5', gap: '0.25rem', display: 'inline-flex', alignItems: 'center', fontWeight: 600 }}>
+                      <span className="badge" style={{ backgroundColor: 'var(--info-bg)', color: 'var(--info-text)', border: '1px solid var(--info-border)', gap: '0.25rem', display: 'inline-flex', alignItems: 'center', fontWeight: 600 }}>
                         <ShieldCheck size={12} />
                         {t('enums.processType.INTERNAL_VERIFICATION')}
                       </span>
                     ) : proc.type === 'EXTERNAL_VERIFICATION' ? (
-                      <span className="badge" style={{ backgroundColor: '#F0FDF4', color: '#16A34A', gap: '0.25rem', display: 'inline-flex', alignItems: 'center', fontWeight: 600 }}>
+                      <span className="badge badge--success" style={{ gap: '0.25rem', display: 'inline-flex', alignItems: 'center', fontWeight: 600 }}>
                         <ShieldCheck size={12} />
                         {t('enums.processType.EXTERNAL_VERIFICATION')}
                       </span>
@@ -499,7 +499,7 @@ export function ProcessesPage() {
                   </td>
                   <td>
                     {proc.type === 'EXTERNAL_VERIFICATION' ? (
-                      <div className="cell-user" style={{ color: '#059669', fontSize: '0.8125rem', fontWeight: 500 }}>
+                      <div className="cell-user" style={{ color: 'var(--success-text)', fontSize: '0.8125rem', fontWeight: 500 }}>
                         <ShieldCheck size={14} style={{ display: 'inline', marginRight: 4 }} />
                         {t('enums.userRole.DOCTOR')} ({t('workOrders.selectedDoctor', { defaultValue: 'Assigned Doctor' })})
                       </div>
@@ -811,7 +811,7 @@ export function ProcessesPage() {
               {form.type === 'EXTERNAL_VERIFICATION' && (
                 <div className="form-group">
                   <label className="form-label">{t('processesPage.assignedTo', { defaultValue: 'Assigned To' })}</label>
-                  <div style={{ background: 'var(--bg-secondary)', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid var(--border-color)', fontSize: '0.875rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <div style={{ background: 'var(--bg-muted)', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '0.875rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <ShieldCheck size={16} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
                     <span>{t('processesPage.assignedDoctorNotice')}</span>
                   </div>
@@ -1024,7 +1024,7 @@ export function ProcessesPage() {
               {form.type === 'EXTERNAL_VERIFICATION' && (
                 <div className="form-group">
                   <label className="form-label">{t('processesPage.assignedTo', { defaultValue: 'Assigned To' })}</label>
-                  <div style={{ background: 'var(--bg-secondary)', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid var(--border-color)', fontSize: '0.875rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <div style={{ background: 'var(--bg-muted)', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '0.875rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <ShieldCheck size={16} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
                     <span>{t('processesPage.assignedDoctorNotice')}</span>
                   </div>
@@ -1079,7 +1079,7 @@ export function ProcessesPage() {
             </div>
 
             <div className="modal__body" style={{ padding: '1rem 1.75rem' }}>
-              <p style={{ margin: 0, color: 'var(--text-body)' }}>
+              <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
                 {t('processesPage.deleteConfirmText', { name: processToDelete.name, defaultValue: `Are you sure you want to delete process stage ${processToDelete.name}?` })}
               </p>
             </div>

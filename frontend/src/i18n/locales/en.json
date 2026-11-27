@@ -92,7 +92,8 @@
     "mins": "mins",
     "minutes": "minutes",
     "hour": "hour",
-    "min": "min"
+    "min": "min",
+    "errorOccurred": "An error occurred"
   },
   "navigation": {
     "dashboard": "Dashboard",
@@ -306,7 +307,8 @@
     "fieldRequired": "This field is required",
     "invalidEmail": "Invalid email address",
     "minLength": "Must be at least {{count}} characters",
-    "maxLength": "Must be at most {{count}} characters"
+    "maxLength": "Must be at most {{count}} characters",
+    "invalidNumber": "Please enter a valid number"
   },
   "notifications": {
     "title": "Notifications",
@@ -339,13 +341,15 @@
     "invalidQrToken": "Invalid QR code token.",
     "qrValidationFailed": "Failed to validate QR token. Please ensure you have permission to access this work order.",
     "validatingQrCode": "Validating QR Code",
-    "verifyingAuth": "Verifying authorization and loading work order details..."
+    "verifyingAuth": "Verifying authorization and loading work order details...",
+    "generic": "An unexpected error occurred"
   },
   "pagination": {
     "showing": "Showing",
     "to": "to",
     "of": "of",
-    "entries": "entries"
+    "entries": "entries",
+    "loadMore": "Load more"
   },
   "dashboard": {
     "greetingMorning": "Good morning",
@@ -825,7 +829,8 @@
     "nSelected": "{{count}} Branches",
     "clearFilter": "Clear branch filter",
     "totalBranches": "Total Branches",
-    "deleteConfirmText": "Are you sure you want to delete branch {{name}}? This action will permanently remove the branch. Users associated with this branch will have their branch reference set to null."
+    "deleteConfirmText": "Are you sure you want to delete branch {{name}}? This action will permanently remove the branch. Users associated with this branch will have their branch reference set to null.",
+    "selectBranch": "Select branch..."
   },
   "doctors": {
     "title": "Doctors",
@@ -959,7 +964,9 @@
     "limitReachedDesc": "Your organization has reached the limit of {{count}} Lab Administrator(s). To invite more, please contact support to upgrade your plan.",
     "noBranchesTitle": "No Active Branches Found",
     "noBranchesDesc": "You need to create at least one active branch before inviting or managing branch administrators. Go to the Branches tab to create a branch.",
-    "deleteConfirmText": "Are you sure you want to delete administrator {{name}}? This action will permanently remove their user account."
+    "deleteConfirmText": "Are you sure you want to delete administrator {{name}}? This action will permanently remove their user account.",
+    "loading": "Loading administrators...",
+    "statusChanged": "Administrator status changed to {{status}}"
   },
   "prosthesisTypes": {
     "title": "Prosthesis Types",
@@ -1820,7 +1827,8 @@
     "noClinicsFound": "No clinics found.",
     "noClinicsSubtitle": "Get started by adding your first clinic.",
     "selectBranch": "Select Branch",
-    "saving": "Saving..."
+    "saving": "Saving...",
+    "affectedProsthesis": "{{count}} Prosthesis Type(s)"
   },
   "workOrderChat": {
     "title": "Work Order Chat",

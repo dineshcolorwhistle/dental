@@ -575,10 +575,7 @@ export function ConnectedClinicsPage() {
 
           {/* Total Orders */}
           <div className="stat-card">
-            <div
-              className="stat-card__icon"
-              style={{ backgroundColor: '#EFF6FF', color: '#3B82F6' }}
-            >
+            <div className="stat-card__icon stat-card__icon--primary">
               <ClipboardList size={24} />
             </div>
             <div className="stat-card__content">
@@ -845,12 +842,12 @@ export function ConnectedClinicsPage() {
                                 alignItems: 'center',
                                 gap: '4px',
                                 padding: '3px 8px',
-                                borderRadius: '6px',
+                                borderRadius: '9999px',
                                 fontSize: '0.75rem',
                                 fontWeight: 700,
-                                color: '#D97706',
-                                backgroundColor: 'rgba(245, 158, 11, 0.1)',
-                                border: '1px solid rgba(245, 158, 11, 0.25)',
+                                color: 'var(--warning-text)',
+                                backgroundColor: 'var(--warning-bg)',
+                                border: '1px solid var(--warning-border)',
                                 whiteSpace: 'nowrap',
                               }}
                             >
@@ -1231,13 +1228,13 @@ export function ConnectedClinicsPage() {
                                         <Clock
                                           size={14}
                                           style={{
-                                            color: '#D97706',
+                                            color: 'var(--warning-text)',
                                             flexShrink: 0,
                                           }}
                                         />
                                         <span
                                           style={{
-                                            color: '#D97706',
+                                            color: 'var(--warning-text)',
                                             fontWeight: 600,
                                           }}
                                         >

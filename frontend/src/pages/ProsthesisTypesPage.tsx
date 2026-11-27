@@ -30,7 +30,7 @@ import {
   type ProsthesisTypeProcessAssignment,
 } from '../services';
 import { useAuth } from '../context';
-import { Pagination, SearchableSelect } from '../components';
+import { Pagination, SearchableSelect, ConfirmModal } from '../components';
 import { formatDate } from '../utils/dateUtils';
 
 export function ProsthesisTypesPage() {
@@ -360,8 +360,8 @@ export function ProsthesisTypesPage() {
           style={{
             fontSize: '0.6875rem',
             fontWeight: 600,
-            color: '#4F46E5',
-            backgroundColor: '#EEF2FF',
+            color: 'var(--info-text)',
+            backgroundColor: 'var(--info-bg)',
             padding: '1px 6px',
             borderRadius: '4px',
             display: 'inline-flex',
@@ -381,8 +381,8 @@ export function ProsthesisTypesPage() {
           style={{
             fontSize: '0.6875rem',
             fontWeight: 600,
-            color: '#D97706',
-            backgroundColor: '#FEF3C7',
+            color: 'var(--warning-text)',
+            backgroundColor: 'var(--warning-bg)',
             padding: '1px 6px',
             borderRadius: '4px',
             display: 'inline-flex',
@@ -535,7 +535,7 @@ export function ProsthesisTypesPage() {
                 <tr key={item.id}>
                   <td>
                     <div className="cell-primary">
-                      <div className="cell-avatar" style={{ background: 'linear-gradient(135deg, #E0C3FC, #8EC5FC)' }}>
+                      <div className="cell-avatar" style={{ background: 'linear-gradient(135deg, #0284C7, #2563EB)' }}>
                         {item.name.charAt(0).toUpperCase()}
                       </div>
                       <div>
@@ -818,7 +818,7 @@ export function ProsthesisTypesPage() {
                                   padding: '0.5rem 0.75rem',
                                   borderRadius: '6px',
                                   border: '1px solid var(--border)',
-                                  backgroundColor: isSelected ? 'rgba(0,0,0,0.02)' : '#FFFFFF',
+                                  backgroundColor: isSelected ? 'var(--bg-muted)' : 'var(--bg-surface)',
                                   cursor: isSelected ? 'default' : 'pointer',
                                   transition: 'all 0.2s',
                                   opacity: isSelected ? 0.5 : 1,
@@ -893,7 +893,7 @@ export function ProsthesisTypesPage() {
                                   padding: '0.45rem 0.6rem',
                                   borderRadius: '6px',
                                   border: '1px solid var(--border)',
-                                  backgroundColor: '#FFFFFF',
+                                  backgroundColor: 'var(--bg-surface)',
                                   minWidth: 0,
                                   boxSizing: 'border-box',
                                   gap: '0.5rem',
@@ -1215,7 +1215,7 @@ export function ProsthesisTypesPage() {
                                   padding: '0.5rem 0.75rem',
                                   borderRadius: '6px',
                                   border: '1px solid var(--border)',
-                                  backgroundColor: isSelected ? 'rgba(0,0,0,0.02)' : '#FFFFFF',
+                                  backgroundColor: isSelected ? 'var(--bg-muted)' : 'var(--bg-surface)',
                                   cursor: isSelected ? 'default' : 'pointer',
                                   transition: 'all 0.2s',
                                   opacity: isSelected ? 0.5 : 1,
@@ -1290,7 +1290,7 @@ export function ProsthesisTypesPage() {
                                   padding: '0.45rem 0.6rem',
                                   borderRadius: '6px',
                                   border: '1px solid var(--border)',
-                                  backgroundColor: '#FFFFFF',
+                                  backgroundColor: 'var(--bg-surface)',
                                   minWidth: 0,
                                   boxSizing: 'border-box',
                                   gap: '0.5rem',
@@ -1511,7 +1511,8 @@ export function ProsthesisTypesPage() {
                               padding: '6px',
                               borderRadius: '6px',
                               border: '1px solid var(--border)',
-                              background: '#FFFFFF',
+                              background: 'var(--bg-surface)',
+                              color: 'var(--text-primary)',
                               cursor: index === 0 ? 'default' : 'pointer',
                               opacity: index === 0 ? 0.3 : 1,
                               display: 'inline-flex',
@@ -1528,7 +1529,8 @@ export function ProsthesisTypesPage() {
                               padding: '6px',
                               borderRadius: '6px',
                               border: '1px solid var(--border)',
-                              background: '#FFFFFF',
+                              background: 'var(--bg-surface)',
+                              color: 'var(--text-primary)',
                               cursor: index === reorderProcessesList.length - 1 ? 'default' : 'pointer',
                               opacity: index === reorderProcessesList.length - 1 ? 0.3 : 1,
                               display: 'inline-flex',
@@ -1587,70 +1589,25 @@ export function ProsthesisTypesPage() {
       )}
 
       {/* Delete Confirmation Modal */}
-      {deleteModalOpen && typeToDelete && (
-        <div className="modal-overlay" onClick={() => !deleting && setDeleteModalOpen(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '400px' }}>
-            <div className="modal__header">
-              <div>
-                <h2 className="modal__title">{t('prosthesisTypes.deleteConfirm')}</h2>
-              </div>
-              <button
-                className="modal__close"
-                onClick={() => !deleting && setDeleteModalOpen(false)}
-                aria-label="Close"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="modal__body" style={{ padding: '1rem 1.75rem' }}>
-              <p style={{ margin: 0, color: 'var(--text-body)' }}>
-                {t('prosthesisTypes.deleteConfirmLongText', { name: typeToDelete.name, defaultValue: `Are you sure you want to delete ${typeToDelete.name}? This action will permanently remove this work type and delete its assigned workflow step orders. Existing work orders already using this type will remain.` })}
-              </p>
-            </div>
-
-            <div className="modal__footer" style={{ 
-              borderTop: '1px solid var(--border)', 
-              padding: '1.25rem 1.75rem', 
-              display: 'flex', 
-              justifyContent: 'flex-end', 
-              backgroundColor: 'var(--bg-overlay, #F8FAFC)',
-              borderBottomLeftRadius: 'var(--radius-xl, 20px)',
-              borderBottomRightRadius: 'var(--radius-xl, 20px)',
-              gap: '0.75rem',
-              marginTop: '0'
-            }}>
-              <button
-                type="button"
-                className="btn btn--ghost"
-                onClick={() => setDeleteModalOpen(false)}
-                disabled={deleting}
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                type="button"
-                className="btn btn--primary"
-                style={{ backgroundColor: 'var(--danger)' }}
-                onClick={handleDelete}
-                disabled={deleting}
-              >
-                {deleting ? (
-                  <>
-                    <Loader2 size={16} className="spinner" />
-                    <span>{t('common.saving')}</span>
-                  </>
-                ) : (
-                  <>
-                    <Trash2 size={16} />
-                    <span>{t('common.delete')}</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmModal
+        isOpen={deleteModalOpen && !!typeToDelete}
+        onClose={() => !deleting && setDeleteModalOpen(false)}
+        onConfirm={handleDelete}
+        title={t('prosthesisTypes.deleteConfirm')}
+        message={
+          typeToDelete
+            ? t('prosthesisTypes.deleteConfirmLongText', {
+                name: typeToDelete.name,
+                defaultValue: `Are you sure you want to delete ${typeToDelete.name}? This action will permanently remove this work type and delete its assigned workflow step orders. Existing work orders already using this type will remain.`,
+              })
+            : ''
+        }
+        confirmLabel={t('common.delete')}
+        cancelLabel={t('common.cancel')}
+        variant="danger"
+        loading={deleting}
+        loadingLabel={t('common.saving')}
+      />
     </div>
   );
 }

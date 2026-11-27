@@ -33,14 +33,14 @@ const PAGE_SIZE = 10;
 
 // Localized status configs matching other parts of the application
 const STATUS_CONFIG: Record<string, { color: string; bg: string; icon: React.ReactNode }> = {
-  CREATED: { color: '#6B7280', bg: '#F3F4F6', icon: <CircleDot size={12} /> },
-  ASSIGNED: { color: '#3B82F6', bg: '#EFF6FF', icon: <Clock size={12} /> },
-  IN_PROGRESS: { color: '#F59E0B', bg: '#FFFBEB', icon: <PlayCircle size={12} /> },
-  INTERNAL_VERIFICATION: { color: '#8B5CF6', bg: '#F5F3FF', icon: <ShieldCheck size={12} /> },
-  EXTERNAL_VERIFICATION: { color: '#6366F1', bg: '#EEF2FF', icon: <ShieldCheck size={12} /> },
-  COMPLETED: { color: '#10B981', bg: '#ECFDF5', icon: <CheckCircle2 size={12} /> },
-  FAILED: { color: '#EF4444', bg: '#FEF2F2', icon: <AlertCircle size={12} /> },
-  CANCELLED: { color: '#F97316', bg: '#FFF3E0', icon: <X size={12} /> },
+  CREATED: { color: 'var(--text-secondary)', bg: 'var(--bg-muted)', icon: <CircleDot size={12} /> },
+  ASSIGNED: { color: 'var(--primary)', bg: 'var(--primary-light)', icon: <Clock size={12} /> },
+  IN_PROGRESS: { color: 'var(--warning-text)', bg: 'var(--warning-bg)', icon: <PlayCircle size={12} /> },
+  INTERNAL_VERIFICATION: { color: 'var(--info-text)', bg: 'var(--info-bg)', icon: <ShieldCheck size={12} /> },
+  EXTERNAL_VERIFICATION: { color: 'var(--primary)', bg: 'var(--primary-light)', icon: <ShieldCheck size={12} /> },
+  COMPLETED: { color: 'var(--success-text)', bg: 'var(--success-bg)', icon: <CheckCircle2 size={12} /> },
+  FAILED: { color: 'var(--danger-text)', bg: 'var(--danger-bg)', icon: <AlertCircle size={12} /> },
+  CANCELLED: { color: 'var(--warning-text)', bg: 'var(--warning-bg)', icon: <X size={12} /> },
 };
 
 export function RequestedWorkOrdersPage() {
@@ -309,7 +309,7 @@ export function RequestedWorkOrdersPage() {
             </thead>
             <tbody>
               {paginated.map((wo) => {
-                const statusInfo = STATUS_CONFIG[wo.status] || { color: '#6B7280', bg: '#F3F4F6', icon: <CircleDot size={12} /> };
+                const statusInfo = STATUS_CONFIG[wo.status] || { color: 'var(--text-secondary)', bg: 'var(--bg-muted)', icon: <CircleDot size={12} /> };
                 return (
                   <tr key={wo.id}>
                     <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{wo.folioNumber}</td>
@@ -334,8 +334,8 @@ export function RequestedWorkOrdersPage() {
                     </td>
                     <td style={{ fontSize: '0.8125rem' }}>
                       {wo.deliveryDate ? (
-                        <span style={{ color: '#D97706', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <Calendar size={13} style={{ color: '#D97706' }} />
+                        <span style={{ color: 'var(--warning-text)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <Calendar size={13} style={{ color: 'var(--warning-text)' }} />
                           {appFormatDate(wo.deliveryDate)}
                         </span>
                       ) : (
@@ -434,7 +434,7 @@ export function RequestedWorkOrdersPage() {
                       type="text"
                       value={generatedFolio || t('workOrders.generating', { defaultValue: 'Generating...' })}
                       disabled
-                      style={{ backgroundColor: 'var(--bg-muted, #F3F4F6)', cursor: 'not-allowed', fontStyle: 'italic', fontWeight: 600 }}
+                      style={{ backgroundColor: 'var(--bg-muted)', cursor: 'not-allowed', fontStyle: 'italic', fontWeight: 600 }}
                     />
                   </div>
 

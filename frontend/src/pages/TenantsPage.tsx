@@ -22,7 +22,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { tenantService, type TenantListItem, type CreateTenantPayload } from '../services';
-import { Pagination, PhoneInput } from '../components';
+import { Pagination, PhoneInput, ConfirmModal } from '../components';
 import { formatDate } from '../utils/dateUtils';
 
 type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
@@ -1072,64 +1072,25 @@ export function TenantsPage() {
       )}
 
       {/* Delete Confirmation Modal */}
-      {deleteModalOpen && tenantToDelete && (
-        <div className="modal-overlay" onClick={() => !deleting && setDeleteModalOpen(false)}>
-          <div
-            className="modal"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '400px' }}
-          >
-            <div className="modal__header">
-              <div>
-                <h2 className="modal__title">{t('tenants.deleteConfirm')}</h2>
-              </div>
-              <button
-                className="modal__close"
-                onClick={() => !deleting && setDeleteModalOpen(false)}
-                aria-label="Close"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="modal__body" style={{ padding: '1rem 1.75rem' }}>
-              <p style={{ margin: 0, color: 'var(--text-body)' }}>
-                {t('tenants.deleteConfirmLongText', { name: tenantToDelete.name, defaultValue: `Are you sure you want to delete ${tenantToDelete.name}? This action will permanently remove the lab, its branches, users, and all associated data.` })}
-              </p>
-            </div>
-
-            <div className="modal__footer" style={{ padding: '1rem 1.75rem' }}>
-              <button
-                type="button"
-                className="btn btn--ghost"
-                onClick={() => setDeleteModalOpen(false)}
-                disabled={deleting}
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                type="button"
-                className="btn btn--primary"
-                style={{ backgroundColor: 'var(--danger)' }}
-                onClick={handleDelete}
-                disabled={deleting}
-              >
-                {deleting ? (
-                  <>
-                    <Loader2 size={16} className="spinner" />
-                    <span>{t('common.saving')}</span>
-                  </>
-                ) : (
-                  <>
-                    <Trash2 size={16} />
-                    <span>{t('common.delete')}</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmModal
+        isOpen={deleteModalOpen && !!tenantToDelete}
+        onClose={() => !deleting && setDeleteModalOpen(false)}
+        onConfirm={handleDelete}
+        title={t('tenants.deleteConfirm')}
+        message={
+          tenantToDelete
+            ? t('tenants.deleteConfirmLongText', {
+                name: tenantToDelete.name,
+                defaultValue: `Are you sure you want to delete ${tenantToDelete.name}? This action will permanently remove the lab, its branches, users, and all associated data.`,
+              })
+            : ''
+        }
+        confirmLabel={t('common.delete')}
+        cancelLabel={t('common.cancel')}
+        variant="danger"
+        loading={deleting}
+        loadingLabel={t('common.saving')}
+      />
     </div>
   );
 }

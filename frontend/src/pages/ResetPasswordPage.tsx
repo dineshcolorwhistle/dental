@@ -83,14 +83,17 @@ export function ResetPasswordPage() {
   if (!isTokenValid) {
     return (
       <div className="login-page animate-fade-in">
-        <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <AlertCircle size={48} style={{ color: 'var(--danger)', marginBottom: '1rem', display: 'inline-block' }} />
+        <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
+          <div className="login-page__status-badge login-page__status-badge--danger">
+            <AlertCircle size={28} />
+          </div>
           <h2 className="login-page__heading">{t('errors.verificationFailed')}</h2>
-          <p className="login-page__subheading" style={{ marginTop: '0.5rem' }}>
+          <p className="login-page__subheading" style={{ marginTop: '0.5rem', marginBottom: 0 }}>
             {t('resetPassword.tokenExpiredOrInvalid')}
           </p>
         </div>
         <button
+          type="button"
           className="btn btn--primary btn--full"
           onClick={() => navigate('/forgot-password')}
         >
@@ -103,14 +106,17 @@ export function ResetPasswordPage() {
   if (success) {
     return (
       <div className="login-page animate-fade-in">
-        <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <CheckCircle2 size={48} style={{ color: 'var(--success)', marginBottom: '1rem', display: 'inline-block' }} />
+        <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
+          <div className="login-page__status-badge login-page__status-badge--success">
+            <CheckCircle2 size={28} />
+          </div>
           <h2 className="login-page__heading">{t('resetPassword.passwordResetComplete')}</h2>
-          <p className="login-page__subheading">
+          <p className="login-page__subheading" style={{ marginTop: '0.5rem', marginBottom: 0 }}>
             {t('resetPassword.passwordSetSuccess')}
           </p>
         </div>
         <button
+          type="button"
           className="btn btn--primary btn--full"
           onClick={() => navigate('/login')}
         >

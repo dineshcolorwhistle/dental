@@ -19,7 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import { branchService, type BranchListItem, type CreateBranchPayload } from '../services';
-import { Pagination, PhoneInput } from '../components';
+import { Pagination, PhoneInput, ConfirmModal } from '../components';
 
 type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
 
@@ -782,7 +782,7 @@ export function BranchesPage() {
                     }
                     readOnly
                     disabled
-                    style={{ backgroundColor: 'var(--bg-overlay, #f8fafc)', cursor: 'not-allowed', color: 'var(--text-secondary)' }}
+                    style={{ backgroundColor: 'var(--bg-muted)', cursor: 'not-allowed', color: 'var(--text-secondary)' }}
                   />
                 </div>
 
@@ -801,7 +801,7 @@ export function BranchesPage() {
                     }
                     readOnly
                     disabled
-                    style={{ backgroundColor: 'var(--bg-overlay, #f8fafc)', cursor: 'not-allowed', color: 'var(--text-secondary)' }}
+                    style={{ backgroundColor: 'var(--bg-muted)', cursor: 'not-allowed', color: 'var(--text-secondary)' }}
                   />
                 </div>
               </div>
@@ -837,60 +837,25 @@ export function BranchesPage() {
       )}
 
       {/* Delete Confirmation Modal */}
-      {deleteModalOpen && branchToDelete && (
-        <div className="modal-overlay" onClick={() => !deleting && setDeleteModalOpen(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '400px' }}>
-            <div className="modal__header">
-              <div>
-                <h2 className="modal__title">{t('branches.deleteConfirm')}</h2>
-              </div>
-              <button
-                className="modal__close"
-                onClick={() => !deleting && setDeleteModalOpen(false)}
-                aria-label="Close"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            
-            <div className="modal__body" style={{ padding: '1rem 1.75rem' }}>
-              <p style={{ margin: 0, color: 'var(--text-body)' }}>
-                {t('branches.deleteConfirmText', { name: branchToDelete.name, defaultValue: `Are you sure you want to delete branch ${branchToDelete.name}? This action will permanently remove the branch. Users associated with this branch will have their branch reference set to null.` })}
-              </p>
-            </div>
-
-            <div className="modal__footer" style={{ padding: '1rem 1.75rem' }}>
-              <button
-                type="button"
-                className="btn btn--ghost"
-                onClick={() => setDeleteModalOpen(false)}
-                disabled={deleting}
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                type="button"
-                className="btn btn--primary"
-                style={{ backgroundColor: 'var(--danger)' }}
-                onClick={handleDelete}
-                disabled={deleting}
-              >
-                {deleting ? (
-                  <>
-                    <Loader2 size={16} className="spinner" />
-                    <span>{t('common.saving')}</span>
-                  </>
-                ) : (
-                  <>
-                    <Trash2 size={16} />
-                    <span>{t('common.delete')}</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmModal
+        isOpen={deleteModalOpen && !!branchToDelete}
+        onClose={() => !deleting && setDeleteModalOpen(false)}
+        onConfirm={handleDelete}
+        title={t('branches.deleteConfirm')}
+        message={
+          branchToDelete
+            ? t('branches.deleteConfirmText', {
+                name: branchToDelete.name,
+                defaultValue: `Are you sure you want to delete branch ${branchToDelete.name}? This action will permanently remove the branch. Users associated with this branch will have their branch reference set to null.`,
+              })
+            : ''
+        }
+        confirmLabel={t('common.delete')}
+        cancelLabel={t('common.cancel')}
+        variant="danger"
+        loading={deleting}
+        loadingLabel={t('common.saving')}
+      />
     </div>
   );
 }

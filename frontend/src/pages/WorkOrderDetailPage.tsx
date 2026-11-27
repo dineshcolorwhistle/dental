@@ -32,14 +32,14 @@ import { formatAuditNote, formatDuration, extractDurationFromNote } from '../uti
 import { useAppDate } from '../hooks';
 
 const STATUS_CONFIG: Record<string, { labelKey: string; color: string; bg: string; icon: React.ReactNode }> = {
-  CREATED: { labelKey: 'enums.workOrderStatus.CREATED', color: '#6B7280', bg: '#F3F4F6', icon: <CircleDot size={12} /> },
-  ASSIGNED: { labelKey: 'enums.workOrderStatus.ASSIGNED', color: '#3B82F6', bg: '#EFF6FF', icon: <Clock size={12} /> },
-  IN_PROGRESS: { labelKey: 'enums.workOrderStatus.IN_PROGRESS', color: '#F59E0B', bg: '#FFFBEB', icon: <PlayCircle size={12} /> },
-  INTERNAL_VERIFICATION: { labelKey: 'enums.workOrderStatus.INTERNAL_VERIFICATION', color: '#8B5CF6', bg: '#F5F3FF', icon: <CheckCircle2 size={12} /> },
-  EXTERNAL_VERIFICATION: { labelKey: 'enums.workOrderStatus.EXTERNAL_VERIFICATION', color: '#6366F1', bg: '#EEF2FF', icon: <CheckCircle2 size={12} /> },
-  COMPLETED: { labelKey: 'enums.workOrderStatus.COMPLETED', color: '#10B981', bg: '#ECFDF5', icon: <CheckCircle2 size={12} /> },
-  FAILED: { labelKey: 'enums.workOrderStatus.FAILED', color: '#EF4444', bg: '#FEF2F2', icon: <AlertCircle size={12} /> },
-  CANCELLED: { labelKey: 'enums.workOrderStatus.CANCELLED', color: '#F97316', bg: '#FFF3E0', icon: <X size={12} /> },
+  CREATED: { labelKey: 'enums.workOrderStatus.CREATED', color: 'var(--text-secondary)', bg: 'var(--bg-muted)', icon: <CircleDot size={12} /> },
+  ASSIGNED: { labelKey: 'enums.workOrderStatus.ASSIGNED', color: 'var(--primary)', bg: 'var(--primary-light)', icon: <Clock size={12} /> },
+  IN_PROGRESS: { labelKey: 'enums.workOrderStatus.IN_PROGRESS', color: 'var(--warning-text)', bg: 'var(--warning-bg)', icon: <PlayCircle size={12} /> },
+  INTERNAL_VERIFICATION: { labelKey: 'enums.workOrderStatus.INTERNAL_VERIFICATION', color: 'var(--info-text)', bg: 'var(--info-bg)', icon: <CheckCircle2 size={12} /> },
+  EXTERNAL_VERIFICATION: { labelKey: 'enums.workOrderStatus.EXTERNAL_VERIFICATION', color: 'var(--primary)', bg: 'var(--primary-light)', icon: <CheckCircle2 size={12} /> },
+  COMPLETED: { labelKey: 'enums.workOrderStatus.COMPLETED', color: 'var(--success-text)', bg: 'var(--success-bg)', icon: <CheckCircle2 size={12} /> },
+  FAILED: { labelKey: 'enums.workOrderStatus.FAILED', color: 'var(--danger-text)', bg: 'var(--danger-bg)', icon: <AlertCircle size={12} /> },
+  CANCELLED: { labelKey: 'enums.workOrderStatus.CANCELLED', color: 'var(--warning-text)', bg: 'var(--warning-bg)', icon: <X size={12} /> },
 };
 
 const parseNotesAndPayments = (notesString: string | null): { userNotes: string } => {
@@ -961,9 +961,9 @@ export function WorkOrderDetailPage() {
                                 fontWeight: 700,
                                 padding: '1px 6px',
                                 borderRadius: '4px',
-                                backgroundColor: '#F5F3FF',
-                                color: '#7C3AED',
-                                border: '1px solid #DDD6FE',
+                                backgroundColor: 'var(--info-bg)',
+                                color: 'var(--info-text)',
+                                border: '1px solid var(--info-border)',
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '3px',
@@ -978,9 +978,9 @@ export function WorkOrderDetailPage() {
                                 fontWeight: 700,
                                 padding: '1px 6px',
                                 borderRadius: '4px',
-                                backgroundColor: '#ECFDF5',
-                                color: '#059669',
-                                border: '1px solid #A7F3D0',
+                                backgroundColor: 'var(--success-bg)',
+                                color: 'var(--success-text)',
+                                border: '1px solid var(--success-border)',
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '3px',

@@ -336,8 +336,8 @@ export function AdminsPage() {
       </div>
 
       {isLimitReached && (
-        <div className="alert alert--danger" style={{ display: 'flex', gap: '0.75rem', padding: '1rem', borderRadius: '12px', border: '1px solid var(--danger)', background: 'var(--bg-base)', marginBottom: '1.5rem', color: 'var(--text-primary)' }}>
-          <AlertCircle size={20} style={{ color: 'var(--danger)', flexShrink: 0 }} />
+        <div className="alert alert--danger" style={{ display: 'flex', gap: '0.75rem', padding: '1rem', borderRadius: '14px', border: '1px solid var(--danger-border)', background: 'var(--danger-bg)', color: 'var(--text-primary)' }}>
+          <AlertCircle size={20} style={{ color: 'var(--danger-text)', flexShrink: 0 }} />
           <div>
             <h4 style={{ margin: '0 0 0.25rem', fontSize: '0.875rem', fontWeight: 600 }}>{t('admins.limitReachedTitle', { defaultValue: 'Lab Admin Limit Reached' })}</h4>
             <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
@@ -348,8 +348,8 @@ export function AdminsPage() {
       )}
 
       {branches.length === 0 && !loading && (
-        <div className="alert alert--warning" style={{ display: 'flex', gap: '0.75rem', padding: '1rem', borderRadius: '12px', border: '1px solid var(--warning)', background: 'var(--bg-base)', marginBottom: '1.5rem', color: 'var(--text-primary)' }}>
-          <AlertCircle size={20} style={{ color: 'var(--warning)', flexShrink: 0 }} />
+        <div className="alert alert--warning" style={{ display: 'flex', gap: '0.75rem', padding: '1rem', borderRadius: '14px', border: '1px solid var(--warning-border)', background: 'var(--warning-bg)', color: 'var(--text-primary)' }}>
+          <AlertCircle size={20} style={{ color: 'var(--warning-text)', flexShrink: 0 }} />
           <div>
             <h4 style={{ margin: '0 0 0.25rem', fontSize: '0.875rem', fontWeight: 600 }}>{t('admins.noBranchesTitle', { defaultValue: 'No Active Branches Found' })}</h4>
             <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
@@ -501,7 +501,7 @@ export function AdminsPage() {
                 <tr key={admin.id}>
                   <td>
                     <div className="cell-primary">
-                      <div className="cell-avatar" style={{ background: 'linear-gradient(135deg, #A9CFE8, #6FAED9)' }}>
+                      <div className="cell-avatar" style={{ background: 'linear-gradient(135deg, #0284C7, #2563EB)' }}>
                         {admin.firstName.charAt(0).toUpperCase()}
                         {admin.lastName.charAt(0).toUpperCase()}
                       </div>

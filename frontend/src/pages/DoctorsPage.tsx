@@ -664,7 +664,7 @@ export function DoctorsPage() {
             </div>
           ) : filteredDoctors.length === 0 ? (
             <div className="empty-state">
-              <div className="empty-state__icon" style={{ backgroundColor: '#FDEFF2' }}>
+              <div className="empty-state__icon" style={{ backgroundColor: 'var(--danger-bg)' }}>
                 <Heart size={48} style={{ color: '#E35B77' }} />
               </div>
               <h3 className="empty-state__title">
@@ -720,7 +720,7 @@ export function DoctorsPage() {
                         <div className="cell-primary">
                           <div
                             className="cell-avatar"
-                            style={{ background: 'linear-gradient(135deg, #FAD0C4, #FF9A9E)' }}
+                            style={{ background: 'linear-gradient(135deg, #0284C7, #2563EB)' }}
                           >
                             D
                           </div>
@@ -974,7 +974,7 @@ export function DoctorsPage() {
             </div>
           ) : filteredLists.length === 0 ? (
             <div className="empty-state">
-              <div className="empty-state__icon" style={{ backgroundColor: '#EEF2FF' }}>
+              <div className="empty-state__icon" style={{ backgroundColor: 'var(--info-bg)' }}>
                 <ListFilter size={48} style={{ color: '#4F46E5' }} />
               </div>
               <h3 className="empty-state__title">
@@ -1486,7 +1486,7 @@ export function DoctorsPage() {
             </div>
 
             <div className="modal__body" style={{ padding: '1rem 1.75rem' }}>
-              <p style={{ margin: 0, color: 'var(--text-body)' }}>
+              <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
                 {t('doctors.deleteConfirmText', {
                   name: doctorToDelete.name,
                   defaultValue: `Are you sure you want to delete doctor ${doctorToDelete.name}? This action will permanently remove the record from the database.`,
@@ -1963,7 +1963,7 @@ export function DoctorsPage() {
             </div>
 
             <div className="modal__body" style={{ padding: '1rem 1.75rem' }}>
-              <p style={{ margin: 0, color: 'var(--text-body)' }}>
+              <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
                 {t('doctors.lists.deleteConfirmText', {
                   name: listToDelete.name,
                   defaultValue: `Are you sure you want to delete doctor list ${listToDelete.name}? This action cannot be undone.`,

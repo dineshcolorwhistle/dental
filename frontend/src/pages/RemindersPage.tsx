@@ -48,16 +48,19 @@ type StatusFilter = 'ALL' | 'PENDING' | 'COMPLETED' | 'CANCELLED';
 type PriorityFilter = 'ALL' | 'HIGH' | 'MEDIUM' | 'LOW';
 
 const PRIORITY_CONFIG: Record<string, { color: string; bg: string; border: string }> = {
-  LOW: { color: '#059669', bg: 'rgba(16, 185, 129, 0.08)', border: '#A7F3D0' },
-  MEDIUM: { color: '#D97706', bg: 'rgba(245, 158, 11, 0.08)', border: '#FDE68A' },
-  HIGH: { color: '#DC2626', bg: 'rgba(239, 68, 68, 0.08)', border: '#FECACA' },
+  LOW: { color: 'var(--success-text)', bg: 'var(--success-bg)', border: 'var(--success-border)' },
+  MEDIUM: { color: 'var(--warning-text)', bg: 'var(--warning-bg)', border: 'var(--warning-border)' },
+  HIGH: { color: 'var(--danger-text)', bg: 'var(--danger-bg)', border: 'var(--danger-border)' },
 };
 
 const STATUS_CONFIG: Record<string, { color: string; bg: string; border: string; icon: React.ReactNode }> = {
-  PENDING: { color: '#D97706', bg: 'rgba(245, 158, 11, 0.08)', border: '#FDE68A', icon: <Clock size={12} /> },
-  COMPLETED: { color: '#059669', bg: 'rgba(16, 185, 129, 0.08)', border: '#A7F3D0', icon: <CheckCircle2 size={12} /> },
-  CANCELLED: { color: '#DC2626', bg: 'rgba(239, 68, 68, 0.08)', border: '#FECACA', icon: <XCircle size={12} /> },
+  PENDING: { color: 'var(--warning-text)', bg: 'var(--warning-bg)', border: 'var(--warning-border)', icon: <Clock size={12} /> },
+  COMPLETED: { color: 'var(--success-text)', bg: 'var(--success-bg)', border: 'var(--success-border)', icon: <CheckCircle2 size={12} /> },
+  CANCELLED: { color: 'var(--danger-text)', bg: 'var(--danger-bg)', border: 'var(--danger-border)', icon: <XCircle size={12} /> },
 };
+
+const toNoonDate = (d: Date): Date =>
+  new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0));
 
 const getLocalDateKey = (d: Date): string => {
   const year = d.getFullYear();
@@ -778,21 +781,20 @@ export function RemindersPage() {
     setCurrentDate(d);
   };
 
-  const locale = i18n.language?.startsWith('es') ? 'es-MX' : 'en-US';
   const calendarTitle = calendarViewMode === 'day'
-    ? currentDate.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })
-    : currentDate.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+    ? formatDate(toNoonDate(currentDate), i18n.language, user?.timezone, { day: 'numeric', month: 'long', year: 'numeric' })
+    : formatDate(toNoonDate(currentDate), i18n.language, user?.timezone, { month: 'long', year: 'numeric', day: undefined });
   const todayKeyStr = getTodayDateString(user?.timezone);
 
   const dayNames = useMemo(() => {
     const date = new Date(2026, 7, 2); // A Sunday
     const names: string[] = [];
     for (let i = 0; i < 7; i++) {
-      names.push(date.toLocaleDateString(locale, { weekday: 'short' }));
+      names.push(formatDate(toNoonDate(date), i18n.language, user?.timezone, { weekday: 'short', day: undefined, month: undefined, year: undefined }));
       date.setDate(date.getDate() + 1);
     }
     return names;
-  }, [locale]);
+  }, [i18n.language, user?.timezone]);
 
   // Selected assignees objects for rendering badge chips
   const selectedAssignees = useMemo(() => {
@@ -1217,7 +1219,7 @@ export function RemindersPage() {
       <div className="modal__footer" style={{ padding: '1rem 1.75rem', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', backgroundColor: 'var(--bg-surface)', marginTop: 0 }}>
         <button
           type="button"
-          className="btn btn-outline"
+          className="btn btn--outline"
           onClick={() => (isEdit ? setShowEditModal(false) : setShowCreateModal(false))}
           disabled={saving}
         >
@@ -1265,7 +1267,7 @@ export function RemindersPage() {
               {/* List View Toggle Button */}
               <button
                 onClick={() => setViewMode('list')}
-                className="btn btn-outline"
+                className="btn btn--outline"
                 style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', height: '38px' }}
               >
                 <List size={16} />
@@ -1275,7 +1277,7 @@ export function RemindersPage() {
               {/* Today Button */}
               <button
                 onClick={() => setCurrentDate(new Date())}
-                className="btn btn-outline"
+                className="btn btn--outline"
                 style={{ height: '38px' }}
               >
                 {t('reminders.calendar.today', { defaultValue: 'Today' })}
@@ -1285,7 +1287,7 @@ export function RemindersPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', border: '1px solid var(--border)', borderRadius: '8px', padding: '2px', backgroundColor: 'var(--bg-surface)' }}>
                 <button
                   onClick={() => navigateCalendar(-1)}
-                  className="btn btn-icon"
+                  className="btn-action"
                   style={{ padding: '6px', height: '32px', width: '32px' }}
                   title={t('reminders.calendar.previous', { defaultValue: 'Previous' })}
                 >
@@ -1298,7 +1300,7 @@ export function RemindersPage() {
 
                 <button
                   onClick={() => navigateCalendar(1)}
-                  className="btn btn-icon"
+                  className="btn-action"
                   style={{ padding: '6px', height: '32px', width: '32px' }}
                   title={t('reminders.calendar.next', { defaultValue: 'Next' })}
                 >
@@ -1307,7 +1309,7 @@ export function RemindersPage() {
               </div>
 
               {/* Month/Week/Day View Mode Switcher */}
-              <div style={{ display: 'flex', gap: '2px', backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border)', borderRadius: '8px', padding: '2px' }}>
+              <div style={{ display: 'flex', gap: '2px', backgroundColor: 'var(--bg-muted)', border: '1px solid var(--border)', borderRadius: '8px', padding: '2px' }}>
                 {(['month', 'week', 'day'] as CalendarViewMode[]).map((mode) => (
                   <button
                     key={mode}
@@ -1334,7 +1336,7 @@ export function RemindersPage() {
           ) : (
             <button
               onClick={() => setViewMode('calendar')}
-              className="btn btn-outline"
+              className="btn btn--outline"
               style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', height: '38px' }}
             >
               <CalendarIcon size={16} />
@@ -1364,7 +1366,7 @@ export function RemindersPage() {
             </div>
           </div>
           <div className="stat-card">
-            <div className="stat-card__icon" style={{ backgroundColor: '#FFFBEB', color: '#D97706' }}>
+            <div className="stat-card__icon stat-card__icon--warning">
               <Clock size={24} />
             </div>
             <div className="stat-card__content">
@@ -1373,7 +1375,7 @@ export function RemindersPage() {
             </div>
           </div>
           <div className="stat-card">
-            <div className="stat-card__icon" style={{ backgroundColor: '#ECEEF2', color: '#16A34A' }}>
+            <div className="stat-card__icon stat-card__icon--success">
               <CheckCircle2 size={24} />
             </div>
             <div className="stat-card__content">
@@ -1382,7 +1384,7 @@ export function RemindersPage() {
             </div>
           </div>
           <div className="stat-card">
-            <div className="stat-card__icon" style={{ backgroundColor: '#FEF2F2', color: '#DC2626' }}>
+            <div className="stat-card__icon stat-card__icon--danger">
               <AlertCircle size={24} />
             </div>
             <div className="stat-card__content">
@@ -1544,7 +1546,7 @@ export function RemindersPage() {
                                   fontWeight: 500,
                                   padding: '1px 6px',
                                   borderRadius: '4px',
-                                  backgroundColor: 'var(--bg-secondary)',
+                                  backgroundColor: 'var(--bg-muted)',
                                   color: 'var(--text-secondary)',
                                   marginLeft: '8px',
                                 }}
@@ -1769,7 +1771,7 @@ export function RemindersPage() {
             <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
               <div style={{ minWidth: '700px' }}>
                 {/* Day Headers */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', backgroundColor: 'var(--bg-secondary)', borderBottom: '1px solid var(--border)' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', backgroundColor: 'var(--bg-muted)', borderBottom: '1px solid var(--border)' }}>
                 {dayNames.map((dName, idx) => (
                   <div
                     key={idx}
@@ -1815,10 +1817,10 @@ export function RemindersPage() {
                           : isPast
                             ? cell.isCurrentMonth
                               ? 'rgba(0, 0, 0, 0.02)'
-                              : 'var(--bg-secondary)'
+                              : 'var(--bg-muted)'
                             : cell.isCurrentMonth
                               ? 'var(--bg-surface)'
-                              : 'var(--bg-secondary)',
+                              : 'var(--bg-muted)',
                         opacity: isPast ? (cell.isCurrentMonth ? 0.65 : 0.4) : cell.isCurrentMonth ? 1 : 0.5,
                         minHeight: '120px',
                         display: 'flex',
@@ -1880,7 +1882,7 @@ export function RemindersPage() {
                           {!isPast && canCreate && (
                             <button
                               type="button"
-                              className="btn-icon"
+                              className="btn-action"
                               style={{
                                 width: '22px',
                                 height: '22px',
@@ -1991,12 +1993,12 @@ export function RemindersPage() {
           {calendarViewMode === 'week' && (
             <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
               <div style={{ minWidth: '700px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', backgroundColor: 'var(--bg-secondary)', borderBottom: '1px solid var(--border)' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', backgroundColor: 'var(--bg-muted)', borderBottom: '1px solid var(--border)' }}>
                 {weekGridDays.map((wDate, idx) => {
                   const dateKey = getLocalDateKey(wDate);
                   const isToday = dateKey === todayKeyStr;
                   const isPast = dateKey < todayKeyStr;
-                  const dayName = wDate.toLocaleDateString(locale, { weekday: 'short' });
+                  const dayName = formatDate(toNoonDate(wDate), i18n.language, user?.timezone, { weekday: 'short', day: undefined, month: undefined, year: undefined });
 
                   return (
                     <div
@@ -2134,12 +2136,12 @@ export function RemindersPage() {
                     {/* Day View Top Header & Action Row */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', borderBottom: '1px solid var(--border)', paddingBottom: '1rem' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                        <div style={{ width: '42px', height: '42px', borderRadius: '10px', backgroundColor: dateKey === todayKeyStr ? 'var(--primary, #3B82F6)' : 'var(--bg-secondary)', color: dateKey === todayKeyStr ? '#FFFFFF' : 'var(--text-primary)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '1rem' }}>
+                        <div style={{ width: '42px', height: '42px', borderRadius: '10px', backgroundColor: dateKey === todayKeyStr ? 'var(--primary, #3B82F6)' : 'var(--bg-muted)', color: dateKey === todayKeyStr ? '#FFFFFF' : 'var(--text-primary)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '1rem' }}>
                           {currentDate.getDate()}
                         </div>
                         <div>
                           <h3 style={{ margin: 0, fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                            {currentDate.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+                            {formatDate(toNoonDate(currentDate), i18n.language, user?.timezone, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
                           </h3>
                           <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
                             {t('reminders.calendar.remindersCount', { count: dayReminders.length })}
@@ -2149,7 +2151,7 @@ export function RemindersPage() {
 
                       <div>
                         {isPast ? (
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 12px', borderRadius: '20px', fontSize: '0.8125rem', fontWeight: 500, backgroundColor: 'var(--bg-secondary)', color: 'var(--text-muted)', border: '1px solid var(--border)' }}>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 12px', borderRadius: '20px', fontSize: '0.8125rem', fontWeight: 500, backgroundColor: 'var(--bg-muted)', color: 'var(--text-muted)', border: '1px solid var(--border)' }}>
                             <AlertCircle size={14} />
                             {t('reminders.calendar.pastDayNotice', { defaultValue: 'Past date — reminders cannot be scheduled for past dates' })}
                           </span>
@@ -2311,7 +2313,7 @@ export function RemindersPage() {
 
             <div className="modal__body" style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
               {/* Header Info Banner */}
-              <div style={{ padding: '1rem', borderRadius: '10px', backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem' }}>
+              <div style={{ padding: '1rem', borderRadius: '10px', backgroundColor: 'var(--bg-muted)', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem' }}>
                 <div>
                   <h4 style={{ margin: 0, fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                     {viewingReminder.title}
@@ -2371,7 +2373,7 @@ export function RemindersPage() {
                           {viewingCompletedCount} / {viewingReminder.endAfterOccurrences} {t('common.done', { defaultValue: 'done' })}
                         </strong>
                       </div>
-                      <div style={{ width: '100%', height: '6px', borderRadius: '4px', backgroundColor: 'var(--bg-secondary)', overflow: 'hidden' }}>
+                      <div style={{ width: '100%', height: '6px', borderRadius: '4px', backgroundColor: 'var(--bg-muted)', overflow: 'hidden' }}>
                         <div
                           style={{
                             width: `${Math.min(100, Math.round((viewingCompletedCount / viewingReminder.endAfterOccurrences) * 100))}%`,
@@ -2420,7 +2422,7 @@ export function RemindersPage() {
                   <label className="form-label" style={{ fontWeight: 600 }}>
                     {t('reminders.fields.description', { defaultValue: 'Description' })}
                   </label>
-                  <div style={{ padding: '0.875rem', borderRadius: '8px', backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border)', fontSize: '0.875rem', color: 'var(--text-primary)', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
+                  <div style={{ padding: '0.875rem', borderRadius: '8px', backgroundColor: 'var(--bg-muted)', border: '1px solid var(--border)', fontSize: '0.875rem', color: 'var(--text-primary)', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
                     {viewingReminder.description}
                   </div>
                 </div>
@@ -2489,7 +2491,7 @@ export function RemindersPage() {
                     style={{
                       borderRadius: '8px',
                       border: '1px solid var(--border)',
-                      backgroundColor: 'var(--bg-secondary)',
+                      backgroundColor: 'var(--bg-muted)',
                       maxHeight: '220px',
                       overflowY: 'auto',
                       display: 'flex',
@@ -2542,7 +2544,7 @@ export function RemindersPage() {
                                   ? '#10B981'
                                   : isCurrent
                                     ? 'var(--primary, #3B82F6)'
-                                    : 'var(--bg-secondary)',
+                                    : 'var(--bg-muted)',
                                 color: isDone || isCurrent ? '#FFFFFF' : 'var(--text-secondary)',
                                 border: isDone || isCurrent ? 'none' : '1px solid var(--border)',
                               }}
@@ -2655,7 +2657,7 @@ export function RemindersPage() {
 
             {/* Modal Footer */}
             <div className="modal__footer" style={{ padding: '1rem 1.75rem', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', backgroundColor: 'var(--bg-surface)', marginTop: 0 }}>
-              <button className="btn btn-outline" onClick={() => setShowViewModal(false)}>
+              <button className="btn btn--outline" onClick={() => setShowViewModal(false)}>
                 {t('common.close', { defaultValue: 'Close' })}
               </button>
               {canEdit && viewingReminder.status === 'PENDING' && (
@@ -2689,7 +2691,7 @@ export function RemindersPage() {
               <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
                 {t('reminders.confirmDelete.message', { defaultValue: 'Are you sure you want to delete this reminder?' })}
               </p>
-              <div style={{ marginTop: '0.75rem', padding: '0.75rem', backgroundColor: 'var(--bg-secondary)', borderRadius: '6px' }}>
+              <div style={{ marginTop: '0.75rem', padding: '0.75rem', backgroundColor: 'var(--bg-muted)', borderRadius: '6px' }}>
                 <strong style={{ display: 'block', fontSize: '0.875rem' }}>{deletingReminder.title}</strong>
                 {deletingReminder.category && (
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{deletingReminder.category}</span>
@@ -2697,7 +2699,7 @@ export function RemindersPage() {
               </div>
             </div>
             <div className="modal__footer" style={{ padding: '1rem 1.75rem', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', backgroundColor: 'var(--bg-surface)', marginTop: 0 }}>
-              <button className="btn btn-outline" onClick={() => setShowDeleteModal(false)} disabled={deleting}>
+              <button className="btn btn--outline" onClick={() => setShowDeleteModal(false)} disabled={deleting}>
                 {t('common.cancel', { defaultValue: 'Cancel' })}
               </button>
               <button className="btn btn--danger" onClick={handleDelete} disabled={deleting}>
@@ -2726,7 +2728,7 @@ export function RemindersPage() {
                   : t('reminders.cancelReminder.title', { defaultValue: 'Cancel Reminder' })}
               </h3>
               <button
-                className="btn btn-icon"
+                className="modal__close"
                 onClick={() => setStoppingReminder(null)}
                 disabled={stopping}
               >
@@ -2760,7 +2762,7 @@ export function RemindersPage() {
             >
               <button
                 type="button"
-                className="btn btn-outline"
+                className="btn btn--outline"
                 onClick={() => setStoppingReminder(null)}
                 disabled={stopping}
               >
@@ -2798,7 +2800,7 @@ export function RemindersPage() {
               <div>
                 <h3 className="modal__title">
                   {t('reminders.calendar.titleDate', { defaultValue: 'Reminders for' })}{' '}
-                  {dayModal.date.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })}
+                  {formatDate(toNoonDate(dayModal.date), i18n.language, user?.timezone, { day: 'numeric', month: 'long', year: 'numeric' })}
                 </h3>
                 {getLocalDateKey(dayModal.date) < todayKeyStr && (
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginTop: '2px' }}>
@@ -2825,7 +2827,7 @@ export function RemindersPage() {
                       style={{
                         padding: '0.75rem',
                         borderRadius: '8px',
-                        backgroundColor: 'var(--bg-secondary)',
+                        backgroundColor: 'var(--bg-muted)',
                         borderLeft: `4px solid ${pConfig.color}`,
                         display: 'flex',
                         justifyContent: 'space-between',
@@ -2844,7 +2846,7 @@ export function RemindersPage() {
                           {t(`enums.reminderStatus.${rem.status}`, { defaultValue: rem.status })}
                         </span>
                         <button
-                          className="btn-icon"
+                          className="btn-action"
                           onClick={() => {
                             setDayModal({ isOpen: false, date: null, reminders: [] });
                             openViewModal(rem);
@@ -2855,7 +2857,7 @@ export function RemindersPage() {
                         </button>
                         {canEdit && (
                           <button
-                            className="btn-icon"
+                            className="btn-action btn-action--edit"
                             onClick={() => {
                               setDayModal({ isOpen: false, date: null, reminders: [] });
                               openEditModal(rem);
@@ -2889,7 +2891,7 @@ export function RemindersPage() {
                   </button>
                 )}
               </div>
-              <button className="btn btn-outline" onClick={() => setDayModal({ isOpen: false, date: null, reminders: [] })}>
+              <button className="btn btn--outline" onClick={() => setDayModal({ isOpen: false, date: null, reminders: [] })}>
                 {t('common.close', { defaultValue: 'Close' })}
               </button>
             </div>

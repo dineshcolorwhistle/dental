@@ -1,9 +1,11 @@
 import { Outlet } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
+import { Sun, Moon } from 'lucide-react';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { getSubdomain } from '../utils/subdomain';
 import { authService } from '../services';
+import { useTheme } from '../context/ThemeContext';
 
 /**
  * Detects if the app is running on the old agentwhistle.com domain.
@@ -14,6 +16,7 @@ function isAgentWhistleDomain(): boolean {
 
 export function AuthLayout() {
   const { t } = useTranslation();
+  const { theme, toggleTheme } = useTheme();
   const [tenantName, setTenantName] = useState<string | null>(null);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
 
@@ -46,8 +49,15 @@ export function AuthLayout() {
   if (isMigration) {
     return (
       <div className="auth-layout">
-        {/* Language Switcher in Top Right */}
-        <div style={{ position: 'absolute', top: '1.5rem', right: '1.5rem', zIndex: 10 }}>
+        <div className="auth-layout__top-bar">
+          <button
+            type="button"
+            className="auth-layout__theme-btn"
+            onClick={toggleTheme}
+            aria-label={t('common.toggleTheme', { defaultValue: 'Toggle theme' })}
+          >
+            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
           <LanguageSwitcher />
         </div>
 
@@ -66,8 +76,15 @@ export function AuthLayout() {
 
   return (
     <div className="auth-layout">
-      {/* Language Switcher in Top Right */}
-      <div style={{ position: 'absolute', top: '1.5rem', right: '1.5rem', zIndex: 10 }}>
+      <div className="auth-layout__top-bar">
+        <button
+          type="button"
+          className="auth-layout__theme-btn"
+          onClick={toggleTheme}
+          aria-label={t('common.toggleTheme', { defaultValue: 'Toggle theme' })}
+        >
+          {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+        </button>
         <LanguageSwitcher />
       </div>
 
@@ -85,19 +102,19 @@ export function AuthLayout() {
                 src={logoUrl}
                 alt="Logo"
                 style={{
-                  width: '48px',
-                  height: '48px',
+                  width: '44px',
+                  height: '44px',
                   objectFit: 'contain',
-                  borderRadius: 'var(--radius-sm)'
+                  borderRadius: '10px',
                 }}
               />
             ) : (
-              <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
-                <path d="M24 4C18 4 14 8 12 14C10 20 10 28 14 34C17 38 20 42 24 44C28 42 31 38 34 34C38 28 38 20 36 14C34 8 30 4 24 4Z" fill="url(#tooth-gradient)" stroke="rgba(255,255,255,0.3)" strokeWidth="1.5"/>
+              <svg width="42" height="42" viewBox="0 0 48 48" fill="none">
+                <path d="M24 4C18 4 14 8 12 14C10 20 10 28 14 34C17 38 20 42 24 44C28 42 31 38 34 34C38 28 38 20 36 14C34 8 30 4 24 4Z" fill="url(#tooth-gradient)" stroke="rgba(255,255,255,0.35)" strokeWidth="1.5"/>
                 <defs>
                   <linearGradient id="tooth-gradient" x1="12" y1="4" x2="36" y2="44">
-                    <stop stopColor="#6366f1"/>
-                    <stop offset="1" stopColor="#8b5cf6"/>
+                    <stop stopColor="#0284C7"/>
+                    <stop offset="1" stopColor="#2563EB"/>
                   </linearGradient>
                 </defs>
               </svg>
