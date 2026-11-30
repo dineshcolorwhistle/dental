@@ -20,6 +20,8 @@ interface SearchableSelectProps {
   className?: string;
   error?: boolean;
   style?: React.CSSProperties;
+  variant?: 'default' | 'filter';
+  ariaLabel?: string;
 }
 
 export function SearchableSelect({
@@ -32,6 +34,8 @@ export function SearchableSelect({
   className = '',
   error = false,
   style,
+  variant = 'default',
+  ariaLabel,
 }: SearchableSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -50,6 +54,7 @@ export function SearchableSelect({
     if (triggerRef.current) {
       const rect = triggerRef.current.getBoundingClientRect();
       const viewportHeight = window.innerHeight;
+      const viewportWidth = window.innerWidth;
       const spaceBelow = viewportHeight - rect.bottom;
       const spaceAbove = rect.top;
 
@@ -57,16 +62,20 @@ export function SearchableSelect({
       const availableSpace = openUpward ? Math.min(spaceAbove - 16, 250) : Math.min(spaceBelow - 16, 250);
       const maxHeight = Math.max(availableSpace, 120);
 
+      const minDropdownWidth = variant === 'filter' ? 220 : rect.width;
+      const dropdownWidth = Math.min(Math.max(rect.width, minDropdownWidth), viewportWidth - 32);
+      const clampedLeft = Math.max(16, Math.min(rect.left, viewportWidth - dropdownWidth - 16));
+
       setCoords({
         top: rect.bottom,
         bottom: viewportHeight - rect.top,
-        left: rect.left,
-        width: rect.width,
+        left: clampedLeft,
+        width: dropdownWidth,
         openUpward,
         maxHeight,
       });
     }
-  }, []);
+  }, [variant]);
 
   // Update coords on open, window resize, or scroll events
   useEffect(() => {
@@ -101,8 +110,11 @@ export function SearchableSelect({
   // Focus search input when dropdown opens
   useEffect(() => {
     if (isOpen) {
-      searchInputRef.current?.focus();
       setSearchTerm('');
+      const rafId = requestAnimationFrame(() => {
+        searchInputRef.current?.focus({ preventScroll: true });
+      });
+      return () => cancelAnimationFrame(rafId);
     }
   }, [isOpen]);
 
@@ -129,7 +141,7 @@ export function SearchableSelect({
 
     if (e.key === 'Escape') {
       setIsOpen(false);
-      triggerRef.current?.focus();
+      triggerRef.current?.focus({ preventScroll: true });
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (!isOpen) {
@@ -138,7 +150,7 @@ export function SearchableSelect({
         const option = filteredOptions[highlightedIndex];
         onChange(option.value);
         setIsOpen(false);
-        triggerRef.current?.focus();
+        triggerRef.current?.focus({ preventScroll: true });
       }
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -176,13 +188,13 @@ export function SearchableSelect({
   const selectOption = (optValue: string) => {
     onChange(optValue);
     setIsOpen(false);
-    triggerRef.current?.focus();
+    triggerRef.current?.focus({ preventScroll: true });
   };
 
   return (
     <div
       ref={containerRef}
-      className={`searchable-select ${className}`}
+      className={`searchable-select ${variant === 'filter' ? 'searchable-select--filter' : ''} ${className}`.trim()}
       onKeyDown={handleKeyDown}
     >
       <button
@@ -191,6 +203,7 @@ export function SearchableSelect({
         type="button"
         disabled={disabled}
         style={style}
+        aria-label={ariaLabel}
         className={`form-input searchable-select__trigger ${
           error ? 'form-input--error' : ''
         } ${isOpen ? 'searchable-select__trigger--active' : ''}`}
@@ -232,6 +245,7 @@ export function SearchableSelect({
         <div
           ref={dropdownRef}
           className="searchable-select__dropdown"
+          onClick={(e) => e.stopPropagation()}
           style={{
             position: 'fixed',
             ...(coords.openUpward

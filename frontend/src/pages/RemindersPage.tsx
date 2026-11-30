@@ -1424,30 +1424,36 @@ export function RemindersPage() {
           <div className="wo-filters-row">
             {/* Status Filter */}
             <div className="wo-filter-group">
-              <select
-                className="wo-select"
+              <SearchableSelect
+                variant="filter"
+                ariaLabel={t('common.status')}
+                options={[
+                  { value: 'ALL', label: t('reminders.filters.allStatuses', { defaultValue: 'All Statuses' }) },
+                  { value: 'PENDING', label: t('enums.reminderStatus.PENDING', { defaultValue: 'Pending' }) },
+                  { value: 'COMPLETED', label: t('enums.reminderStatus.COMPLETED', { defaultValue: 'Completed' }) },
+                  { value: 'CANCELLED', label: t('enums.reminderStatus.CANCELLED', { defaultValue: 'Cancelled' }) },
+                ]}
                 value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value as StatusFilter)}
-              >
-                <option value="ALL">{t('reminders.filters.allStatuses', { defaultValue: 'All Statuses' })}</option>
-                <option value="PENDING">{t('enums.reminderStatus.PENDING', { defaultValue: 'Pending' })}</option>
-                <option value="COMPLETED">{t('enums.reminderStatus.COMPLETED', { defaultValue: 'Completed' })}</option>
-                <option value="CANCELLED">{t('enums.reminderStatus.CANCELLED', { defaultValue: 'Cancelled' })}</option>
-              </select>
+                onChange={(val) => setFilterStatus(val as StatusFilter)}
+                placeholder={t('reminders.filters.allStatuses', { defaultValue: 'All Statuses' })}
+              />
             </div>
 
             {/* Priority Filter */}
             <div className="wo-filter-group">
-              <select
-                className="wo-select"
+              <SearchableSelect
+                variant="filter"
+                ariaLabel={t('reminders.fields.priority', { defaultValue: 'Priority' })}
+                options={[
+                  { value: 'ALL', label: t('reminders.filters.allPriorities', { defaultValue: 'All Priorities' }) },
+                  { value: 'HIGH', label: t('enums.reminderPriority.HIGH', { defaultValue: 'High Priority' }) },
+                  { value: 'MEDIUM', label: t('enums.reminderPriority.MEDIUM', { defaultValue: 'Medium Priority' }) },
+                  { value: 'LOW', label: t('enums.reminderPriority.LOW', { defaultValue: 'Low Priority' }) },
+                ]}
                 value={filterPriority}
-                onChange={(e) => setFilterPriority(e.target.value as PriorityFilter)}
-              >
-                <option value="ALL">{t('reminders.filters.allPriorities', { defaultValue: 'All Priorities' })}</option>
-                <option value="HIGH">{t('enums.reminderPriority.HIGH', { defaultValue: 'High Priority' })}</option>
-                <option value="MEDIUM">{t('enums.reminderPriority.MEDIUM', { defaultValue: 'Medium Priority' })}</option>
-                <option value="LOW">{t('enums.reminderPriority.LOW', { defaultValue: 'Low Priority' })}</option>
-              </select>
+                onChange={(val) => setFilterPriority(val as PriorityFilter)}
+                placeholder={t('reminders.filters.allPriorities', { defaultValue: 'All Priorities' })}
+              />
             </div>
 
             {(searchTerm || filterStatus !== 'ALL' || filterPriority !== 'ALL') && (

@@ -29,7 +29,7 @@ import {
   type ExpenseSubcategory,
   type PaymentMethodItem,
 } from '../services';
-import { Pagination, DateRangePicker } from '../components';
+import { Pagination, DateRangePicker, SearchableSelect } from '../components';
 
 const PAGE_SIZE = 10;
 type ActiveTab = 'EXPENSES' | 'CATEGORIES';
@@ -480,11 +480,11 @@ export function ExpensesPage() {
       const expDateStr = exp.date ? exp.date.slice(0, 10) : '';
       const matchesStartDate = !startDateFilter || expDateStr >= startDateFilter;
       const matchesEndDate = !endDateFilter || expDateStr <= endDateFilter;
-      const matchesDateRange = matchesStartDate && matchesEndDate;
+      const matchesDateRange = datePreset === 'allTime' || (matchesStartDate && matchesEndDate);
 
       return matchesSearch && matchesCategory && matchesSubcategory && matchesDateRange;
     });
-  }, [expenses, searchQuery, selectedCategoryFilter, selectedSubcategoryFilter, startDateFilter, endDateFilter]);
+  }, [expenses, searchQuery, selectedCategoryFilter, selectedSubcategoryFilter, startDateFilter, endDateFilter, datePreset]);
 
   const totalAmount = useMemo(() => {
     return filteredExpenses.reduce((sum, exp) => sum + exp.amount, 0);
@@ -687,16 +687,20 @@ export function ExpensesPage() {
                   <span className="wo-filter-group__label">
                     {t('expenses.fields.category')}:
                   </span>
-                  <select
-                    className="wo-select"
+                  <SearchableSelect
+                    variant="filter"
+                    ariaLabel={t('expenses.fields.category')}
+                    options={[
+                      { value: 'ALL', label: t('common.all') },
+                      ...categories.map((cat) => ({
+                        value: cat.id,
+                        label: cat.name,
+                      })),
+                    ]}
                     value={selectedCategoryFilter}
-                    onChange={(e) => setSelectedCategoryFilter(e.target.value)}
-                  >
-                    <option value="ALL">{t('common.all')}</option>
-                    {categories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>{cat.name}</option>
-                    ))}
-                  </select>
+                    onChange={setSelectedCategoryFilter}
+                    placeholder={t('common.all')}
+                  />
                 </div>
 
                 {/* Subcategory Filter */}
@@ -704,17 +708,21 @@ export function ExpensesPage() {
                   <span className="wo-filter-group__label">
                     {t('expenses.fields.subcategory', { defaultValue: 'Subcategory' })}:
                   </span>
-                  <select
-                    className="wo-select"
+                  <SearchableSelect
+                    variant="filter"
+                    ariaLabel={t('expenses.fields.subcategory', { defaultValue: 'Subcategory' })}
+                    options={[
+                      { value: 'ALL', label: t('common.all') },
+                      ...availableSubcategoriesForFilter.map((sub) => ({
+                        value: sub.id,
+                        label: sub.name,
+                      })),
+                    ]}
                     value={selectedSubcategoryFilter}
-                    onChange={(e) => setSelectedSubcategoryFilter(e.target.value)}
+                    onChange={setSelectedSubcategoryFilter}
                     disabled={availableSubcategoriesForFilter.length === 0}
-                  >
-                    <option value="ALL">{t('common.all')}</option>
-                    {availableSubcategoriesForFilter.map((sub) => (
-                      <option key={sub.id} value={sub.id}>{sub.name}</option>
-                    ))}
-                  </select>
+                    placeholder={t('common.all')}
+                  />
                 </div>
 
                 {/* Date Range Picker */}
@@ -727,6 +735,20 @@ export function ExpensesPage() {
                     startDate={startDateFilter}
                     endDate={endDateFilter}
                     presetType={datePreset}
+                    allowedPresets={[
+                      'allTime',
+                      'today',
+                      'yesterday',
+                      'last7Days',
+                      'last30Days',
+                      'thisMonth',
+                      'lastMonth',
+                      'last3Months',
+                      'last6Months',
+                      'thisYear',
+                      'lastYear',
+                      'custom',
+                    ]}
                     onChange={(start, end, preset) => {
                       setStartDateFilter(start);
                       setEndDateFilter(end);

@@ -41,7 +41,7 @@ import type {
   DoctorGroupListItem,
 } from '../services';
 import { useAuth, useSocket } from '../context';
-import { DateRangePicker, Pagination } from '../components';
+import { DateRangePicker, Pagination, SearchableSelect } from '../components';
 import { useAppDate } from '../hooks';
 
 interface PaymentHistoryItem {
@@ -199,7 +199,9 @@ export function FinancePage() {
 
   // UI Refs
   const [branchFilterOpen, setBranchFilterOpen] = useState(false);
+  const [branchSearchQuery, setBranchSearchQuery] = useState('');
   const branchDropdownRef = useRef<HTMLDivElement>(null);
+  const branchSearchInputRef = useRef<HTMLInputElement>(null);
 
   // Date Range ISO Calculations
   const dateRange = useMemo(() => {
@@ -241,6 +243,25 @@ export function FinancePage() {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  // Reset & focus search when branch popover opens
+  useEffect(() => {
+    if (branchFilterOpen) {
+      setBranchSearchQuery('');
+      const rafId = requestAnimationFrame(() => {
+        branchSearchInputRef.current?.focus({ preventScroll: true });
+      });
+      return () => cancelAnimationFrame(rafId);
+    }
+  }, [branchFilterOpen]);
+
+  const filteredBranchesForPopover = useMemo(() => {
+    const q = branchSearchQuery.trim().toLowerCase();
+    if (!q) return branches;
+    return branches.filter(
+      (b) => b.name.toLowerCase().includes(q) || (b.code && b.code.toLowerCase().includes(q)),
+    );
+  }, [branches, branchSearchQuery]);
 
   // API Fetchers
   const fetchData = useCallback(async () => {
@@ -815,21 +836,47 @@ export function FinancePage() {
 
                 {branchFilterOpen && (
                   <div className="fin-branch-popover">
+                    <div className="fin-branch-popover__search">
+                      <Search size={13} className="fin-branch-popover__search-icon" />
+                      <input
+                        ref={branchSearchInputRef}
+                        type="text"
+                        className="fin-branch-popover__search-input"
+                        placeholder={t('common.search')}
+                        value={branchSearchQuery}
+                        onChange={(e) => setBranchSearchQuery(e.target.value)}
+                      />
+                      {branchSearchQuery && (
+                        <button
+                          type="button"
+                          className="fin-branch-popover__search-clear"
+                          onClick={() => setBranchSearchQuery('')}
+                          aria-label={t('common.clear', { defaultValue: 'Clear' })}
+                        >
+                          <X size={12} />
+                        </button>
+                      )}
+                    </div>
                     <div className="fin-branch-popover__list">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          clearBranchFilter();
-                          setBranchFilterOpen(false);
-                        }}
-                        className={`fin-branch-popover__item ${
-                          selectedBranches.length === 0 ? 'fin-branch-popover__item--active' : ''
-                        }`}
-                      >
-                        <span>{t('common.allBranches')}</span>
-                        {selectedBranches.length === 0 && <Check size={14} />}
-                      </button>
-                      {branches.map((b) => {
+                      {(!branchSearchQuery.trim() ||
+                        t('common.allBranches')
+                          .toLowerCase()
+                          .includes(branchSearchQuery.trim().toLowerCase())) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            clearBranchFilter();
+                            setBranchFilterOpen(false);
+                          }}
+                          className={`fin-branch-popover__item ${
+                            selectedBranches.length === 0 ? 'fin-branch-popover__item--active' : ''
+                          }`}
+                        >
+                          <span>{t('common.allBranches')}</span>
+                          {selectedBranches.length === 0 && <Check size={14} />}
+                        </button>
+                      )}
+                      {filteredBranchesForPopover.map((b) => {
                         const isSel = selectedBranches.includes(b.id);
                         return (
                           <button
@@ -843,6 +890,15 @@ export function FinancePage() {
                           </button>
                         );
                       })}
+                      {branchSearchQuery.trim() &&
+                        filteredBranchesForPopover.length === 0 &&
+                        !t('common.allBranches')
+                          .toLowerCase()
+                          .includes(branchSearchQuery.trim().toLowerCase()) && (
+                          <div className="fin-branch-popover__empty">
+                            {t('common.noResults')}
+                          </div>
+                        )}
                     </div>
                   </div>
                 )}
@@ -1513,23 +1569,26 @@ export function FinancePage() {
               </div>
 
               <div className="fin-table-controls">
-                <select
+                <SearchableSelect
+                  variant="filter"
+                  ariaLabel={t('workOrders.status', { defaultValue: 'Status' })}
+                  options={[
+                    { value: 'ALL', label: t('workOrders.allStatuses', { defaultValue: 'All Statuses' }) },
+                    { value: 'CREATED', label: woStatusLabels.CREATED },
+                    { value: 'ASSIGNED', label: woStatusLabels.ASSIGNED },
+                    { value: 'IN_PROGRESS', label: woStatusLabels.IN_PROGRESS },
+                    { value: 'INTERNAL_VERIFICATION', label: woStatusLabels.INTERNAL_VERIFICATION },
+                    { value: 'EXTERNAL_VERIFICATION', label: woStatusLabels.EXTERNAL_VERIFICATION },
+                    { value: 'COMPLETED', label: woStatusLabels.COMPLETED },
+                    { value: 'FAILED', label: woStatusLabels.FAILED },
+                  ]}
                   value={pendingStatusFilter}
-                  onChange={(e) => {
-                    setPendingStatusFilter(e.target.value);
+                  onChange={(val) => {
+                    setPendingStatusFilter(val);
                     setPendingPage(1);
                   }}
-                  className="fin-status-select"
-                >
-                  <option value="ALL">{t('workOrders.allStatuses', { defaultValue: 'All Statuses' })}</option>
-                  <option value="CREATED">{woStatusLabels.CREATED}</option>
-                  <option value="ASSIGNED">{woStatusLabels.ASSIGNED}</option>
-                  <option value="IN_PROGRESS">{woStatusLabels.IN_PROGRESS}</option>
-                  <option value="INTERNAL_VERIFICATION">{woStatusLabels.INTERNAL_VERIFICATION}</option>
-                  <option value="EXTERNAL_VERIFICATION">{woStatusLabels.EXTERNAL_VERIFICATION}</option>
-                  <option value="COMPLETED">{woStatusLabels.COMPLETED}</option>
-                  <option value="FAILED">{woStatusLabels.FAILED}</option>
-                </select>
+                  placeholder={t('workOrders.allStatuses', { defaultValue: 'All Statuses' })}
+                />
 
                 <div className="fin-search-box">
                   <Search size={15} className="fin-search-box__icon" />

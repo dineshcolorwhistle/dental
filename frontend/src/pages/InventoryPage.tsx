@@ -31,7 +31,7 @@ import {
   type InventoryAuditLog,
   type InventoryAuditLogChange,
 } from '../services';
-import { Pagination, DateRangePicker } from '../components';
+import { Pagination, DateRangePicker, SearchableSelect } from '../components';
 
 const PAGE_SIZE = 10;
 type ActiveTab = 'ITEMS' | 'CATEGORIES' | 'AUDIT_LOG';
@@ -93,7 +93,7 @@ export function InventoryPage() {
   const [auditSearchQuery, setAuditSearchQuery] = useState('');
   const [auditActionFilter, setAuditActionFilter] = useState('ALL');
   const [auditItemFilter, setAuditItemFilter] = useState('ALL');
-  const [auditDatePreset, setAuditDatePreset] = useState('all');
+  const [auditDatePreset, setAuditDatePreset] = useState('allTime');
   const [auditStartDate, setAuditStartDate] = useState('');
   const [auditEndDate, setAuditEndDate] = useState('');
   const [selectedAuditLog, setSelectedAuditLog] = useState<InventoryAuditLog | null>(null);
@@ -515,8 +515,8 @@ export function InventoryPage() {
       const res = await inventoryService.getAuditLogs({
         itemId: auditItemFilter !== 'ALL' ? auditItemFilter : undefined,
         action: auditActionFilter !== 'ALL' ? auditActionFilter : undefined,
-        startDate: auditStartDate || undefined,
-        endDate: auditEndDate || undefined,
+        startDate: auditDatePreset === 'allTime' ? undefined : auditStartDate || undefined,
+        endDate: auditDatePreset === 'allTime' ? undefined : auditEndDate || undefined,
         search: auditSearchQuery.trim() || undefined,
         page: auditPage,
         limit: PAGE_SIZE,
@@ -528,7 +528,7 @@ export function InventoryPage() {
     } finally {
       setAuditLogsLoading(false);
     }
-  }, [auditItemFilter, auditActionFilter, auditStartDate, auditEndDate, auditSearchQuery, auditPage, t]);
+  }, [auditItemFilter, auditActionFilter, auditDatePreset, auditStartDate, auditEndDate, auditSearchQuery, auditPage, t]);
 
   useEffect(() => {
     if (activeTab === 'AUDIT_LOG') {
@@ -720,48 +720,60 @@ export function InventoryPage() {
                 {!isAdmin && branches.length > 0 && (
                   <div className="wo-filter-group">
                     <span className="wo-filter-group__label">{t('common.branch')}:</span>
-                    <select
-                      className="wo-select"
+                    <SearchableSelect
+                      variant="filter"
+                      ariaLabel={t('common.branch')}
+                      options={[
+                        { value: 'ALL', label: t('common.all') },
+                        ...branches.map((b) => ({
+                          value: b.id,
+                          label: b.name,
+                          searchMeta: b.code,
+                        })),
+                      ]}
                       value={selectedBranchFilter}
-                      onChange={(e) => setSelectedBranchFilter(e.target.value)}
-                    >
-                      <option value="ALL">{t('common.all')}</option>
-                      {branches.map((b) => (
-                        <option key={b.id} value={b.id}>{b.name}</option>
-                      ))}
-                    </select>
+                      onChange={setSelectedBranchFilter}
+                      placeholder={t('common.all')}
+                    />
                   </div>
                 )}
 
                 {/* Category Filter */}
                 <div className="wo-filter-group">
                   <span className="wo-filter-group__label">{t('inventory.fields.category')}:</span>
-                  <select
-                    className="wo-select"
+                  <SearchableSelect
+                    variant="filter"
+                    ariaLabel={t('inventory.fields.category')}
+                    options={[
+                      { value: 'ALL', label: t('common.all') },
+                      ...categories.map((cat) => ({
+                        value: cat.id,
+                        label: cat.name,
+                      })),
+                    ]}
                     value={selectedCategoryFilter}
-                    onChange={(e) => setSelectedCategoryFilter(e.target.value)}
-                  >
-                    <option value="ALL">{t('common.all')}</option>
-                    {categories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>{cat.name}</option>
-                    ))}
-                  </select>
+                    onChange={setSelectedCategoryFilter}
+                    placeholder={t('common.all')}
+                  />
                 </div>
 
                 {/* Status Filter */}
                 <div className="wo-filter-group">
                   <span className="wo-filter-group__label">{t('inventory.fields.status')}:</span>
-                  <select
-                    className="wo-select"
+                  <SearchableSelect
+                    variant="filter"
+                    ariaLabel={t('inventory.fields.status')}
+                    options={[
+                      { value: 'ALL', label: t('common.all') },
+                      { value: 'IN_STOCK', label: t('enums.inventoryStatus.IN_STOCK') },
+                      { value: 'LOW_STOCK', label: t('enums.inventoryStatus.LOW_STOCK') },
+                      { value: 'OUT_OF_STOCK', label: t('enums.inventoryStatus.OUT_OF_STOCK') },
+                      { value: 'DISCONTINUED', label: t('enums.inventoryStatus.DISCONTINUED') },
+                    ]}
                     value={selectedStatusFilter}
-                    onChange={(e) => setSelectedStatusFilter(e.target.value)}
-                  >
-                    <option value="ALL">{t('common.all')}</option>
-                    <option value="IN_STOCK">{t('enums.inventoryStatus.IN_STOCK')}</option>
-                    <option value="LOW_STOCK">{t('enums.inventoryStatus.LOW_STOCK')}</option>
-                    <option value="OUT_OF_STOCK">{t('enums.inventoryStatus.OUT_OF_STOCK')}</option>
-                    <option value="DISCONTINUED">{t('enums.inventoryStatus.DISCONTINUED')}</option>
-                  </select>
+                    onChange={setSelectedStatusFilter}
+                    placeholder={t('common.all')}
+                  />
                 </div>
 
                 {(searchQuery || selectedBranchFilter !== 'ALL' || selectedCategoryFilter !== 'ALL' || selectedStatusFilter !== 'ALL') && (
@@ -946,29 +958,35 @@ export function InventoryPage() {
                 {/* Product Type Filter */}
                 <div className="wo-filter-group">
                   <span className="wo-filter-group__label">{t('inventory.fields.productType')}:</span>
-                  <select
-                    className="wo-select"
+                  <SearchableSelect
+                    variant="filter"
+                    ariaLabel={t('inventory.fields.productType')}
+                    options={[
+                      { value: 'ALL', label: t('common.all') },
+                      { value: 'for_use', label: t('enums.productType.for_use') },
+                      { value: 'for_sale', label: t('enums.productType.for_sale') },
+                    ]}
                     value={selectedCategoryProductTypeFilter}
-                    onChange={(e) => setSelectedCategoryProductTypeFilter(e.target.value)}
-                  >
-                    <option value="ALL">{t('common.all')}</option>
-                    <option value="for_use">{t('enums.productType.for_use')}</option>
-                    <option value="for_sale">{t('enums.productType.for_sale')}</option>
-                  </select>
+                    onChange={setSelectedCategoryProductTypeFilter}
+                    placeholder={t('common.all')}
+                  />
                 </div>
 
                 {/* Status Filter */}
                 <div className="wo-filter-group">
                   <span className="wo-filter-group__label">{t('inventory.fields.categoryStatus')}:</span>
-                  <select
-                    className="wo-select"
+                  <SearchableSelect
+                    variant="filter"
+                    ariaLabel={t('inventory.fields.categoryStatus')}
+                    options={[
+                      { value: 'ALL', label: t('common.all') },
+                      { value: 'active', label: t('enums.categoryStatus.active') },
+                      { value: 'inactive', label: t('enums.categoryStatus.inactive') },
+                    ]}
                     value={selectedCategoryStatusFilter}
-                    onChange={(e) => setSelectedCategoryStatusFilter(e.target.value)}
-                  >
-                    <option value="ALL">{t('common.all')}</option>
-                    <option value="active">{t('enums.categoryStatus.active')}</option>
-                    <option value="inactive">{t('enums.categoryStatus.inactive')}</option>
-                  </select>
+                    onChange={setSelectedCategoryStatusFilter}
+                    placeholder={t('common.all')}
+                  />
                 </div>
 
                 {(categorySearchQuery || selectedCategoryStatusFilter !== 'ALL' || selectedCategoryProductTypeFilter !== 'ALL') && (
@@ -1116,41 +1134,46 @@ export function InventoryPage() {
               <div className="wo-filters-row">
                 {/* Action Filter */}
                 <div className="wo-filter-group">
-                  <select
-                    className="wo-select"
+                  <SearchableSelect
+                    variant="filter"
+                    ariaLabel={t('inventory.audit.allActions', { defaultValue: 'All Actions' })}
+                    options={[
+                      { value: 'ALL', label: t('inventory.audit.allActions', { defaultValue: 'All Actions' }) },
+                      { value: 'ITEM_CREATED', label: t('inventory.audit.actionCreated', { defaultValue: 'Product Created' }) },
+                      { value: 'ITEM_UPDATED', label: t('inventory.audit.actionUpdated', { defaultValue: 'Product Updated' }) },
+                      { value: 'STOCK_INCREASED', label: t('inventory.audit.actionStockAdded', { defaultValue: 'Stock Added' }) },
+                      { value: 'STOCK_UPDATED', label: t('inventory.audit.actionStockUpdated', { defaultValue: 'Quantity Updated' }) },
+                      { value: 'ITEM_DELETED', label: t('inventory.audit.actionDeleted', { defaultValue: 'Product Deleted' }) },
+                    ]}
                     value={auditActionFilter}
-                    onChange={(e) => {
-                      setAuditActionFilter(e.target.value);
+                    onChange={(val) => {
+                      setAuditActionFilter(val);
                       setAuditPage(0);
                     }}
-                  >
-                    <option value="ALL">{t('inventory.audit.allActions', { defaultValue: 'All Actions' })}</option>
-                    <option value="ITEM_CREATED">{t('inventory.audit.actionCreated', { defaultValue: 'Product Created' })}</option>
-                    <option value="ITEM_UPDATED">{t('inventory.audit.actionUpdated', { defaultValue: 'Product Updated' })}</option>
-                    <option value="STOCK_INCREASED">{t('inventory.audit.actionStockAdded', { defaultValue: 'Stock Added' })}</option>
-                    <option value="STOCK_UPDATED">{t('inventory.audit.actionStockUpdated', { defaultValue: 'Quantity Updated' })}</option>
-                    <option value="ITEM_DELETED">{t('inventory.audit.actionDeleted', { defaultValue: 'Product Deleted' })}</option>
-                  </select>
+                    placeholder={t('inventory.audit.allActions', { defaultValue: 'All Actions' })}
+                  />
                 </div>
 
                 {/* Item Filter */}
                 <div className="wo-filter-group">
-                  <select
-                    className="wo-select"
+                  <SearchableSelect
+                    variant="filter"
+                    ariaLabel={t('inventory.audit.allItems', { defaultValue: 'All Items' })}
+                    options={[
+                      { value: 'ALL', label: t('inventory.audit.allItems', { defaultValue: 'All Items' }) },
+                      ...items.map((it) => ({
+                        value: it.id,
+                        label: `${it.name} (${it.sku})`,
+                        searchMeta: it.sku,
+                      })),
+                    ]}
                     value={auditItemFilter}
-                    onChange={(e) => {
-                      setAuditItemFilter(e.target.value);
+                    onChange={(val) => {
+                      setAuditItemFilter(val);
                       setAuditPage(0);
                     }}
-                    style={{ maxWidth: '220px' }}
-                  >
-                    <option value="ALL">{t('inventory.audit.allItems', { defaultValue: 'All Items' })}</option>
-                    {items.map((it) => (
-                      <option key={it.id} value={it.id}>
-                        {it.name} ({it.sku})
-                      </option>
-                    ))}
-                  </select>
+                    placeholder={t('inventory.audit.allItems', { defaultValue: 'All Items' })}
+                  />
                 </div>
 
                 {/* Date Range Picker */}
@@ -1170,7 +1193,7 @@ export function InventoryPage() {
                 </div>
 
                 {/* Reset Button */}
-                {(auditSearchQuery || auditActionFilter !== 'ALL' || auditItemFilter !== 'ALL' || auditStartDate || auditEndDate) && (
+                {(auditSearchQuery || auditActionFilter !== 'ALL' || auditItemFilter !== 'ALL' || auditDatePreset !== 'allTime' || auditStartDate || auditEndDate) && (
                   <button
                     type="button"
                     className="wo-reset-btn"
@@ -1180,7 +1203,7 @@ export function InventoryPage() {
                       setAuditItemFilter('ALL');
                       setAuditStartDate('');
                       setAuditEndDate('');
-                      setAuditDatePreset('all');
+                      setAuditDatePreset('allTime');
                       setAuditPage(0);
                     }}
                   >

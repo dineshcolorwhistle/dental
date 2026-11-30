@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAppDate } from '../hooks';
@@ -21,9 +22,25 @@ export function DateRangePicker({
   showLabel = true,
 }: DateRangePickerProps) {
   const { t, i18n } = useTranslation();
-  const { formatDate: appFormatDate } = useAppDate();
+  const { formatDate: appFormatDate, getTodayKey } = useAppDate();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 768 : false,
+  );
+  const [coords, setCoords] = useState({
+    top: 0,
+    bottom: 0,
+    left: 0,
+    openUpward: false,
+  });
+
+  const getTenantTodayDate = useCallback(() => {
+    const [y, m, d] = getTodayKey().split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }, [getTodayKey]);
 
   // Parse YYYY-MM-DD to local Date object
   const parseLocalDate = (dateStr: string) => {
@@ -47,7 +64,7 @@ export function DateRangePicker({
 
   // Month shown on the left calendar
   const [viewDate, setViewDate] = useState<Date>(() => {
-    return startDate && presetType !== 'allTime' ? parseLocalDate(startDate) : new Date();
+    return startDate && presetType !== 'allTime' ? parseLocalDate(startDate) : getTenantTodayDate();
   });
 
   // Sync temporary selection when props change
@@ -56,17 +73,60 @@ export function DateRangePicker({
     setTempEnd(endDate);
     if (startDate) {
       if (presetType === 'allTime') {
-        setViewDate(new Date());
+        setViewDate(getTenantTodayDate());
       } else {
         setViewDate(parseLocalDate(startDate));
       }
     }
-  }, [startDate, endDate, presetType]);
+  }, [startDate, endDate, presetType, getTenantTodayDate]);
 
-  // Click outside handler
+  const updateCoords = useCallback(() => {
+    const mobile = window.innerWidth <= 768;
+    setIsMobile(mobile);
+    if (mobile || !triggerRef.current) return;
+
+    const rect = triggerRef.current.getBoundingClientRect();
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const popoverWidth = popoverRef.current?.offsetWidth || 734;
+    const popoverHeight = popoverRef.current?.offsetHeight || 375;
+
+    const spaceBelow = viewportHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const openUpward = spaceBelow < popoverHeight + 16 && spaceAbove > spaceBelow;
+
+    // Prefer aligning left edge with trigger when it fits, otherwise shift left so it never overflows right edge
+    const maxLeft = Math.max(16, viewportWidth - popoverWidth - 16);
+    const left = Math.max(16, Math.min(rect.left, maxLeft));
+
+    setCoords({
+      top: rect.bottom + 6,
+      bottom: viewportHeight - rect.top + 6,
+      left,
+      openUpward,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    updateCoords();
+    const rafId = requestAnimationFrame(updateCoords);
+    window.addEventListener('resize', updateCoords);
+    document.addEventListener('scroll', updateCoords, { capture: true });
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', updateCoords);
+      document.removeEventListener('scroll', updateCoords, { capture: true });
+    };
+  }, [isOpen, updateCoords]);
+
+  // Click outside handler (supports portal popover)
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      const isInsideContainer = containerRef.current && containerRef.current.contains(target);
+      const isInsidePopover = popoverRef.current && popoverRef.current.contains(target);
+      if (!isInsideContainer && !isInsidePopover) {
         setIsOpen(false);
         // Reset temp selections to prop values on close
         setTempStart(startDate);
@@ -100,7 +160,7 @@ export function DateRangePicker({
 
   // Get dates for presets
   const getPresetRange = (val: string) => {
-    const now = new Date();
+    const now = getTenantTodayDate();
     let start = new Date();
     let end = new Date();
 
@@ -333,6 +393,7 @@ export function DateRangePicker({
         </span>
       )}
       <button
+        ref={triggerRef}
         type="button"
         className={`drp-trigger-btn ${isOpen ? 'drp-trigger-btn--active' : ''}`}
         onClick={() => setIsOpen(!isOpen)}
@@ -344,8 +405,24 @@ export function DateRangePicker({
         <ChevronRight size={14} className="drp-trigger-btn__chevron" style={{ transform: 'rotate(90deg)' }} />
       </button>
 
-      {isOpen && (
-        <div className="drp-popover">
+      {isOpen && createPortal(
+        <div
+          ref={popoverRef}
+          className="drp-popover"
+          style={
+            isMobile
+              ? { zIndex: 9999 }
+              : {
+                  position: 'fixed',
+                  ...(coords.openUpward
+                    ? { bottom: `${coords.bottom}px`, top: 'auto' }
+                    : { top: `${coords.top}px`, bottom: 'auto' }),
+                  left: `${coords.left}px`,
+                  right: 'auto',
+                  zIndex: 9999,
+                }
+          }
+        >
           <div className="drp-popover__body">
             {/* Presets List */}
             <div className="drp-presets">
@@ -370,7 +447,8 @@ export function DateRangePicker({
               {renderMonthCalendar(getRightMonth(), true)}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

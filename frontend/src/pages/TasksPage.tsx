@@ -24,6 +24,7 @@ import {
   PageHeader,
   TabBar,
   FilterBar,
+  SearchableSelect,
   LoadingState,
   Pagination,
   ViewWorkOrderModal,
@@ -406,29 +407,33 @@ export function TasksPage() {
         onReset={handleResetFilters}
         filters={
           <>
-            <select
-              className="ui-filter-select"
+            <SearchableSelect
+              variant="filter"
+              ariaLabel={t('common.status')}
+              options={[
+                { value: 'ALL', label: t('tasks.allStatuses', { defaultValue: 'All Statuses' }) },
+                { value: 'NOT_STARTED', label: t('enums.processStatus.NOT_STARTED') },
+                { value: 'IN_PROGRESS', label: t('enums.processStatus.IN_PROGRESS') },
+                { value: 'PAUSED', label: t('enums.processStatus.PAUSED') },
+              ]}
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as TaskStatusFilter)}
-              aria-label={t('common.status')}
-            >
-              <option value="ALL">{t('tasks.allStatuses', { defaultValue: 'All Statuses' })}</option>
-              <option value="NOT_STARTED">{t('enums.processStatus.NOT_STARTED')}</option>
-              <option value="IN_PROGRESS">{t('enums.processStatus.IN_PROGRESS')}</option>
-              <option value="PAUSED">{t('enums.processStatus.PAUSED')}</option>
-            </select>
+              onChange={(val) => setStatusFilter(val as TaskStatusFilter)}
+              placeholder={t('tasks.allStatuses', { defaultValue: 'All Statuses' })}
+            />
 
             {activeCategory === 'verification' && (
-              <select
-                className="ui-filter-select"
+              <SearchableSelect
+                variant="filter"
+                ariaLabel={t('tasks.verificationTypeFilter', { defaultValue: 'Verification Type' })}
+                options={[
+                  { value: 'ALL', label: t('tasks.allVerificationTypes', { defaultValue: 'All Verification Types' }) },
+                  { value: 'INTERNAL', label: t('enums.verificationType.INTERNAL') },
+                  { value: 'EXTERNAL', label: t('enums.verificationType.EXTERNAL') },
+                ]}
                 value={verificationTypeFilter}
-                onChange={(e) => setVerificationTypeFilter(e.target.value as VerificationTypeFilter)}
-                aria-label={t('tasks.verificationTypeFilter', { defaultValue: 'Verification Type' })}
-              >
-                <option value="ALL">{t('tasks.allVerificationTypes', { defaultValue: 'All Verification Types' })}</option>
-                <option value="INTERNAL">{t('enums.verificationType.INTERNAL')}</option>
-                <option value="EXTERNAL">{t('enums.verificationType.EXTERNAL')}</option>
-              </select>
+                onChange={(val) => setVerificationTypeFilter(val as VerificationTypeFilter)}
+                placeholder={t('tasks.allVerificationTypes', { defaultValue: 'All Verification Types' })}
+              />
             )}
           </>
         }

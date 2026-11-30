@@ -514,18 +514,21 @@ export function TechniciansPage() {
               {!isAdmin && branches.length > 0 && (
                 <div className="wo-filter-group">
                   <span className="wo-filter-group__label">{t('common.branch')}:</span>
-                  <select
-                    className="wo-select"
+                  <SearchableSelect
+                    variant="filter"
+                    ariaLabel={t('common.branch')}
+                    options={[
+                      { value: 'ALL', label: t('common.allBranches') },
+                      ...branches.map((b) => ({
+                        value: b.id,
+                        label: b.name,
+                        searchMeta: b.code,
+                      })),
+                    ]}
                     value={selectedBranchFilter}
-                    onChange={(e) => setSelectedBranchFilter(e.target.value)}
-                  >
-                    <option value="ALL">{t('common.allBranches')}</option>
-                    {branches.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setSelectedBranchFilter}
+                    placeholder={t('common.allBranches')}
+                  />
                 </div>
               )}
 

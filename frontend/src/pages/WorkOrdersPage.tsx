@@ -1652,18 +1652,21 @@ export function WorkOrdersPage() {
             {isOwner && branches.length > 0 && (
               <div className="wo-filter-group">
                 <span className="wo-filter-group__label">{t('common.branch')}:</span>
-                <select
-                  className="wo-select"
+                <SearchableSelect
+                  variant="filter"
+                  ariaLabel={t('common.branch')}
+                  options={[
+                    { value: 'ALL', label: t('common.allBranches') },
+                    ...branches.map((b) => ({
+                      value: b.id,
+                      label: b.name,
+                      searchMeta: b.code,
+                    })),
+                  ]}
                   value={selectedBranchFilter}
-                  onChange={(e) => setSelectedBranchFilter(e.target.value)}
-                >
-                  <option value="ALL">{t('common.allBranches')}</option>
-                  {branches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSelectedBranchFilter}
+                  placeholder={t('common.allBranches')}
+                />
               </div>
             )}
 
@@ -1671,16 +1674,19 @@ export function WorkOrdersPage() {
               <span className="wo-filter-group__label">
                 {t('workOrders.filterByPayment', { defaultValue: 'Payment' })}:
               </span>
-              <select
-                className="wo-select"
+              <SearchableSelect
+                variant="filter"
+                ariaLabel={t('workOrders.filterByPayment', { defaultValue: 'Payment' })}
+                options={[
+                  { value: 'ALL', label: t('workOrders.allPayments', { defaultValue: 'All Payments' }) },
+                  { value: 'PAID', label: t('financePage.paidInFull', { defaultValue: 'Paid in Full' }) },
+                  { value: 'PARTIAL', label: t('financePage.partiallyPaid', { defaultValue: 'Partially Paid' }) },
+                  { value: 'UNPAID', label: t('financePage.unpaid', { defaultValue: 'Unpaid' }) },
+                ]}
                 value={selectedPaymentFilter}
-                onChange={(e) => setSelectedPaymentFilter(e.target.value as PaymentStatusFilter)}
-              >
-                <option value="ALL">{t('workOrders.allPayments', { defaultValue: 'All Payments' })}</option>
-                <option value="PAID">{t('financePage.paidInFull', { defaultValue: 'Paid in Full' })}</option>
-                <option value="PARTIAL">{t('financePage.partiallyPaid', { defaultValue: 'Partially Paid' })}</option>
-                <option value="UNPAID">{t('financePage.unpaid', { defaultValue: 'Unpaid' })}</option>
-              </select>
+                onChange={(val) => setSelectedPaymentFilter(val as PaymentStatusFilter)}
+                placeholder={t('workOrders.allPayments', { defaultValue: 'All Payments' })}
+              />
             </div>
 
             {hasActiveFilters && (

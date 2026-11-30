@@ -19,7 +19,6 @@ import {
   Wrench,
   RotateCcw,
   UserCheck,
-  Plus,
   RefreshCw,
   ArrowRight,
 } from 'lucide-react';
@@ -215,8 +214,8 @@ function AdminDashboardPage() {
               className="dash-hero__cta"
               onClick={() => navigate('/work-orders')}
             >
-              <Plus size={16} strokeWidth={2.25} />
-              <span>{t('workOrders.newWorkOrder', { defaultValue: 'New Work Order' })}</span>
+              <ClipboardList size={16} strokeWidth={2.1} />
+              <span>{t('navigation.workOrders', { defaultValue: 'Work Orders' })}</span>
             </button>
           )}
           <button

@@ -1565,7 +1565,7 @@
     "averageExpense": "Gasto Promedio",
     "expenseCount": "Cantidad de Gastos",
     "dateFilters": {
-      "all": "Todos",
+      "all": "Todo el tiempo",
       "today": "Hoy",
       "yesterday": "Ayer",
       "last7Days": "Últimos 7 días",

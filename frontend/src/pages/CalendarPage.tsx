@@ -437,9 +437,12 @@ export function CalendarPage() {
           <div className="wo-filters-row">
             {/* Status Searchable Filter */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', width: '180px' }}>
-              <Filter size={15} style={{ color: 'var(--text-secondary)' }} />
-              <div style={{ flex: 1 }}>
+              <Filter size={15} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <SearchableSelect
+                  variant="filter"
+                  className="searchable-select--fluid"
+                  ariaLabel={t('calendar.allStatuses')}
                   options={statusOptions}
                   value={selectedStatus}
                   onChange={setSelectedStatus}
@@ -451,9 +454,12 @@ export function CalendarPage() {
             {/* Doctor Searchable Filter */}
             {doctors.length > 0 && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', width: '180px' }}>
-                <User size={15} style={{ color: 'var(--text-secondary)' }} />
-                <div style={{ flex: 1 }}>
+                <User size={15} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <SearchableSelect
+                    variant="filter"
+                    className="searchable-select--fluid"
+                    ariaLabel={t('calendar.allDoctors')}
                     options={doctorOptions}
                     value={selectedDoctorId}
                     onChange={setSelectedDoctorId}
@@ -466,9 +472,12 @@ export function CalendarPage() {
             {/* Branch Searchable Filter */}
             {branches.length > 0 && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', width: '180px' }}>
-                <GitBranch size={15} style={{ color: 'var(--text-secondary)' }} />
-                <div style={{ flex: 1 }}>
+                <GitBranch size={15} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <SearchableSelect
+                    variant="filter"
+                    className="searchable-select--fluid"
+                    ariaLabel={t('calendar.allBranches')}
                     options={branchOptions}
                     value={selectedBranchId}
                     onChange={setSelectedBranchId}

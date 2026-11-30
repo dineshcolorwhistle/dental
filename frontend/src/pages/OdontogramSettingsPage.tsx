@@ -28,7 +28,7 @@ import {
   type CreateOdontogramDiagnosticPayload,
 } from '../services';
 import { useAuth } from '../context';
-import { Pagination, ToothIcon } from '../components';
+import { Pagination, ToothIcon, SearchableSelect } from '../components';
 
 type ActiveTab = 'DEFAULT' | 'TREATMENTS' | 'DIAGNOSTICS';
 
@@ -425,19 +425,22 @@ export function OdontogramSettingsPage() {
           {isOwner && branches.length > 0 && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <Building2 size={16} style={{ color: 'var(--text-muted)' }} />
-              <select
-                className="wo-select"
+              <SearchableSelect
+                variant="filter"
+                ariaLabel={t('common.branch')}
+                options={[
+                  { value: 'ALL', label: t('odontogramSettings.allBranches', { defaultValue: 'All Branches' }) },
+                  ...branches.map((b) => ({
+                    value: b.id,
+                    label: `${b.name} (${b.code})`,
+                    searchMeta: b.code,
+                  })),
+                ]}
                 value={selectedBranch}
-                onChange={(e) => setSelectedBranch(e.target.value)}
-                style={{ minWidth: '180px' }}
-              >
-                <option value="ALL">{t('odontogramSettings.allBranches', { defaultValue: 'All Branches' })}</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name} ({b.code})
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedBranch}
+                placeholder={t('odontogramSettings.allBranches', { defaultValue: 'All Branches' })}
+                style={{ minWidth: '190px' }}
+              />
             </div>
           )}
         </div>
