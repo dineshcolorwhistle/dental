@@ -1,8 +1,8 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useAuth, useSocket } from '../context';
-import { useAppDate } from '../hooks';
+import { useAppDate, useTaskActions } from '../hooks';
 import { TechnicianDashboardPage } from './TechnicianDashboardPage';
 import { OwnerDashboardPage } from './OwnerDashboardPage';
 import { SuperAdminDashboardPage } from './SuperAdminDashboardPage';
@@ -10,30 +10,29 @@ import {
   Activity,
   ClipboardList,
   ShieldCheck,
-  Play,
-  Pause,
-  Check,
   Clock,
   AlertCircle,
   Loader2,
-  CheckCircle2,
   X,
   Eye,
   History,
   Wrench,
   RotateCcw,
   UserCheck,
-  ChevronDown,
-  ChevronUp,
-  Search,
   Plus,
   RefreshCw,
-  Stethoscope,
+  ArrowRight,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import toast from 'react-hot-toast';
-import { workOrderService } from '../services';
-import { ViewWorkOrderModal, SendWhatsAppModal, WhatsAppIcon } from '../components';
+import { workOrderService, type ProductionTaskItem, type VerificationTaskItem } from '../services';
+import {
+  ViewWorkOrderModal,
+  SendWhatsAppModal,
+  ProductionTaskCard,
+  VerificationTaskCard,
+  VerificationOutcomeModal,
+  type TaskWhatsAppPayload,
+} from '../components';
 
 export function DashboardPage() {
   const { user } = useAuth();
@@ -62,9 +61,6 @@ function AdminDashboardPage() {
 
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [selectedAlert, setSelectedAlert] = useState<any>(null);
-  const [showOutcomeModal, setShowOutcomeModal] = useState(false);
-  const [outcomeSaving, setOutcomeSaving] = useState(false);
   const [selectedWOId, setSelectedWOId] = useState<string | null>(null);
   const [showViewModal, setShowViewModal] = useState(false);
   const [hoverTooltip, setHoverTooltip] = useState<{
@@ -74,21 +70,8 @@ function AdminDashboardPage() {
   } | null>(null);
   const [activeModalTech, setActiveModalTech] = useState<any | null>(null);
   const [activeModalType, setActiveModalType] = useState<'rework' | 'repetition' | null>(null);
-  const [whatsAppModalData, setWhatsAppModalData] = useState<{
-    recipientName: string;
-    recipientPhone: string;
-    workOrderData: {
-      workOrderId: string;
-      folioNumber: string;
-      boxNumber?: string | null;
-    };
-  } | null>(null);
-  const [showAllAlerts, setShowAllAlerts] = useState(false);
-  const [showAllProductionTasks, setShowAllProductionTasks] = useState(false);
+  const [whatsAppModalData, setWhatsAppModalData] = useState<TaskWhatsAppPayload | null>(null);
   const [activeActionTab, setActiveActionTab] = useState<'production' | 'verification' | null>(null);
-  const [actionCenterSearch, setActionCenterSearch] = useState('');
-  const [inProgressSearch, setInProgressSearch] = useState('');
-  const [verificationSearch, setVerificationSearch] = useState('');
 
   const fetchDashboardData = useCallback(async () => {
     try {
@@ -100,6 +83,17 @@ function AdminDashboardPage() {
       setLoading(false);
     }
   }, []);
+
+  const {
+    selectedAlert,
+    showOutcomeModal,
+    outcomeSaving,
+    triggerOutcomeSelection,
+    closeOutcomeModal,
+    handleStartVerification,
+    handleEndVerification,
+    handleProductionAction,
+  } = useTaskActions({ onAfterAction: fetchDashboardData });
 
   const { socket, isConnected } = useSocket();
 
@@ -135,83 +129,6 @@ function AdminDashboardPage() {
     }
   }, [isConnected, fetchDashboardData]);
 
-  const handleStartVerification = async (workOrderId: string, processId: string) => {
-    const loadingToast = toast.loading(t('dashboard.startingVerification'));
-    try {
-      await workOrderService.startVerification(workOrderId, processId);
-      toast.success(t('dashboard.verificationStarted'), { id: loadingToast });
-      fetchDashboardData();
-    } catch (err: any) {
-      const errMsg = err?.response?.data?.message || t('dashboard.verificationFailed');
-      toast.error(errMsg, { id: loadingToast });
-    }
-  };
-
-  const triggerOutcomeSelection = (alertItem: any) => {
-    setSelectedAlert(alertItem);
-    setShowOutcomeModal(true);
-  };
-
-  const handleEndVerification = async (workOrderId: string, processId: string, outcome: 'SUCCESS' | 'REWORK' | 'REPETITION') => {
-    if (outcome === 'REWORK') {
-      setShowOutcomeModal(false);
-      setSelectedAlert(null);
-      navigate('/work-orders', {
-        state: {
-          editWorkOrderId: workOrderId,
-          activeTab: 'processes',
-          isReworkFlow: true,
-          reworkVerificationProcessId: processId,
-        },
-      });
-      return;
-    }
-
-    setOutcomeSaving(true);
-    const loadingToast = toast.loading(t('dashboard.completingVerification', { outcome }));
-    try {
-      await workOrderService.endVerification(workOrderId, processId, outcome);
-      toast.success(t('dashboard.verificationCompleted', { outcome }), { id: loadingToast });
-      setShowOutcomeModal(false);
-      setSelectedAlert(null);
-      fetchDashboardData();
-    } catch (err: any) {
-      const errMsg = err?.response?.data?.message || t('dashboard.verificationCompleteFailed');
-      toast.error(errMsg, { id: loadingToast });
-    } finally {
-      setOutcomeSaving(false);
-    }
-  };
-
-  const handleProductionAction = async (workOrderId: string, processId: string, action: 'start' | 'pause' | 'resume' | 'end') => {
-    const actionKeys: Record<string, string> = {
-      start: 'startingProcess',
-      pause: 'pausingProcess',
-      resume: 'resumingProcess',
-      end: 'endingProcess',
-    };
-    const loadingToast = toast.loading(t(`techDashboard.${actionKeys[action]}`, { defaultValue: 'Processing...' }));
-    try {
-      if (action === 'start') {
-        await workOrderService.startProcess(workOrderId, processId);
-        toast.success(t('techDashboard.processStarted', { defaultValue: 'Process started!' }), { id: loadingToast });
-      } else if (action === 'pause') {
-        await workOrderService.pauseProcess(workOrderId, processId);
-        toast.success(t('techDashboard.processPaused', { defaultValue: 'Process paused!' }), { id: loadingToast });
-      } else if (action === 'resume') {
-        await workOrderService.resumeProcess(workOrderId, processId);
-        toast.success(t('techDashboard.processResumed', { defaultValue: 'Process resumed!' }), { id: loadingToast });
-      } else if (action === 'end') {
-        await workOrderService.endProcess(workOrderId, processId);
-        toast.success(t('techDashboard.processEnded', { defaultValue: 'Process completed!' }), { id: loadingToast });
-      }
-      fetchDashboardData();
-    } catch (err: any) {
-      const errMsg = err?.response?.data?.message || t('techDashboard.processActionFailed', { action, defaultValue: 'Action failed' });
-      toast.error(errMsg, { id: loadingToast });
-    }
-  };
-
   const getGreeting = () => {
     const hour = new Date().getHours();
     if (hour < 12) return t('dashboard.greetingMorning');
@@ -219,54 +136,10 @@ function AdminDashboardPage() {
     return t('dashboard.greetingEvening');
   };
 
-  const alerts = (stats?.verificationAlerts || []).filter((a: any) => a.status === 'NOT_STARTED' || a.status === 'IN_PROGRESS');
-  const assignedProductionTasks = stats?.assignedProductionSteps || [];
-
-  const filteredProductionTasks = useMemo(() => {
-    if (!actionCenterSearch.trim()) return assignedProductionTasks;
-    const term = actionCenterSearch.trim().toLowerCase();
-    return assignedProductionTasks.filter((task: any) => {
-      const folio = (task.folioNumber || '').toLowerCase();
-      const patient = (task.patient || '').toLowerCase();
-      const box = task.boxNumber ? String(task.boxNumber).toLowerCase() : '';
-      const processName = (task.processName || '').toLowerCase();
-      const doctor = (task.doctorName || '').toLowerCase();
-      const status = (task.status || '').toLowerCase();
-      return (
-        folio.includes(term) ||
-        patient.includes(term) ||
-        box.includes(term) ||
-        processName.includes(term) ||
-        doctor.includes(term) ||
-        status.includes(term)
-      );
-    });
-  }, [assignedProductionTasks, actionCenterSearch]);
-
-  const filteredAlerts = useMemo(() => {
-    if (!actionCenterSearch.trim()) return alerts;
-    const term = actionCenterSearch.trim().toLowerCase();
-    return alerts.filter((alert: any) => {
-      const folio = (alert.folioNumber || '').toLowerCase();
-      const patient = (alert.patient || '').toLowerCase();
-      const box = alert.boxNumber ? String(alert.boxNumber).toLowerCase() : '';
-      const assignedTo = (alert.assignedTo || '').toLowerCase();
-      const type = (alert.type || '').toLowerCase();
-      const status = (alert.status || '').toLowerCase();
-      const docNotes = (alert.externalDoctorNotes || '').toLowerCase();
-      const docStatus = (alert.externalDoctorStatus || '').toLowerCase();
-      return (
-        folio.includes(term) ||
-        patient.includes(term) ||
-        box.includes(term) ||
-        assignedTo.includes(term) ||
-        type.includes(term) ||
-        status.includes(term) ||
-        docNotes.includes(term) ||
-        docStatus.includes(term)
-      );
-    });
-  }, [alerts, actionCenterSearch]);
+  const alerts: VerificationTaskItem[] = (stats?.verificationAlerts || []).filter(
+    (a: VerificationTaskItem) => a.status === 'NOT_STARTED' || a.status === 'IN_PROGRESS' || a.status === 'PAUSED'
+  );
+  const assignedProductionTasks: ProductionTaskItem[] = stats?.assignedProductionSteps || [];
 
   if (loading && !stats) {
     return (
@@ -277,75 +150,22 @@ function AdminDashboardPage() {
     );
   }
 
-  const displayedProductionTasks = actionCenterSearch.trim()
-    ? filteredProductionTasks
-    : (showAllProductionTasks ? filteredProductionTasks : filteredProductionTasks.slice(0, 3));
-  const displayedAlerts = actionCenterSearch.trim()
-    ? filteredAlerts
-    : (showAllAlerts ? filteredAlerts : filteredAlerts.slice(0, 3));
-  const effectiveActionTab = activeActionTab || (assignedProductionTasks.length > 0 ? 'production' : 'verification');
+  const displayedProductionTasks = assignedProductionTasks.slice(0, 3);
+  const displayedAlerts = alerts.slice(0, 3);
+  const totalProductionTasksCount: number = stats?.productionTasksCount ?? assignedProductionTasks.length;
+  const totalVerificationAlertsCount: number = stats?.verificationSummary?.total ?? alerts.length;
+  const effectiveActionTab =
+    activeActionTab || (totalProductionTasksCount > 0 || totalVerificationAlertsCount === 0 ? 'production' : 'verification');
   const statusSummary = stats?.woStatusSummary || {};
   const pendingProcs = stats?.pendingProcesses || [];
-  const inProgressWOs = stats?.inProgressWOs || [];
-  const verificationWOs = stats?.verificationWOs || [];
-
-  const filteredInProgressWOs = inProgressWOs.filter((wo: any) => {
-    if (!inProgressSearch.trim()) return true;
-    const term = inProgressSearch.trim().toLowerCase();
-    const folio = (wo.folioNumber || '').toLowerCase();
-    const patient = (wo.patient || '').toLowerCase();
-    const doctor = (wo.doctor?.name || '').toLowerCase();
-    const boxNumber = wo.boxNumber ? String(wo.boxNumber).toLowerCase() : '';
-
-    const hasMatchingProcess = (wo.processes || []).some((p: any) => {
-      const pName = (p.processName || '').toLowerCase();
-      const techFirst = (p.technician?.firstName || '').toLowerCase();
-      const techLast = (p.technician?.lastName || '').toLowerCase();
-      const techFull = `${techFirst} ${techLast}`.trim();
-      return pName.includes(term) || techFull.includes(term);
-    });
-
-    return (
-      folio.includes(term) ||
-      patient.includes(term) ||
-      doctor.includes(term) ||
-      boxNumber.includes(term) ||
-      hasMatchingProcess
-    );
-  });
-
-  const filteredVerificationWOs = verificationWOs.filter((wo: any) => {
-    if (!verificationSearch.trim()) return true;
-    const term = verificationSearch.trim().toLowerCase();
-    const folio = (wo.folioNumber || '').toLowerCase();
-    const patient = (wo.patient || '').toLowerCase();
-    const doctor = (wo.doctor?.name || '').toLowerCase();
-    const clinic = (wo.doctor?.clinicName || '').toLowerCase();
-    const boxNumber = wo.boxNumber ? String(wo.boxNumber).toLowerCase() : '';
-
-    const hasMatchingProcess = (wo.processes || []).some((p: any) => {
-      const pName = (p.processName || '').toLowerCase();
-      const techFirst = (p.technician?.firstName || '').toLowerCase();
-      const techLast = (p.technician?.lastName || '').toLowerCase();
-      const techFull = `${techFirst} ${techLast}`.trim();
-      return pName.includes(term) || techFull.includes(term);
-    });
-
-    return (
-      folio.includes(term) ||
-      patient.includes(term) ||
-      doctor.includes(term) ||
-      clinic.includes(term) ||
-      boxNumber.includes(term) ||
-      hasMatchingProcess
-    );
-  });
   const repetitionLogs = stats?.repetitionLogs || [];
   const technicianActivityOverview = stats?.technicianActivityOverview || [];
 
   // Real computed breakdowns for KPI cards (no hardcoded/mock numbers)
-  const internalAlertsCount = alerts.filter((a: any) => a.type === 'INTERNAL').length;
-  const externalAlertsCount = alerts.filter((a: any) => a.type === 'EXTERNAL').length;
+  const internalAlertsCount: number =
+    stats?.verificationSummary?.internal ?? alerts.filter((a) => a.type === 'INTERNAL').length;
+  const externalAlertsCount: number =
+    stats?.verificationSummary?.external ?? alerts.filter((a) => a.type === 'EXTERNAL').length;
   const assignedPendingStepsCount = pendingProcs.filter(
     (p: any) => p.technicianName && p.technicianName !== 'Unassigned'
   ).length;
@@ -453,9 +273,9 @@ function AdminDashboardPage() {
             </div>
           </div>
           <div className="dash-kpi-card__main">
-            <span className="dash-kpi-card__value">{alerts.length}</span>
-            <span className={`dash-kpi-chip ${alerts.length > 0 ? 'dash-kpi-chip--danger' : 'dash-kpi-chip--emerald'}`}>
-              {alerts.length > 0
+            <span className="dash-kpi-card__value">{totalVerificationAlertsCount}</span>
+            <span className={`dash-kpi-chip ${totalVerificationAlertsCount > 0 ? 'dash-kpi-chip--danger' : 'dash-kpi-chip--emerald'}`}>
+              {totalVerificationAlertsCount > 0
                 ? t('dashboard.actionRequired', { defaultValue: 'Action Req.' })
                 : t('dashboard.allClear', { defaultValue: 'All Clear' })}
             </span>
@@ -533,810 +353,114 @@ function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* Unified Priority Tasks & Verification Alerts */}
-      {(assignedProductionTasks.length > 0 || alerts.length > 0) && (
-        <section className="dash-panel">
-          <div className="dash-panel__header">
-            <div className="dash-panel__title-wrap">
-              <div className="dash-panel__icon dash-panel__icon--violet">
-                <Wrench size={17} />
-              </div>
-              <div>
-                <h2 className="dash-panel__title">
-                  {t('dashboard.priorityTasksTitle', { defaultValue: 'Priority Tasks & Alerts' })}
-                </h2>
-                <p className="dash-panel__subtitle">
-                  {t('dashboard.priorityTasksSubtitle', { defaultValue: 'Technician pipeline & verification queues' })}
-                </p>
-              </div>
+      {/* Unified Priority Tasks & Alerts (Top 3 most recent per category) */}
+      <section className="dash-panel">
+        <div className="dash-panel__header">
+          <div className="dash-panel__title-wrap">
+            <div className="dash-panel__icon dash-panel__icon--violet">
+              <Wrench size={17} />
             </div>
+            <div>
+              <h2 className="dash-panel__title">
+                {t('dashboard.priorityTasksTitle', { defaultValue: 'Priority Tasks & Alerts' })}
+              </h2>
+              <p className="dash-panel__subtitle">
+                {t('dashboard.priorityTasksSubtitle', { defaultValue: 'Technician pipeline & verification queues' })}
+              </p>
+            </div>
+          </div>
 
-            {/* Search Bar & Show All / Show Top 3 Toggle */}
-            <div className="dash-toolbar-right">
-              <div className="dash-search-box">
-                <Search size={14} className="dash-search-box__icon" />
-                <input
-                  type="text"
-                  className="dash-search-box__input"
-                  placeholder={
-                    effectiveActionTab === 'production'
-                      ? t('dashboard.searchTasksOrFolios', { defaultValue: 'Search tasks or folios...' })
-                      : t('dashboard.searchVerificationAlerts', { defaultValue: 'Search verification alerts...' })
-                  }
-                  value={actionCenterSearch}
-                  onChange={(e) => setActionCenterSearch(e.target.value)}
+          <div className="dash-toolbar-right">
+            <button
+              type="button"
+              className="dash-show-toggle-btn dash-view-all-btn"
+              onClick={() => navigate('/tasks')}
+            >
+              <span>{t('dashboard.viewAllTasks', { defaultValue: 'View All Tasks' })}</span>
+              <ArrowRight size={14} />
+            </button>
+          </div>
+        </div>
+
+        <div className="dash-action-controls">
+          <div className="dash-tabs-track">
+            <button
+              type="button"
+              onClick={() => setActiveActionTab('production')}
+              className={`dash-tab-btn ${effectiveActionTab === 'production' ? 'dash-tab-btn--active' : ''}`}
+            >
+              <ClipboardList size={14} style={{ color: effectiveActionTab === 'production' ? '#2563EB' : 'currentColor' }} />
+              <span>{t('dashboard.productionTasks', { defaultValue: 'Production Tasks' })}</span>
+              <span className="dash-tab-count dash-tab-count--blue">{totalProductionTasksCount}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveActionTab('verification')}
+              className={`dash-tab-btn ${effectiveActionTab === 'verification' ? 'dash-tab-btn--active' : ''}`}
+            >
+              <ShieldCheck size={14} style={{ color: effectiveActionTab === 'verification' ? '#7C3AED' : 'currentColor' }} />
+              <span>{t('dashboard.verificationTasks', { defaultValue: 'Verification Tasks' })}</span>
+              <span className="dash-tab-count dash-tab-count--violet">{totalVerificationAlertsCount}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Tab 1: Production Tasks (3 most recent cards) */}
+        {effectiveActionTab === 'production' && (
+          displayedProductionTasks.length === 0 ? (
+            <div className="dash-empty-box">
+              <ClipboardList size={26} style={{ color: 'var(--text-muted)', opacity: 0.6 }} />
+              <h4>{t('dashboard.noAssignedProductionTasks', { defaultValue: 'No production tasks currently assigned to you' })}</h4>
+              <p>{t('dashboard.viewAllTasksHint', { defaultValue: 'View all branch tasks and in-progress orders on the dedicated tasks page.' })}</p>
+            </div>
+          ) : (
+            <div className="dash-task-grid">
+              {displayedProductionTasks.map((task) => (
+                <ProductionTaskCard
+                  key={task.id}
+                  task={task}
+                  onViewWO={(woId) => {
+                    setSelectedWOId(woId);
+                    setShowViewModal(true);
+                  }}
+                  onOpenWhatsApp={setWhatsAppModalData}
+                  onProductionAction={handleProductionAction}
                 />
-                {actionCenterSearch && (
-                  <button
-                    type="button"
-                    className="dash-search-box__clear"
-                    onClick={() => setActionCenterSearch('')}
-                    title={t('dashboard.clearSearch', { defaultValue: 'Clear search' })}
-                  >
-                    <X size={13} />
-                  </button>
-                )}
-              </div>
-
-              {effectiveActionTab === 'production' && !actionCenterSearch.trim() && assignedProductionTasks.length > 3 && (
-                <button
-                  type="button"
-                  className="dash-show-toggle-btn"
-                  onClick={() => setShowAllProductionTasks((prev) => !prev)}
-                >
-                  <span>
-                    {showAllProductionTasks
-                      ? t('dashboard.showTop3', { defaultValue: 'Show top 3' })
-                      : t('dashboard.showAllWithCount', {
-                          count: assignedProductionTasks.length,
-                          defaultValue: `Show all (${assignedProductionTasks.length})`,
-                        })}
-                  </span>
-                  {showAllProductionTasks ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                </button>
-              )}
-
-              {effectiveActionTab === 'verification' && !actionCenterSearch.trim() && alerts.length > 3 && (
-                <button
-                  type="button"
-                  className="dash-show-toggle-btn"
-                  onClick={() => setShowAllAlerts((prev) => !prev)}
-                >
-                  <span>
-                    {showAllAlerts
-                      ? t('dashboard.showTop3', { defaultValue: 'Show top 3' })
-                      : t('dashboard.showAllWithCount', {
-                          count: alerts.length,
-                          defaultValue: `Show all (${alerts.length})`,
-                        })}
-                  </span>
-                  {showAllAlerts ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                </button>
-              )}
+              ))}
             </div>
-          </div>
+          )
+        )}
 
-          <div className="dash-action-controls">
-            {/* Segmented Tabs */}
-            <div className="dash-tabs-track">
-              {assignedProductionTasks.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setActiveActionTab('production')}
-                  className={`dash-tab-btn ${effectiveActionTab === 'production' ? 'dash-tab-btn--active' : ''}`}
-                >
-                  <ClipboardList size={14} style={{ color: effectiveActionTab === 'production' ? '#2563EB' : 'currentColor' }} />
-                  <span>{t('dashboard.myProductionTasks', { defaultValue: 'My Production Tasks' })}</span>
-                  <span className="dash-tab-count dash-tab-count--blue">
-                    {actionCenterSearch.trim() && effectiveActionTab === 'production'
-                      ? `${filteredProductionTasks.length}/${assignedProductionTasks.length}`
-                      : assignedProductionTasks.length}
-                  </span>
-                </button>
-              )}
-
-              {alerts.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setActiveActionTab('verification')}
-                  className={`dash-tab-btn ${effectiveActionTab === 'verification' ? 'dash-tab-btn--active' : ''}`}
-                >
-                  <ShieldCheck size={14} style={{ color: effectiveActionTab === 'verification' ? '#7C3AED' : 'currentColor' }} />
-                  <span>{t('dashboard.verificationAlerts', { defaultValue: 'Verification Alerts' })}</span>
-                  <span className="dash-tab-count dash-tab-count--violet">
-                    {actionCenterSearch.trim() && effectiveActionTab === 'verification'
-                      ? `${filteredAlerts.length}/${alerts.length}`
-                      : alerts.length}
-                  </span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Tab 1: My Production Tasks 3-Col Card Grid */}
-          {effectiveActionTab === 'production' && (
-            filteredProductionTasks.length === 0 ? (
-              <div className="dash-empty-box">
-                <Search size={24} style={{ color: 'var(--text-muted)', opacity: 0.6 }} />
-                <h4>{t('dashboard.noMatchingTasks', { defaultValue: 'No matching production tasks found' })}</h4>
-                <p>{t('dashboard.adjustSearchCriteria', { defaultValue: 'Try adjusting your search terms.' })}</p>
-                <button
-                  type="button"
-                  className="dash-btn-ghost"
-                  onClick={() => setActionCenterSearch('')}
-                >
-                  {t('dashboard.clearSearch', { defaultValue: 'Clear search' })}
-                </button>
-              </div>
-            ) : (
-              <div
-                className={`dash-task-grid ${(showAllProductionTasks || Boolean(actionCenterSearch.trim())) ? 'dash-task-grid--scrollable' : ''}`}
-              >
-                {displayedProductionTasks.map((task: any) => {
-                  const isNotStarted = task.status === 'NOT_STARTED';
-                  const isInProgress = task.status === 'IN_PROGRESS';
-                  const isPaused = task.status === 'PAUSED' || (task.status === 'IN_PROGRESS' && Boolean(task.lastPausedAt));
-
-                  return (
-                    <article key={task.id} className="dash-task-card">
-                      <div>
-                        <div className="dash-task-card__badges">
-                          <span className="dash-chip dash-chip--folio">{task.folioNumber}</span>
-                          {task.boxNumber && (
-                            <span className="dash-chip dash-chip--box">
-                              {t('workOrders.boxNumber', { defaultValue: 'Box' })} #{task.boxNumber}
-                            </span>
-                          )}
-                          <span
-                            className={`dash-chip ${
-                              isNotStarted
-                                ? 'dash-chip--neutral'
-                                : isPaused
-                                  ? 'dash-chip--warning'
-                                  : 'dash-chip--info'
-                            }`}
-                          >
-                            <span className="dash-chip__dot" aria-hidden="true" />
-                            {isNotStarted
-                              ? t('enums.processStatus.NOT_STARTED')
-                              : isPaused
-                                ? t('enums.processStatus.PAUSED')
-                                : t('enums.processStatus.IN_PROGRESS')}
-                          </span>
-                          {task.isRework && (
-                            <span className="dash-chip dash-chip--danger">
-                              {t('workOrder.reworkActive', { defaultValue: 'Rework' })}
-                            </span>
-                          )}
-                          {task.isRepetition && (
-                            <span className="dash-chip dash-chip--violet">
-                              {t('workOrders.repetition', { defaultValue: 'Repetition' })}
-                            </span>
-                          )}
-                        </div>
-
-                        <h3 className="dash-task-card__patient" title={task.patient} style={{ marginTop: '0.625rem' }}>
-                          {task.patient || '—'}
-                        </h3>
-                        <div className="dash-task-card__meta" style={{ marginTop: '0.25rem' }}>
-                          <Stethoscope size={13} />
-                          <span>
-                            {t('dashboard.doctor')}: <strong>{task.doctorName || '—'}</strong>
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="dash-task-process-box">
-                        <span className="dash-task-process-box__label">
-                          {t('dashboard.assignedProcessLabel', { defaultValue: 'Assigned Process:' })}
-                        </span>
-                        <span className="dash-task-process-box__name" title={`${task.processName} (#${task.sequence})`}>
-                          {task.processName} (#{task.sequence})
-                        </span>
-                      </div>
-
-                      <div className="dash-task-card__actions">
-                        <div className="dash-task-card__actions-left">
-                          <button
-                            type="button"
-                            className="dash-btn-ghost"
-                            onClick={() => {
-                              setSelectedWOId(task.workOrderId);
-                              setShowViewModal(true);
-                            }}
-                          >
-                            <Eye size={13} />
-                            <span>{t('dashboard.viewWO')}</span>
-                          </button>
-
-                          {Boolean(task.doctorPhone) && (
-                            <button
-                              type="button"
-                              className="dash-btn-wa"
-                              title={t('dashboard.sendWhatsApp', { defaultValue: 'Send WhatsApp' })}
-                              onClick={() => {
-                                setWhatsAppModalData({
-                                  recipientName: task.doctorName || 'Doctor',
-                                  recipientPhone: task.doctorPhone,
-                                  workOrderData: {
-                                    workOrderId: task.workOrderId,
-                                    folioNumber: task.folioNumber,
-                                    boxNumber: task.boxNumber,
-                                  },
-                                });
-                              }}
-                            >
-                              <WhatsAppIcon size={14} />
-                              <span>WhatsApp</span>
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="dash-task-card__actions-right">
-                          {isNotStarted && (
-                            <button
-                              type="button"
-                              className="dash-btn-primary"
-                              onClick={() => handleProductionAction(task.workOrderId, task.id, 'start')}
-                            >
-                              <Play size={12} />
-                              <span>{t('workOrder.startProcess', { defaultValue: 'Start Process' })}</span>
-                            </button>
-                          )}
-
-                          {isInProgress && !isPaused && (
-                            <>
-                              <button
-                                type="button"
-                                className="dash-btn-warning"
-                                onClick={() => handleProductionAction(task.workOrderId, task.id, 'pause')}
-                              >
-                                <Pause size={12} />
-                                <span>{t('workOrder.pauseProcess', { defaultValue: 'Pause' })}</span>
-                              </button>
-                              <button
-                                type="button"
-                                className="dash-btn-success"
-                                onClick={() => handleProductionAction(task.workOrderId, task.id, 'end')}
-                              >
-                                <CheckCircle2 size={12} />
-                                <span>{t('workOrder.endProcess', { defaultValue: 'Complete' })}</span>
-                              </button>
-                            </>
-                          )}
-
-                          {isPaused && (
-                            <>
-                              <button
-                                type="button"
-                                className="dash-btn-success"
-                                onClick={() => handleProductionAction(task.workOrderId, task.id, 'resume')}
-                              >
-                                <Play size={12} />
-                                <span>{t('workOrder.resumeProcess', { defaultValue: 'Resume' })}</span>
-                              </button>
-                              <button
-                                type="button"
-                                className="dash-btn-primary"
-                                onClick={() => handleProductionAction(task.workOrderId, task.id, 'end')}
-                              >
-                                <CheckCircle2 size={12} />
-                                <span>{t('workOrder.endProcess', { defaultValue: 'Complete' })}</span>
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )
-          )}
-
-          {/* Tab 2: Verification Alerts 3-Col Card Grid */}
-          {effectiveActionTab === 'verification' && (
-            filteredAlerts.length === 0 ? (
-              <div className="dash-empty-box">
-                <Search size={24} style={{ color: 'var(--text-muted)', opacity: 0.6 }} />
-                <h4>{t('dashboard.noMatchingAlerts', { defaultValue: 'No matching verification alerts found' })}</h4>
-                <p>{t('dashboard.adjustSearchCriteria', { defaultValue: 'Try adjusting your search terms.' })}</p>
-                <button
-                  type="button"
-                  className="dash-btn-ghost"
-                  onClick={() => setActionCenterSearch('')}
-                >
-                  {t('dashboard.clearSearch', { defaultValue: 'Clear search' })}
-                </button>
-              </div>
-            ) : (
-              <div
-                className={`dash-task-grid ${(showAllAlerts || Boolean(actionCenterSearch.trim())) ? 'dash-task-grid--scrollable' : ''}`}
-              >
-                {displayedAlerts.map((alert: any) => {
-                  const isNotStarted = alert.status === 'NOT_STARTED';
-                  const isInternal = alert.type === 'INTERNAL';
-                  const isExternal = alert.type === 'EXTERNAL';
-                  const isAssigned = isExternal
-                    ? (user?.role === 'ADMIN' || user?.role === 'OWNER' || user?.role === 'SUPER_ADMIN')
-                    : (alert.technicianId === user?.id || user?.role === 'SUPER_ADMIN');
-
-                  return (
-                    <article key={alert.id} className="dash-task-card">
-                      <div>
-                        <div className="dash-task-card__badges">
-                          <span className="dash-chip dash-chip--folio">{alert.folioNumber}</span>
-                          <span className="dash-chip dash-chip--violet">
-                            {isInternal ? t('enums.verificationType.INTERNAL') : t('enums.verificationType.EXTERNAL')}
-                          </span>
-                          <span className={`dash-chip ${isNotStarted ? 'dash-chip--neutral' : 'dash-chip--warning'}`}>
-                            <span className="dash-chip__dot" aria-hidden="true" />
-                            {isNotStarted ? t('enums.processStatus.NOT_STARTED') : t('enums.processStatus.IN_PROGRESS')}
-                          </span>
-                          {alert.externalDoctorStatus && (
-                            <span
-                              className={`dash-chip ${
-                                alert.externalDoctorStatus === 'SUCCESS' ? 'dash-chip--success' : 'dash-chip--danger'
-                              }`}
-                            >
-                              {t(`enums.externalDoctorStatus.${alert.externalDoctorStatus}`, {
-                                defaultValue: alert.externalDoctorStatus,
-                              })}
-                            </span>
-                          )}
-                        </div>
-
-                        <h3 className="dash-task-card__patient" title={alert.patient} style={{ marginTop: '0.625rem' }}>
-                          {alert.patient || '—'}
-                        </h3>
-                        <div className="dash-task-card__meta" style={{ marginTop: '0.25rem' }}>
-                          <UserCheck size={13} />
-                          <span>
-                            {t('dashboard.assignedEvaluator')}: <strong>{alert.assignedTo}</strong>
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="dash-task-process-box">
-                        <span className="dash-task-process-box__label dash-task-process-box__label--violet">
-                          {t('dashboard.verificationStageLabel', { defaultValue: 'Verification Stage:' })}
-                        </span>
-                        <span className="dash-task-process-box__name">
-                          {isInternal
-                            ? t('workOrders.internalVerification', { defaultValue: 'Verification (Internal)' })
-                            : t('workOrders.externalVerification', { defaultValue: 'Verification (External)' })}
-                        </span>
-                      </div>
-
-                      {alert.externalDoctorNotes && (
-                        <div className="dash-task-notes" title={alert.externalDoctorNotes}>
-                          <strong>{t('dashboard.doctorNotes')}:</strong> {alert.externalDoctorNotes}
-                        </div>
-                      )}
-
-                      <div className="dash-task-card__actions">
-                        <div className="dash-task-card__actions-left">
-                          <button
-                            type="button"
-                            className="dash-btn-ghost"
-                            onClick={() => {
-                              setSelectedWOId(alert.workOrderId);
-                              setShowViewModal(true);
-                            }}
-                          >
-                            <Eye size={13} />
-                            <span>{t('dashboard.viewWO')}</span>
-                          </button>
-
-                          {(alert.type === 'EXTERNAL' || !alert.technicianId) && Boolean(alert.doctorPhone) && (
-                            <button
-                              type="button"
-                              className="dash-btn-wa"
-                              title={t('dashboard.sendWhatsApp', { defaultValue: 'Send WhatsApp' })}
-                              onClick={() => {
-                                setWhatsAppModalData({
-                                  recipientName: alert.doctorName || alert.assignedTo || 'Doctor',
-                                  recipientPhone: alert.doctorPhone,
-                                  workOrderData: {
-                                    workOrderId: alert.workOrderId,
-                                    folioNumber: alert.folioNumber,
-                                    boxNumber: alert.boxNumber,
-                                  },
-                                });
-                              }}
-                            >
-                              <WhatsAppIcon size={14} />
-                              <span>WhatsApp</span>
-                            </button>
-                          )}
-                        </div>
-
-                        {isAssigned && (
-                          <div className="dash-task-card__actions-right">
-                            {isNotStarted ? (
-                              <button
-                                type="button"
-                                className="dash-btn-violet"
-                                onClick={() => handleStartVerification(alert.workOrderId, alert.id)}
-                              >
-                                <Play size={12} />
-                                <span>{t('dashboard.startVerification')}</span>
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                className="dash-btn-success"
-                                onClick={() => triggerOutcomeSelection(alert)}
-                              >
-                                <Check size={12} />
-                                <span>{t('dashboard.endVerification')}</span>
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )
-          )}
-        </section>
-      )}
-
-      {/* Workflow Pipelines: In-Progress and Verification WOs Segregated */}
-      <div className="dash-two-col">
-        {/* In-Progress Work Orders */}
-        <section className="dash-panel">
-          <div className="dash-panel__header">
-            <div className="dash-panel__title-wrap">
-              <div className="dash-panel__icon dash-panel__icon--blue">
-                <Activity size={17} />
-              </div>
-              <h2 className="dash-panel__title">
-                <span>{t('dashboard.inProgressWorkOrders')}</span>
-                <span className="dash-panel__count dash-panel__count--blue">
-                  {inProgressSearch.trim() ? `${filteredInProgressWOs.length}/${inProgressWOs.length}` : inProgressWOs.length}
-                </span>
-              </h2>
-            </div>
-
-            <div className="dash-search-box" style={{ minWidth: '170px', maxWidth: '220px' }}>
-              <Search size={14} className="dash-search-box__icon" />
-              <input
-                type="text"
-                className="dash-search-box__input"
-                placeholder={t('dashboard.searchWorkOrders', { defaultValue: 'Search work orders...' })}
-                value={inProgressSearch}
-                onChange={(e) => setInProgressSearch(e.target.value)}
-              />
-              {inProgressSearch && (
-                <button
-                  type="button"
-                  className="dash-search-box__clear"
-                  onClick={() => setInProgressSearch('')}
-                  title={t('dashboard.clearSearch', { defaultValue: 'Clear search' })}
-                >
-                  <X size={13} />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {inProgressWOs.length === 0 ? (
+        {/* Tab 2: Verification Tasks (3 most recent cards) */}
+        {effectiveActionTab === 'verification' && (
+          displayedAlerts.length === 0 ? (
             <div className="dash-empty-box">
-              <CheckCircle2 size={30} style={{ color: 'var(--success)', opacity: 0.6 }} />
-              <h4>{t('dashboard.noActiveInProgress')}</h4>
-              <p>{t('dashboard.createOrAssign')}</p>
-            </div>
-          ) : filteredInProgressWOs.length === 0 ? (
-            <div className="dash-empty-box">
-              <Search size={26} style={{ color: 'var(--text-muted)', opacity: 0.6 }} />
-              <h4>{t('dashboard.noMatchingWorkOrders', { defaultValue: 'No matching work orders found' })}</h4>
-              <p>{t('dashboard.adjustSearchCriteria', { defaultValue: 'Try adjusting your search terms.' })}</p>
-              <button
-                type="button"
-                className="dash-btn-ghost"
-                onClick={() => setInProgressSearch('')}
-              >
-                {t('dashboard.clearSearch', { defaultValue: 'Clear search' })}
-              </button>
+              <ShieldCheck size={26} style={{ color: '#8B5CF6', opacity: 0.6 }} />
+              <h4>{t('dashboard.noOrdersInVerification', { defaultValue: 'No Orders in Verification' })}</h4>
+              <p>{t('dashboard.verificationAudit', { defaultValue: 'Pending verification steps will appear here for audit review.' })}</p>
             </div>
           ) : (
-            <div className="dash-scroll-list">
-              {filteredInProgressWOs.map((wo: any) => {
-                const activeStep = wo.processes.find((p: any) => p.status === 'IN_PROGRESS' || p.status === 'PAUSED')
-                  || wo.processes.find((p: any) => p.status === 'NOT_STARTED')
-                  || wo.processes[wo.processes.length - 1];
-
-                const activeStepTech = activeStep?.technician
-                  ? `${activeStep.technician.firstName} ${activeStep.technician.lastName}`
-                  : t('dashboard.unassigned');
-
-                return (
-                  <div key={wo.id} className="dash-wo-item">
-                    <div className="dash-wo-item__top">
-                      <div className="dash-wo-item__ident">
-                        <span className="dash-wo-item__folio">{wo.folioNumber}</span>
-                        <span className="dash-wo-item__patient" title={wo.patient}>
-                          {wo.patient}
-                        </span>
-                      </div>
-                      <div className="dash-wo-item__actions">
-                        <button
-                          type="button"
-                          className="dash-icon-pill"
-                          onClick={() => {
-                            setSelectedWOId(wo.id);
-                            setShowViewModal(true);
-                          }}
-                          title={t('dashboard.viewWorkOrder')}
-                        >
-                          <Eye size={14} />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="dash-wo-item__meta">
-                      <span>
-                        {t('dashboard.doctor')}: <strong>{wo.doctor?.name || '—'}</strong>
-                      </span>
-                    </div>
-
-                    {activeStep && (
-                      <div className="dash-wo-item__step-strip">
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flex: 1, minWidth: 0 }}>
-                          <span className="dash-wo-item__step-name">
-                            {t('dashboard.activeStep')}: <strong>{activeStep.processName}</strong>
-                          </span>
-                          <span className="dash-wo-item__tech-chip">{activeStepTech}</span>
-                        </div>
-
-                        {!activeStep.isVerification && (activeStep.technicianId === user?.id || user?.role === 'SUPER_ADMIN') && (
-                          <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-                            {activeStep.status === 'NOT_STARTED' && (() => {
-                              const precedingComplete = (wo.processes || [])
-                                .filter((p: any) => p.sequence < activeStep.sequence)
-                                .every((p: any) => p.status === 'COMPLETED');
-                              return precedingComplete ? (
-                                <button
-                                  type="button"
-                                  className="dash-btn-primary"
-                                  style={{ height: '26px', padding: '0 8px' }}
-                                  onClick={() => handleProductionAction(wo.id, activeStep.id, 'start')}
-                                >
-                                  <Play size={10} />
-                                  <span>{t('workOrder.startProcess', { defaultValue: 'Start' })}</span>
-                                </button>
-                              ) : null;
-                            })()}
-                            {activeStep.status === 'IN_PROGRESS' && (
-                              <>
-                                <button
-                                  type="button"
-                                  className="dash-btn-warning"
-                                  style={{ height: '26px', padding: '0 8px' }}
-                                  onClick={() => handleProductionAction(wo.id, activeStep.id, 'pause')}
-                                >
-                                  <Pause size={10} />
-                                  <span>{t('workOrder.pauseProcess', { defaultValue: 'Pause' })}</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  className="dash-btn-success"
-                                  style={{ height: '26px', padding: '0 8px' }}
-                                  onClick={() => handleProductionAction(wo.id, activeStep.id, 'end')}
-                                >
-                                  <CheckCircle2 size={10} />
-                                  <span>{t('workOrder.endProcess', { defaultValue: 'Complete' })}</span>
-                                </button>
-                              </>
-                            )}
-                            {activeStep.status === 'PAUSED' && (
-                              <>
-                                <button
-                                  type="button"
-                                  className="dash-btn-success"
-                                  style={{ height: '26px', padding: '0 8px' }}
-                                  onClick={() => handleProductionAction(wo.id, activeStep.id, 'resume')}
-                                >
-                                  <Play size={10} />
-                                  <span>{t('workOrder.resumeProcess', { defaultValue: 'Resume' })}</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  className="dash-btn-primary"
-                                  style={{ height: '26px', padding: '0 8px' }}
-                                  onClick={() => handleProductionAction(wo.id, activeStep.id, 'end')}
-                                >
-                                  <CheckCircle2 size={10} />
-                                  <span>{t('workOrder.endProcess', { defaultValue: 'Complete' })}</span>
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+            <div className="dash-task-grid">
+              {displayedAlerts.map((alert) => (
+                <VerificationTaskCard
+                  key={alert.id}
+                  alert={alert}
+                  currentUserId={user?.id}
+                  currentUserRole={user?.role}
+                  onViewWO={(woId) => {
+                    setSelectedWOId(woId);
+                    setShowViewModal(true);
+                  }}
+                  onOpenWhatsApp={setWhatsAppModalData}
+                  onStartVerification={handleStartVerification}
+                  onTriggerOutcome={triggerOutcomeSelection}
+                />
+              ))}
             </div>
-          )}
-        </section>
-
-        {/* Work Orders in Verification */}
-        <section className="dash-panel">
-          <div className="dash-panel__header">
-            <div className="dash-panel__title-wrap">
-              <div className="dash-panel__icon dash-panel__icon--violet">
-                <ShieldCheck size={17} />
-              </div>
-              <h2 className="dash-panel__title">
-                <span>{t('dashboard.workOrdersInVerification')}</span>
-                <span className="dash-panel__count dash-panel__count--violet">
-                  {verificationSearch.trim() ? `${filteredVerificationWOs.length}/${verificationWOs.length}` : verificationWOs.length}
-                </span>
-              </h2>
-            </div>
-
-            <div className="dash-search-box" style={{ minWidth: '170px', maxWidth: '220px' }}>
-              <Search size={14} className="dash-search-box__icon" />
-              <input
-                type="text"
-                className="dash-search-box__input"
-                placeholder={t('dashboard.searchWorkOrders', { defaultValue: 'Search work orders...' })}
-                value={verificationSearch}
-                onChange={(e) => setVerificationSearch(e.target.value)}
-              />
-              {verificationSearch && (
-                <button
-                  type="button"
-                  className="dash-search-box__clear"
-                  onClick={() => setVerificationSearch('')}
-                  title={t('dashboard.clearSearch', { defaultValue: 'Clear search' })}
-                >
-                  <X size={13} />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {verificationWOs.length === 0 ? (
-            <div className="dash-empty-box">
-              <ShieldCheck size={30} style={{ color: '#8B5CF6', opacity: 0.6 }} />
-              <h4>{t('dashboard.noOrdersInVerification')}</h4>
-              <p>{t('dashboard.verificationAudit')}</p>
-            </div>
-          ) : filteredVerificationWOs.length === 0 ? (
-            <div className="dash-empty-box">
-              <Search size={26} style={{ color: 'var(--text-muted)', opacity: 0.6 }} />
-              <h4>{t('dashboard.noMatchingWorkOrders', { defaultValue: 'No matching work orders found' })}</h4>
-              <p>{t('dashboard.adjustSearchCriteria', { defaultValue: 'Try adjusting your search terms.' })}</p>
-              <button
-                type="button"
-                className="dash-btn-ghost"
-                onClick={() => setVerificationSearch('')}
-              >
-                {t('dashboard.clearSearch', { defaultValue: 'Clear search' })}
-              </button>
-            </div>
-          ) : (
-            <div className="dash-scroll-list">
-              {filteredVerificationWOs.map((wo: any) => {
-                const activeVerification = wo.processes.find(
-                  (p: any) => p.isVerification && (p.status === 'NOT_STARTED' || p.status === 'IN_PROGRESS' || p.status === 'PAUSED')
-                );
-                const isNotStarted = activeVerification?.status === 'NOT_STARTED';
-                const evaluator = activeVerification?.technicianId && activeVerification.technician
-                  ? `${activeVerification.technician.firstName} ${activeVerification.technician.lastName}`
-                  : (wo.doctor?.name
-                      ? (wo.doctor.clinicName
-                          ? `${wo.doctor.name} (${wo.doctor.clinicName})`
-                          : wo.doctor.name)
-                      : t('dashboard.unassigned'));
-
-                const isExternal = activeVerification ? !activeVerification.technicianId : false;
-                const isAssigned = activeVerification
-                  ? (isExternal
-                      ? (user?.role === 'ADMIN' || user?.role === 'OWNER' || user?.role === 'SUPER_ADMIN')
-                      : (activeVerification.technicianId === user?.id || user?.role === 'SUPER_ADMIN'))
-                  : false;
-
-                return (
-                  <div key={wo.id} className="dash-wo-item">
-                    <div className="dash-wo-item__top">
-                      <div className="dash-wo-item__ident">
-                        <span className="dash-wo-item__folio">{wo.folioNumber}</span>
-                        <span className="dash-wo-item__patient" title={wo.patient}>
-                          {wo.patient}
-                        </span>
-                      </div>
-                      <div className="dash-wo-item__actions">
-                        {wo.status === 'EXTERNAL_VERIFICATION' && Boolean(wo.doctor?.phone || wo.doctor?.user?.phone) && (
-                          <button
-                            type="button"
-                            className="dash-btn-wa"
-                            style={{ height: '28px', padding: '0 7px' }}
-                            onClick={() => {
-                              setWhatsAppModalData({
-                                recipientName: wo.doctor?.name || 'Doctor',
-                                recipientPhone: wo.doctor?.phone || wo.doctor?.user?.phone || '',
-                                workOrderData: {
-                                  workOrderId: wo.id,
-                                  folioNumber: wo.folioNumber,
-                                  boxNumber: wo.boxNumber,
-                                },
-                              });
-                            }}
-                            title={t('dashboard.sendWhatsApp', { defaultValue: 'Send WhatsApp' })}
-                          >
-                            <WhatsAppIcon size={14} />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="dash-icon-pill"
-                          onClick={() => {
-                            setSelectedWOId(wo.id);
-                            setShowViewModal(true);
-                          }}
-                          title={t('dashboard.viewWorkOrder')}
-                        >
-                          <Eye size={14} />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="dash-wo-item__meta">
-                      <span>
-                        {t('dashboard.doctor')}: <strong>{wo.doctor?.name || '—'}</strong>
-                      </span>
-                      <span>
-                        {t('dashboard.evaluator')}: <strong>{evaluator}</strong>
-                      </span>
-                    </div>
-
-                    {activeVerification && isAssigned && (
-                      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                        {isNotStarted ? (
-                          <button
-                            type="button"
-                            className="dash-btn-violet"
-                            style={{ height: '28px' }}
-                            onClick={() => handleStartVerification(wo.id, activeVerification.id)}
-                          >
-                            <Play size={11} />
-                            <span>{t('dashboard.startVerification')}</span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className="dash-btn-success"
-                            style={{ height: '28px' }}
-                            onClick={() => triggerOutcomeSelection({
-                              id: activeVerification.id,
-                              workOrderId: wo.id,
-                              folioNumber: wo.folioNumber,
-                              patient: wo.patient,
-                              type: activeVerification.technicianId ? 'INTERNAL' : 'EXTERNAL',
-                              externalDoctorStatus: activeVerification.externalDoctorStatus,
-                              externalDoctorNotes: activeVerification.externalDoctorNotes,
-                            })}
-                          >
-                            <Check size={11} />
-                            <span>{t('dashboard.endVerification')}</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      </div>
+          )
+        )}
+      </section>
 
       {/* Technician Activity and Repetition Work Orders */}
       <div className="dash-two-col">
@@ -1556,165 +680,13 @@ function AdminDashboardPage() {
         </div>
       </section>
 
-      {/* Custom End Verification Outcome Selection Modal */}
-      {showOutcomeModal && selectedAlert && (
-        <div className="modal-overlay" style={{ zIndex: 1100 }} onClick={() => !outcomeSaving && setShowOutcomeModal(false)}>
-          <div className="modal" style={{ maxWidth: '400px', width: '90%' }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal__header" style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border)' }}>
-              <div>
-                <h2 className="modal__title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <ShieldCheck size={20} style={{ color: '#8B5CF6' }} />
-                  <span>{t('dashboard.verifyWorkOrder')}</span>
-                </h2>
-                <p className="modal__subtitle">{t('dashboard.selectOutcome')}</p>
-              </div>
-              <button
-                className="modal__close"
-                onClick={() => !outcomeSaving && setShowOutcomeModal(false)}
-                aria-label={t('common.close')}
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <div className="modal__body" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <div style={{
-                padding: '0.75rem 1rem',
-                borderRadius: '8px',
-                backgroundColor: 'var(--bg-card, #F3F4F6)',
-                border: '1px solid var(--border)',
-                fontSize: '0.8rem',
-                color: 'var(--text-secondary)',
-                marginBottom: '0.5rem'
-              }}>
-                {t('dashboard.order')}: <strong>{selectedAlert.folioNumber} ({selectedAlert.patient})</strong><br />
-                {t('dashboard.verificationStage')}: <strong>{selectedAlert.type === 'INTERNAL' ? t('workOrders.internalVerification', { defaultValue: 'Verification (Internal)' }) : t('workOrders.externalVerification', { defaultValue: 'Verification (External)' })}</strong>
-              </div>
-
-              {selectedAlert.type === 'EXTERNAL' && (
-                <div style={{
-                  padding: '0.85rem 1rem',
-                  borderRadius: '10px',
-                  backgroundColor: selectedAlert.externalDoctorStatus === 'SUCCESS' ? 'rgba(16, 185, 129, 0.08)' : 'rgba(239, 68, 68, 0.08)',
-                  border: `1px solid ${selectedAlert.externalDoctorStatus === 'SUCCESS' ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
-                  fontSize: '0.825rem',
-                  marginBottom: '0.5rem'
-                }}>
-                  <div style={{
-                    fontWeight: 700,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    color: selectedAlert.externalDoctorStatus === 'SUCCESS' ? '#10B981' : '#EF4444',
-                    marginBottom: selectedAlert.externalDoctorNotes ? '6px' : '0'
-                  }}>
-                    <UserCheck size={16} />
-                    <span>{t('dashboard.doctorSubmittedFeedback')}: <strong>{selectedAlert.externalDoctorStatus ? t(`enums.externalDoctorStatus.${selectedAlert.externalDoctorStatus}`, { defaultValue: selectedAlert.externalDoctorStatus }) : t('dashboard.awaitingDoctorResponse')}</strong></span>
-                  </div>
-                  {selectedAlert.externalDoctorNotes && (
-                    <div style={{
-                      fontSize: '0.8rem',
-                      color: 'var(--text-primary)',
-                      padding: '6px 10px',
-                      borderRadius: '6px',
-                      backgroundColor: 'var(--bg-surface, #FFFFFF)',
-                      border: '1px solid var(--border)',
-                      marginTop: '4px'
-                    }}>
-                      <strong>{t('dashboard.doctorNotes')}:</strong> "{selectedAlert.externalDoctorNotes}"
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.875rem', fontWeight: 600 }}>
-                {selectedAlert.type === 'EXTERNAL' ? t('dashboard.adminDecisionNotice') : t('dashboard.selectTheOutcome')}
-              </p>
-              
-              <button
-                type="button"
-                className="btn"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                  backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                  color: '#10B981',
-                  border: '1px solid rgba(16, 185, 129, 0.25)',
-                  padding: '0.75rem',
-                  fontWeight: 600,
-                  fontSize: '0.875rem',
-                  width: '100%',
-                  borderRadius: '8px',
-                  cursor: outcomeSaving ? 'not-allowed' : 'pointer'
-                }}
-                disabled={outcomeSaving}
-                onClick={() => selectedAlert && handleEndVerification(selectedAlert.workOrderId, selectedAlert.id, 'SUCCESS')}
-              >
-                <CheckCircle2 size={18} /> {t('dashboard.approveSuccess')}
-              </button>
-
-              <button
-                type="button"
-                className="btn"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                  backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                  color: '#EF4444',
-                  border: '1px solid rgba(239, 68, 68, 0.25)',
-                  padding: '0.75rem',
-                  fontWeight: 600,
-                  fontSize: '0.875rem',
-                  width: '100%',
-                  borderRadius: '8px',
-                  cursor: outcomeSaving ? 'not-allowed' : 'pointer'
-                }}
-                disabled={outcomeSaving}
-                onClick={() => selectedAlert && handleEndVerification(selectedAlert.workOrderId, selectedAlert.id, 'REWORK')}
-              >
-                <AlertCircle size={18} /> {t('dashboard.flagRework')}
-              </button>
-
-              <button
-                type="button"
-                className="btn"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                  backgroundColor: 'rgba(217, 70, 239, 0.12)',
-                  color: '#D946EF',
-                  border: '1px solid rgba(217, 70, 239, 0.25)',
-                  padding: '0.75rem',
-                  fontWeight: 600,
-                  fontSize: '0.875rem',
-                  width: '100%',
-                  borderRadius: '8px',
-                  cursor: outcomeSaving ? 'not-allowed' : 'pointer'
-                }}
-                disabled={outcomeSaving}
-                onClick={() => selectedAlert && handleEndVerification(selectedAlert.workOrderId, selectedAlert.id, 'REPETITION')}
-              >
-                <History size={18} /> {t('dashboard.flagRepetition')}
-              </button>
-            </div>
-            <div className="modal__footer" style={{ padding: '1rem 1.5rem', display: 'flex', justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                className="btn btn--ghost btn--sm"
-                onClick={() => setShowOutcomeModal(false)}
-                disabled={outcomeSaving}
-              >
-                {t('common.cancel')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <VerificationOutcomeModal
+        alert={selectedAlert}
+        isOpen={showOutcomeModal}
+        saving={outcomeSaving}
+        onClose={closeOutcomeModal}
+        onSelectOutcome={handleEndVerification}
+      />
 
       <ViewWorkOrderModal
         isOpen={showViewModal}

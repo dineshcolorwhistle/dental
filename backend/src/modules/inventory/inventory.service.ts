@@ -75,9 +75,13 @@ export class InventoryService implements OnModuleInit {
         SET "status" = 'IN_STOCK'
         WHERE "status" != 'DISCONTINUED' AND "current_quantity" > "min_quantity";
       `);
-      this.logger.log('Inventory item statuses successfully synchronized with quantities.');
+      this.logger.log(
+        'Inventory item statuses successfully synchronized with quantities.',
+      );
     } catch (err: any) {
-      this.logger.warn(`Initial inventory status sync notice: ${err?.message || err}`);
+      this.logger.warn(
+        `Initial inventory status sync notice: ${err?.message || err}`,
+      );
     }
   }
 
@@ -294,23 +298,91 @@ export class InventoryService implements OnModuleInit {
           quantityAfter: item.currentQuantity,
           quantityChange: item.currentQuantity,
           changes: [
-            { field: 'name', label: 'Item Name', oldValue: null, newValue: item.name },
+            {
+              field: 'name',
+              label: 'Item Name',
+              oldValue: null,
+              newValue: item.name,
+            },
             { field: 'sku', label: 'SKU', oldValue: null, newValue: item.sku },
-            { field: 'categoryId', label: 'Category', oldValue: null, newValue: category.name },
-            { field: 'currentQuantity', label: 'Initial Quantity', oldValue: null, newValue: item.currentQuantity },
-            { field: 'minQuantity', label: 'Minimum Quantity', oldValue: null, newValue: item.minQuantity },
-            { field: 'unitPrice', label: 'Unit Price', oldValue: null, newValue: item.unitPrice },
-            { field: 'status', label: 'Status', oldValue: null, newValue: item.status },
-            ...(item.brand ? [{ field: 'brand', label: 'Brand', oldValue: null, newValue: item.brand }] : []),
-            ...(item.supplier ? [{ field: 'supplier', label: 'Supplier', oldValue: null, newValue: item.supplier }] : []),
-            ...(item.expiryDate ? [{ field: 'expiryDate', label: 'Expiry Date', oldValue: null, newValue: item.expiryDate.toISOString().slice(0, 10) }] : []),
-            ...(item.description ? [{ field: 'description', label: 'Description', oldValue: null, newValue: item.description }] : []),
+            {
+              field: 'categoryId',
+              label: 'Category',
+              oldValue: null,
+              newValue: category.name,
+            },
+            {
+              field: 'currentQuantity',
+              label: 'Initial Quantity',
+              oldValue: null,
+              newValue: item.currentQuantity,
+            },
+            {
+              field: 'minQuantity',
+              label: 'Minimum Quantity',
+              oldValue: null,
+              newValue: item.minQuantity,
+            },
+            {
+              field: 'unitPrice',
+              label: 'Unit Price',
+              oldValue: null,
+              newValue: item.unitPrice,
+            },
+            {
+              field: 'status',
+              label: 'Status',
+              oldValue: null,
+              newValue: item.status,
+            },
+            ...(item.brand
+              ? [
+                  {
+                    field: 'brand',
+                    label: 'Brand',
+                    oldValue: null,
+                    newValue: item.brand,
+                  },
+                ]
+              : []),
+            ...(item.supplier
+              ? [
+                  {
+                    field: 'supplier',
+                    label: 'Supplier',
+                    oldValue: null,
+                    newValue: item.supplier,
+                  },
+                ]
+              : []),
+            ...(item.expiryDate
+              ? [
+                  {
+                    field: 'expiryDate',
+                    label: 'Expiry Date',
+                    oldValue: null,
+                    newValue: item.expiryDate.toISOString().slice(0, 10),
+                  },
+                ]
+              : []),
+            ...(item.description
+              ? [
+                  {
+                    field: 'description',
+                    label: 'Description',
+                    oldValue: null,
+                    newValue: item.description,
+                  },
+                ]
+              : []),
           ],
           notes: 'Product created',
         },
       });
     } catch (auditErr: any) {
-      this.logger.warn(`Failed to create inventory audit log: ${auditErr?.message}`);
+      this.logger.warn(
+        `Failed to create inventory audit log: ${auditErr?.message}`,
+      );
     }
 
     return item;
@@ -488,13 +560,28 @@ export class InventoryService implements OnModuleInit {
     }
 
     // Track field differences for audit log
-    const changes: Array<{ field: string; label: string; oldValue: any; newValue: any }> = [];
+    const changes: Array<{
+      field: string;
+      label: string;
+      oldValue: any;
+      newValue: any;
+    }> = [];
 
     if (name && name !== item.name) {
-      changes.push({ field: 'name', label: 'Item Name', oldValue: item.name, newValue: name });
+      changes.push({
+        field: 'name',
+        label: 'Item Name',
+        oldValue: item.name,
+        newValue: name,
+      });
     }
     if (sku && sku !== item.sku) {
-      changes.push({ field: 'sku', label: 'SKU', oldValue: item.sku, newValue: sku });
+      changes.push({
+        field: 'sku',
+        label: 'SKU',
+        oldValue: item.sku,
+        newValue: sku,
+      });
     }
     if (categoryId && categoryId !== item.categoryId) {
       changes.push({
@@ -504,7 +591,11 @@ export class InventoryService implements OnModuleInit {
         newValue: newCategoryName || categoryId,
       });
     }
-    if (userRole !== 'ADMIN' && branchId !== undefined && finalBranchId !== item.branchId) {
+    if (
+      userRole !== 'ADMIN' &&
+      branchId !== undefined &&
+      finalBranchId !== item.branchId
+    ) {
       changes.push({
         field: 'branchId',
         label: 'Branch',
@@ -512,7 +603,10 @@ export class InventoryService implements OnModuleInit {
         newValue: newBranchName || (finalBranchId ? 'Branch' : 'All Branches'),
       });
     }
-    if (currentQuantity !== undefined && currentQuantity !== item.currentQuantity) {
+    if (
+      currentQuantity !== undefined &&
+      currentQuantity !== item.currentQuantity
+    ) {
       changes.push({
         field: 'currentQuantity',
         label: 'Current Quantity',
@@ -553,8 +647,12 @@ export class InventoryService implements OnModuleInit {
       });
     }
     if (expiryDate !== undefined) {
-      const oldExp = item.expiryDate ? new Date(item.expiryDate).toISOString().slice(0, 10) : '-';
-      const newExp = expiryDate ? new Date(expiryDate).toISOString().slice(0, 10) : '-';
+      const oldExp = item.expiryDate
+        ? new Date(item.expiryDate).toISOString().slice(0, 10)
+        : '-';
+      const newExp = expiryDate
+        ? new Date(expiryDate).toISOString().slice(0, 10)
+        : '-';
       if (oldExp !== newExp) {
         changes.push({
           field: 'expiryDate',
@@ -564,7 +662,10 @@ export class InventoryService implements OnModuleInit {
         });
       }
     }
-    if (description !== undefined && (description || '') !== (item.description || '')) {
+    if (
+      description !== undefined &&
+      (description || '') !== (item.description || '')
+    ) {
       changes.push({
         field: 'description',
         label: 'Description',
@@ -611,8 +712,11 @@ export class InventoryService implements OnModuleInit {
     if (changes.length > 0) {
       try {
         const auditUser = extractAuditUser(currentUser);
-        const qtyChanged = currentQuantity !== undefined && currentQuantity !== item.currentQuantity;
-        const action = qtyChanged && changes.length === 1 ? 'STOCK_UPDATED' : 'ITEM_UPDATED';
+        const qtyChanged =
+          currentQuantity !== undefined &&
+          currentQuantity !== item.currentQuantity;
+        const action =
+          qtyChanged && changes.length === 1 ? 'STOCK_UPDATED' : 'ITEM_UPDATED';
 
         await this.prisma.inventoryAuditLog.create({
           data: {
@@ -634,7 +738,9 @@ export class InventoryService implements OnModuleInit {
           },
         });
       } catch (auditErr: any) {
-        this.logger.warn(`Failed to create inventory audit log: ${auditErr?.message}`);
+        this.logger.warn(
+          `Failed to create inventory audit log: ${auditErr?.message}`,
+        );
       }
     }
 
@@ -717,7 +823,9 @@ export class InventoryService implements OnModuleInit {
         },
       });
     } catch (auditErr: any) {
-      this.logger.warn(`Failed to create inventory audit log: ${auditErr?.message}`);
+      this.logger.warn(
+        `Failed to create inventory audit log: ${auditErr?.message}`,
+      );
     }
 
     return updated;
@@ -750,7 +858,9 @@ export class InventoryService implements OnModuleInit {
         },
       });
     } catch (auditErr: any) {
-      this.logger.warn(`Failed to create inventory audit log: ${auditErr?.message}`);
+      this.logger.warn(
+        `Failed to create inventory audit log: ${auditErr?.message}`,
+      );
     }
 
     return this.prisma.inventoryItem.delete({
@@ -761,7 +871,15 @@ export class InventoryService implements OnModuleInit {
   // ─── Inventory Audit Logs ─────────────────────────────────
 
   async getAuditLogs(tenantId: string, query: QueryInventoryAuditLogDto) {
-    const { itemId, action, startDate, endDate, search, page = 0, limit = 20 } = query;
+    const {
+      itemId,
+      action,
+      startDate,
+      endDate,
+      search,
+      page = 0,
+      limit = 20,
+    } = query;
     const skip = Math.max(0, page) * limit;
 
     const where: any = {
@@ -771,8 +889,14 @@ export class InventoryService implements OnModuleInit {
       ...(startDate &&
         endDate && {
           createdAt: {
-            gte: new Date(startDate.length === 10 ? `${startDate}T00:00:00.000Z` : startDate),
-            lte: new Date(endDate.length === 10 ? `${endDate}T23:59:59.999Z` : endDate),
+            gte: new Date(
+              startDate.length === 10
+                ? `${startDate}T00:00:00.000Z`
+                : startDate,
+            ),
+            lte: new Date(
+              endDate.length === 10 ? `${endDate}T23:59:59.999Z` : endDate,
+            ),
           },
         }),
       ...(search && {

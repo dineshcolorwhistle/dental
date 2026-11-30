@@ -97,6 +97,7 @@
   },
   "navigation": {
     "dashboard": "Dashboard",
+    "tasks": "Tasks",
     "workOrders": "Work Orders",
     "myWorkOrders": "My Work Orders",
     "requestedWorkOrders": "Requested Orders",
@@ -484,7 +485,25 @@
     "approve": "Approve",
     "rework": "Rework",
     "repetition": "Repetition",
-    "processActivityHistory": "Process Activity History"
+    "processActivityHistory": "Process Activity History",
+    "viewAllTasks": "View All Tasks",
+    "viewAllTasksHint": "View all branch tasks and in-progress orders on the dedicated tasks page.",
+    "productionTasks": "Production Tasks",
+    "verificationTasks": "Verification Tasks"
+  },
+  "tasks": {
+    "pageTitle": "Tasks & Workflow Queue",
+    "pageSubtitle": "Manage all production tasks, in-progress work orders, and verification queues",
+    "failedLoad": "Failed to load tasks.",
+    "inProgressTasks": "In-Progress Tasks",
+    "searchPlaceholder": "Search folio, patient, doctor, or step...",
+    "allStatuses": "All Statuses",
+    "verificationTypeFilter": "Verification Type",
+    "allVerificationTypes": "All Verification Types",
+    "productionSubtitle": "Ready and active production steps assigned to you",
+    "inProgressSubtitle": "Active work orders and current technician steps across the branch",
+    "verificationSubtitle": "Internal quality checks and external doctor verification queues",
+    "stepProgress": "{{completed}}/{{total}} steps"
   },
   "ownerDashboard": {
     "capacityConsole": "Dental Laboratory Capacity Console",

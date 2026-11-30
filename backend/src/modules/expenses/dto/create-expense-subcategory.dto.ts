@@ -28,4 +28,3 @@ export class CreateExpenseSubcategoryDto {
   @MaxLength(300)
   description?: string;
 }
-

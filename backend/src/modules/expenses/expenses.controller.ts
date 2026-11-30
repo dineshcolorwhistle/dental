@@ -83,7 +83,9 @@ export class ExpensesController {
 
   @Post('categories/:categoryId/subcategories')
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Create a new expense subcategory under a category' })
+  @ApiOperation({
+    summary: 'Create a new expense subcategory under a category',
+  })
   async createSubcategory(
     @CurrentUser('tenantId') tenantId: string,
     @Param('categoryId') categoryId: string,
@@ -200,7 +202,10 @@ export class ExpensesController {
   }
 
   @Get('summary')
-  @ApiOperation({ summary: 'Get summary and breakdown of expenses by category and subcategory' })
+  @ApiOperation({
+    summary:
+      'Get summary and breakdown of expenses by category and subcategory',
+  })
   async getSummary(
     @CurrentUser('tenantId') tenantId: string,
     @CurrentUser('branchId') branchIdContext: string | null,

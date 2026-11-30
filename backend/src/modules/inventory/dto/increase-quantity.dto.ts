@@ -10,4 +10,3 @@ export class IncreaseQuantityDto {
   @Min(1)
   quantityToAdd: number;
 }
-

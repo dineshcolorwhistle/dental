@@ -308,8 +308,7 @@ export class ConnectedClinicsController {
     if (dto.name !== undefined) dataToUpdate.name = dto.name.trim();
     if (dto.address !== undefined)
       dataToUpdate.address = dto.address.trim() || null;
-    if (dto.phone !== undefined)
-      dataToUpdate.phone = dto.phone.trim() || null;
+    if (dto.phone !== undefined) dataToUpdate.phone = dto.phone.trim() || null;
 
     if (dto.url !== undefined) {
       const trimmedUrl = dto.url.trim().replace(/\/+$/, '');

@@ -38,4 +38,3 @@ export class UpdateClinicDto {
   @MaxLength(500)
   phone?: string;
 }
-

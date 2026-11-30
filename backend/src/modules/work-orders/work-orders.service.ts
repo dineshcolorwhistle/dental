@@ -409,7 +409,13 @@ export class WorkOrdersService implements OnModuleInit {
       orderBy: { sequence: 'asc' as const },
       include: {
         technician: {
-          select: { id: true, firstName: true, lastName: true, email: true, role: true },
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            role: true,
+          },
         },
         activityLogs: {
           orderBy: { timestamp: 'asc' as const },
@@ -1811,6 +1817,295 @@ export class WorkOrdersService implements OnModuleInit {
   }
 
   /**
+   * Fetch all ready verification process tasks (Internal & External) ordered by most recent.
+   */
+  private async getReadyVerificationTasks(
+    tenantId: string,
+    branchIdContext: string | null,
+  ) {
+    const alerts = await this.prisma.workOrderProcess.findMany({
+      where: {
+        isVerification: true,
+        status: {
+          in: [
+            ProcessStatus.NOT_STARTED,
+            ProcessStatus.IN_PROGRESS,
+            ProcessStatus.PAUSED,
+          ],
+        },
+        workOrder: {
+          tenantId,
+          ...(branchIdContext && { branchId: branchIdContext }),
+        },
+      },
+      include: {
+        workOrder: {
+          select: {
+            id: true,
+            folioNumber: true,
+            boxNumber: true,
+            patient: true,
+            status: true,
+            deliveryDate: true,
+            repetitionCount: true,
+            createdAt: true,
+            updatedAt: true,
+            doctor: {
+              select: {
+                id: true,
+                name: true,
+                clinicName: true,
+                phone: true,
+                user: { select: { phone: true } },
+              },
+            },
+            prosthesisType: {
+              select: { id: true, name: true },
+            },
+            branch: {
+              select: { id: true, name: true, defaultAdminId: true },
+            },
+            processes: {
+              orderBy: { sequence: 'asc' },
+              select: { sequence: true, status: true },
+            },
+          },
+        },
+        technician: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+      orderBy: [
+        { workOrder: { updatedAt: 'desc' } },
+        { createdAt: 'desc' },
+        { sequence: 'asc' },
+      ],
+    });
+
+    const readyAlerts = alerts.filter((a) => {
+      if (!a.workOrder) return false;
+      if (
+        a.status === ProcessStatus.IN_PROGRESS ||
+        a.status === ProcessStatus.PAUSED
+      ) {
+        return true;
+      }
+      const sortedProcs = (a.workOrder.processes || []) as any[];
+      const preceding = sortedProcs.filter((p: any) => p.sequence < a.sequence);
+      return preceding.every((p: any) => p.status === ProcessStatus.COMPLETED);
+    });
+
+    return readyAlerts.map((a) => ({
+      id: a.id,
+      workOrderId: a.workOrderId,
+      folioNumber: a.workOrder?.folioNumber || '',
+      boxNumber: a.workOrder?.boxNumber || null,
+      patient: a.workOrder?.patient || '',
+      doctorName: a.workOrder?.doctor?.name || '',
+      doctorClinicName: a.workOrder?.doctor?.clinicName || null,
+      doctorPhone:
+        a.workOrder?.doctor?.phone || a.workOrder?.doctor?.user?.phone || null,
+      prosthesisName: a.workOrder?.prosthesisType?.name || null,
+      deliveryDate: a.workOrder?.deliveryDate || null,
+      processName: a.processName,
+      sequence: a.sequence,
+      isVerification: true,
+      type: a.technicianId ? ('INTERNAL' as const) : ('EXTERNAL' as const),
+      status: a.status,
+      startedAt: a.startedAt,
+      createdAt: a.createdAt,
+      updatedAt: a.workOrder?.updatedAt || a.createdAt,
+      technicianId: a.technicianId || null,
+      assignedTo:
+        a.technicianId && a.technician
+          ? `${a.technician.firstName || ''} ${a.technician.lastName || ''}`.trim()
+          : a.workOrder?.doctor
+            ? a.workOrder.doctor.name
+            : 'Doctor',
+      defaultAdminId: a.workOrder?.branch?.defaultAdminId || null,
+      externalDoctorStatus: (a as any).externalDoctorStatus || null,
+      externalDoctorNotes: (a as any).externalDoctorNotes || null,
+      externalDoctorSubmittedAt: (a as any).externalDoctorSubmittedAt || null,
+    }));
+  }
+
+  /**
+   * Fetch all ready production process steps assigned to the current user ordered by most recent.
+   */
+  private async getReadyProductionTasks(
+    tenantId: string,
+    branchIdContext: string | null,
+    userId?: string,
+  ) {
+    if (!userId) return [];
+
+    const myProcesses = await this.prisma.workOrderProcess.findMany({
+      where: {
+        technicianId: userId,
+        isVerification: false,
+        status: {
+          in: [
+            ProcessStatus.NOT_STARTED,
+            ProcessStatus.IN_PROGRESS,
+            ProcessStatus.PAUSED,
+          ],
+        },
+        workOrder: {
+          tenantId,
+          ...(branchIdContext && { branchId: branchIdContext }),
+        },
+      },
+      include: {
+        workOrder: {
+          select: {
+            id: true,
+            folioNumber: true,
+            boxNumber: true,
+            patient: true,
+            status: true,
+            deliveryDate: true,
+            repetitionCount: true,
+            createdAt: true,
+            updatedAt: true,
+            doctor: {
+              select: {
+                id: true,
+                name: true,
+                clinicName: true,
+                phone: true,
+                user: { select: { phone: true } },
+              },
+            },
+            prosthesisType: {
+              select: { id: true, name: true },
+            },
+            processes: {
+              orderBy: { sequence: 'asc' },
+              select: {
+                id: true,
+                sequence: true,
+                status: true,
+                processName: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: [
+        { workOrder: { updatedAt: 'desc' } },
+        { createdAt: 'desc' },
+        { sequence: 'asc' },
+      ],
+    });
+
+    return myProcesses
+      .filter((proc) => {
+        if (!proc.workOrder) return false;
+        if (
+          proc.status === ProcessStatus.IN_PROGRESS ||
+          proc.status === ProcessStatus.PAUSED
+        ) {
+          return true;
+        }
+        const procs = (proc.workOrder.processes || []) as any[];
+        const preceding = procs.filter((p: any) => p.sequence < proc.sequence);
+        return preceding.every(
+          (p: any) => p.status === ProcessStatus.COMPLETED,
+        );
+      })
+      .map((proc) => ({
+        id: proc.id,
+        workOrderId: proc.workOrderId,
+        folioNumber: proc.workOrder.folioNumber,
+        boxNumber: proc.workOrder.boxNumber,
+        patient: proc.workOrder.patient,
+        doctorName: proc.workOrder.doctor?.name || '',
+        doctorClinicName: proc.workOrder.doctor?.clinicName || null,
+        doctorPhone:
+          proc.workOrder.doctor?.phone ||
+          proc.workOrder.doctor?.user?.phone ||
+          null,
+        prosthesisName: proc.workOrder.prosthesisType?.name || null,
+        deliveryDate: proc.workOrder.deliveryDate || null,
+        processName: proc.processName,
+        sequence: proc.sequence,
+        status: proc.status,
+        startedAt: proc.startedAt,
+        lastPausedAt: proc.lastPausedAt,
+        totalPauseDuration: proc.totalPauseDuration,
+        pauseCount: proc.pauseCount,
+        isVerification: false,
+        isRework: proc.reworkActive,
+        isRepetition: (proc.workOrder.repetitionCount || 0) > 0,
+        createdAt: proc.createdAt,
+        updatedAt: proc.workOrder.updatedAt,
+      }));
+  }
+
+  /**
+   * Fetch all active in-progress work orders in the branch ordered by most recent update.
+   */
+  private async getInProgressWorkOrderTasks(
+    tenantId: string,
+    branchIdContext: string | null,
+  ) {
+    return this.prisma.workOrder.findMany({
+      where: {
+        tenantId,
+        status: WorkOrderStatus.IN_PROGRESS,
+        ...(branchIdContext && { branchId: branchIdContext }),
+      },
+      include: {
+        doctor: {
+          select: {
+            id: true,
+            name: true,
+            clinicName: true,
+            phone: true,
+            user: { select: { phone: true } },
+          },
+        },
+        prosthesisType: { select: { id: true, name: true } },
+        processes: {
+          orderBy: { sequence: 'asc' },
+          include: {
+            technician: {
+              select: { id: true, firstName: true, lastName: true, role: true },
+            },
+          },
+        },
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+  }
+
+  /**
+   * Fetch all categorized tasks for the dedicated Lab Admin Tasks page.
+   */
+  async getAllTasks(
+    tenantId: string,
+    branchIdContext: string | null,
+    userId?: string,
+  ) {
+    const [productionTasks, inProgressTasks, verificationTasks] =
+      await Promise.all([
+        this.getReadyProductionTasks(tenantId, branchIdContext, userId),
+        this.getInProgressWorkOrderTasks(tenantId, branchIdContext),
+        this.getReadyVerificationTasks(tenantId, branchIdContext),
+      ]);
+
+    return {
+      productionTasks,
+      inProgressTasks,
+      verificationTasks,
+    };
+  }
+
+  /**
    * Fetch branch-scoped operational dashboard statistics for admins.
    */
   async getDashboardStats(
@@ -1827,94 +2122,22 @@ export class WorkOrdersService implements OnModuleInit {
       const tz = tenantSettings?.timezone || 'America/Mexico_City';
       const startOfToday = startOfDayInTz(tz);
 
-      // 1. Fetch Verification Alerts (active/pending verification steps in the branch)
-      const alerts = await this.prisma.workOrderProcess.findMany({
-        where: {
-          isVerification: true,
-          status: {
-            in: [ProcessStatus.NOT_STARTED, ProcessStatus.IN_PROGRESS],
-          },
-          workOrder: {
-            tenantId,
-            ...(branchIdContext && { branchId: branchIdContext }),
-          },
-        },
-        include: {
-          workOrder: {
-            select: {
-              id: true,
-              folioNumber: true,
-              boxNumber: true,
-              patient: true,
-              status: true,
-              doctor: {
-                select: {
-                  id: true,
-                  name: true,
-                  phone: true,
-                  user: { select: { phone: true } },
-                },
-              },
-              branch: {
-                select: { id: true, name: true, defaultAdminId: true },
-              },
-              processes: {
-                orderBy: { sequence: 'asc' },
-                select: { sequence: true, status: true },
-              },
-            },
-          },
-          technician: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-            },
-          },
-        },
-        orderBy: { createdAt: 'desc' },
-      });
+      // 1. Fetch Verification & Production Tasks (capped at top 3 most recent for dashboard)
+      const [allVerificationAlerts, allProductionSteps] = await Promise.all([
+        this.getReadyVerificationTasks(tenantId, branchIdContext),
+        this.getReadyProductionTasks(tenantId, branchIdContext, userId),
+      ]);
 
-      const readyAlerts = alerts.filter((a) => {
-        if (!a.workOrder) return false;
-        if (a.status === ProcessStatus.IN_PROGRESS) return true;
-        const sortedProcs = (a.workOrder.processes || []) as any[];
-        const preceding = sortedProcs.filter(
-          (p: any) => p.sequence < a.sequence,
-        );
-        return preceding.every(
-          (p: any) => p.status === ProcessStatus.COMPLETED,
-        );
-      });
-
-      const verificationAlerts = readyAlerts.map((a) => ({
-        id: a.id,
-        workOrderId: a.workOrderId,
-        folioNumber: a.workOrder?.folioNumber || '',
-        boxNumber: a.workOrder?.boxNumber || null,
-        patient: a.workOrder?.patient || '',
-        doctorName: a.workOrder?.doctor?.name || '',
-        doctorPhone:
-          a.workOrder?.doctor?.phone ||
-          a.workOrder?.doctor?.user?.phone ||
-          null,
-        processName: a.processName,
-        isVerification: true,
-        type: a.technicianId ? 'INTERNAL' : 'EXTERNAL',
-        status: a.status,
-        startedAt: a.startedAt,
-        technicianId: a.technicianId || null,
-        assignedTo:
-          a.technicianId && a.technician
-            ? `${a.technician.firstName || ''} ${a.technician.lastName || ''}`.trim()
-            : a.workOrder?.doctor
-              ? a.workOrder.doctor.name
-              : 'Doctor',
-        defaultAdminId: a.workOrder?.branch?.defaultAdminId || null,
-        externalDoctorStatus: (a as any).externalDoctorStatus || null,
-        externalDoctorNotes: (a as any).externalDoctorNotes || null,
-        externalDoctorSubmittedAt: (a as any).externalDoctorSubmittedAt || null,
-      }));
+      const verificationAlerts = allVerificationAlerts.slice(0, 3);
+      const assignedProductionSteps = allProductionSteps.slice(0, 3);
+      const verificationSummary = {
+        total: allVerificationAlerts.length,
+        internal: allVerificationAlerts.filter((a) => a.type === 'INTERNAL')
+          .length,
+        external: allVerificationAlerts.filter((a) => a.type === 'EXTERNAL')
+          .length,
+      };
+      const productionTasksCount = allProductionSteps.length;
 
       // 2. Fetch WO Status counts
       const woCounts = await this.prisma.workOrder.groupBy({
@@ -2152,65 +2375,6 @@ export class WorkOrdersService implements OnModuleInit {
         };
       });
 
-      // Fetch In-Progress Work Orders list
-      const inProgressWOs = await this.prisma.workOrder.findMany({
-        where: {
-          tenantId,
-          status: WorkOrderStatus.IN_PROGRESS,
-          ...(branchIdContext && { branchId: branchIdContext }),
-        },
-        include: {
-          doctor: { select: { id: true, name: true } },
-          prosthesisType: { select: { id: true, name: true } },
-          processes: {
-            orderBy: { sequence: 'asc' },
-            include: {
-              technician: {
-                select: { id: true, firstName: true, lastName: true, role: true },
-              },
-            },
-          },
-        },
-        orderBy: { updatedAt: 'desc' },
-      });
-
-      // Fetch Verification Work Orders list
-      const verificationWOs = await this.prisma.workOrder.findMany({
-        where: {
-          tenantId,
-          status: {
-            in: [
-              WorkOrderStatus.INTERNAL_VERIFICATION,
-              WorkOrderStatus.EXTERNAL_VERIFICATION,
-            ],
-          },
-          ...(branchIdContext && { branchId: branchIdContext }),
-        },
-        include: {
-          doctor: {
-            select: {
-              id: true,
-              name: true,
-              phone: true,
-              user: { select: { phone: true } },
-            },
-          },
-          prosthesisType: { select: { id: true, name: true } },
-          branch: {
-            select: { id: true, name: true, code: true, defaultAdminId: true },
-          },
-          processes: {
-            orderBy: { sequence: 'asc' },
-            include: {
-              technician: {
-                select: { id: true, firstName: true, lastName: true, role: true },
-              },
-            },
-          },
-        },
-        orderBy: { createdAt: 'desc' },
-      });
-
       // Fetch repetition logs for dashboard
       const repetitionLogs = await this.prisma.repetitionLog.findMany({
         where: {
@@ -2238,94 +2402,16 @@ export class WorkOrdersService implements OnModuleInit {
         orderBy: { initiatedAt: 'desc' },
       });
 
-      let assignedProductionSteps: any[] = [];
-      if (userId) {
-        const myProcesses = await this.prisma.workOrderProcess.findMany({
-          where: {
-            technicianId: userId,
-            isVerification: false,
-            status: {
-              in: [
-                ProcessStatus.NOT_STARTED,
-                ProcessStatus.IN_PROGRESS,
-                ProcessStatus.PAUSED,
-              ],
-            },
-            workOrder: {
-              tenantId,
-              ...(branchIdContext && { branchId: branchIdContext }),
-            },
-          },
-          include: {
-            workOrder: {
-              select: {
-                id: true,
-                folioNumber: true,
-                boxNumber: true,
-                patient: true,
-                status: true,
-                doctor: { select: { id: true, name: true, phone: true } },
-                processes: {
-                  orderBy: { sequence: 'asc' },
-                  select: {
-                    id: true,
-                    sequence: true,
-                    status: true,
-                    processName: true,
-                  },
-                },
-              },
-            },
-          },
-          orderBy: { sequence: 'asc' },
-        });
-
-        assignedProductionSteps = myProcesses
-          .filter((proc) => {
-            if (!proc.workOrder) return false;
-            if (
-              proc.status === ProcessStatus.IN_PROGRESS ||
-              proc.status === ProcessStatus.PAUSED
-            ) {
-              return true;
-            }
-            const procs = (proc.workOrder.processes || []) as any[];
-            const preceding = procs.filter(
-              (p: any) => p.sequence < proc.sequence,
-            );
-            return preceding.every(
-              (p: any) => p.status === ProcessStatus.COMPLETED,
-            );
-          })
-          .map((proc) => ({
-            id: proc.id,
-            workOrderId: proc.workOrderId,
-            folioNumber: proc.workOrder.folioNumber,
-            boxNumber: proc.workOrder.boxNumber,
-            patient: proc.workOrder.patient,
-            doctorName: proc.workOrder.doctor?.name || '',
-            doctorPhone: proc.workOrder.doctor?.phone || null,
-            processName: proc.processName,
-            sequence: proc.sequence,
-            status: proc.status,
-            startedAt: proc.startedAt,
-            lastPausedAt: proc.lastPausedAt,
-            totalPauseDuration: proc.totalPauseDuration,
-            pauseCount: proc.pauseCount,
-            isVerification: false,
-          }));
-      }
-
       return {
         verificationAlerts,
+        verificationSummary,
         assignedProductionSteps,
+        productionTasksCount,
         woStatusSummary,
         pendingProcesses,
         inProgressWorkOrders,
         completedWorkOrders,
         technicianActivityOverview,
-        inProgressWOs,
-        verificationWOs,
         repetitionLogs,
       };
     } catch (error: any) {
@@ -2335,7 +2421,9 @@ export class WorkOrdersService implements OnModuleInit {
       );
       return {
         verificationAlerts: [],
+        verificationSummary: { total: 0, internal: 0, external: 0 },
         assignedProductionSteps: [],
+        productionTasksCount: 0,
         woStatusSummary: {
           CREATED: 0,
           ASSIGNED: 0,
@@ -2350,8 +2438,6 @@ export class WorkOrdersService implements OnModuleInit {
         inProgressWorkOrders: 0,
         completedWorkOrders: 0,
         technicianActivityOverview: [],
-        inProgressWOs: [],
-        verificationWOs: [],
         repetitionLogs: [],
       };
     }

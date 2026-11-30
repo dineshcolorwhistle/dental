@@ -97,6 +97,7 @@
   },
   "navigation": {
     "dashboard": "Panel Principal",
+    "tasks": "Tareas",
     "workOrders": "Órdenes de Trabajo",
     "myWorkOrders": "Mis Órdenes de Trabajo",
     "requestedWorkOrders": "Órdenes Solicitadas",
@@ -484,7 +485,25 @@
     "approve": "Aprobar",
     "rework": "Retrabajo",
     "repetition": "Repetición",
-    "processActivityHistory": "Historial de Actividad del Proceso"
+    "processActivityHistory": "Historial de Actividad del Proceso",
+    "viewAllTasks": "Ver Todas las Tareas",
+    "viewAllTasksHint": "Consulta todas las tareas de la sucursal y órdenes en progreso en la página dedicada de tareas.",
+    "productionTasks": "Tareas de Producción",
+    "verificationTasks": "Tareas de Verificación"
+  },
+  "tasks": {
+    "pageTitle": "Tareas y Cola de Trabajo",
+    "pageSubtitle": "Gestiona todas las tareas de producción, órdenes en progreso y colas de verificación",
+    "failedLoad": "Error al cargar las tareas.",
+    "inProgressTasks": "Tareas en Progreso",
+    "searchPlaceholder": "Buscar folio, paciente, doctor o paso...",
+    "allStatuses": "Todos los Estados",
+    "verificationTypeFilter": "Tipo de Verificación",
+    "allVerificationTypes": "Todos los Tipos de Verificación",
+    "productionSubtitle": "Pasos de producción listos y activos asignados a ti",
+    "inProgressSubtitle": "Órdenes de trabajo activas y pasos técnicos actuales de la sucursal",
+    "verificationSubtitle": "Revisiones de calidad internas y colas de verificación externa con doctores",
+    "stepProgress": "{{completed}}/{{total}} pasos"
   },
   "ownerDashboard": {
     "capacityConsole": "Consola de Capacidad del Laboratorio Dental",

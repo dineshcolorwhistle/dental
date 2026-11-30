@@ -8,7 +8,10 @@ export class QueryInventoryAuditLogDto {
   @IsString()
   itemId?: string;
 
-  @ApiPropertyOptional({ description: 'Filter by audit action (e.g. ITEM_CREATED, ITEM_UPDATED, STOCK_INCREASED, ITEM_DELETED)' })
+  @ApiPropertyOptional({
+    description:
+      'Filter by audit action (e.g. ITEM_CREATED, ITEM_UPDATED, STOCK_INCREASED, ITEM_DELETED)',
+  })
   @IsOptional()
   @IsString()
   action?: string;
@@ -23,12 +26,17 @@ export class QueryInventoryAuditLogDto {
   @IsString()
   endDate?: string;
 
-  @ApiPropertyOptional({ description: 'Search by item name, SKU, user name, or notes' })
+  @ApiPropertyOptional({
+    description: 'Search by item name, SKU, user name, or notes',
+  })
   @IsOptional()
   @IsString()
   search?: string;
 
-  @ApiPropertyOptional({ description: 'Page number (0-based or 1-based)', default: 0 })
+  @ApiPropertyOptional({
+    description: 'Page number (0-based or 1-based)',
+    default: 0,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
@@ -40,4 +48,3 @@ export class QueryInventoryAuditLogDto {
   @IsNumber()
   limit?: number;
 }
-

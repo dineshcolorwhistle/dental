@@ -89,7 +89,11 @@ export class TechniciansController {
       throw new BadRequestException('Organization context is required.');
     }
     const branchContext = userRole === 'ADMIN' ? branchIdContext : null;
-    return this.techniciansService.checkInactivation(tenantId, id, branchContext);
+    return this.techniciansService.checkInactivation(
+      tenantId,
+      id,
+      branchContext,
+    );
   }
 
   @Get(':id')
@@ -109,7 +113,10 @@ export class TechniciansController {
 
   @Patch(':id/set-default')
   @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: 'Designate a technician as the default technician for their branch' })
+  @ApiOperation({
+    summary:
+      'Designate a technician as the default technician for their branch',
+  })
   async setDefaultTechnician(
     @CurrentUser('tenantId') tenantId: string,
     @CurrentUser('branchId') branchIdContext: string | null,
@@ -119,7 +126,9 @@ export class TechniciansController {
       throw new BadRequestException('Organization context is required.');
     }
     if (!branchIdContext) {
-      throw new BadRequestException('Branch context is required for administrators.');
+      throw new BadRequestException(
+        'Branch context is required for administrators.',
+      );
     }
     return this.techniciansService.setDefaultTechnician(
       tenantId,

@@ -193,7 +193,9 @@ export class ExpensesService {
     });
 
     if (existing) {
-      throw new ConflictException(`Subcategory "${name}" already exists in this category.`);
+      throw new ConflictException(
+        `Subcategory "${name}" already exists in this category.`,
+      );
     }
 
     return this.prisma.expenseSubcategory.update({
@@ -266,7 +268,7 @@ export class ExpensesService {
     }
 
     // Verify subcategory belongs to category and tenant if provided
-    let finalSubcategoryId = subcategoryId || null;
+    const finalSubcategoryId = subcategoryId || null;
     if (finalSubcategoryId) {
       const subcategory = await this.prisma.expenseSubcategory.findFirst({
         where: { id: finalSubcategoryId, categoryId, tenantId },
@@ -454,7 +456,7 @@ export class ExpensesService {
     }
 
     // Verify subcategory belongs to category and tenant if provided
-    let finalSubcategoryId = subcategoryId || null;
+    const finalSubcategoryId = subcategoryId || null;
     if (finalSubcategoryId) {
       const subcategory = await this.prisma.expenseSubcategory.findFirst({
         where: { id: finalSubcategoryId, categoryId, tenantId },
@@ -597,27 +599,21 @@ export class ExpensesService {
       subEntry.count += 1;
     }
 
-    const categoriesBreakdown = Array.from(categoryMap.values()).map(
-      (cat) => ({
-        id: cat.id,
-        name: cat.name,
-        totalAmount: cat.totalAmount,
-        count: cat.count,
-        percentage: totalAmount > 0 ? (cat.totalAmount / totalAmount) * 100 : 0,
-        subcategories: Array.from(cat.subcategoriesMap.values()).map(
-          (sub) => ({
-            id: sub.id,
-            name: sub.name,
-            totalAmount: sub.totalAmount,
-            count: sub.count,
-            percentage:
-              cat.totalAmount > 0
-                ? (sub.totalAmount / cat.totalAmount) * 100
-                : 0,
-          }),
-        ),
-      }),
-    );
+    const categoriesBreakdown = Array.from(categoryMap.values()).map((cat) => ({
+      id: cat.id,
+      name: cat.name,
+      totalAmount: cat.totalAmount,
+      count: cat.count,
+      percentage: totalAmount > 0 ? (cat.totalAmount / totalAmount) * 100 : 0,
+      subcategories: Array.from(cat.subcategoriesMap.values()).map((sub) => ({
+        id: sub.id,
+        name: sub.name,
+        totalAmount: sub.totalAmount,
+        count: sub.count,
+        percentage:
+          cat.totalAmount > 0 ? (sub.totalAmount / cat.totalAmount) * 100 : 0,
+      })),
+    }));
 
     return {
       totalAmount,

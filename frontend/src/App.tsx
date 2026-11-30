@@ -37,6 +37,7 @@ import { RemindersPage } from './pages/RemindersPage';
 import { TenantOnboardingPage } from './pages/TenantOnboardingPage';
 import { OdontogramSettingsPage } from './pages/OdontogramSettingsPage';
 import { WorkOrderOdontogramPage } from './pages/WorkOrderOdontogramPage';
+import { TasksPage } from './pages/TasksPage';
 
 
 function App() {
@@ -83,6 +84,14 @@ function App() {
             }
           >
             <Route path="/dashboard" element={<DashboardPage />} />
+            <Route
+              path="/tasks"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN', 'OWNER']}>
+                  <TasksPage />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/tenants"
               element={

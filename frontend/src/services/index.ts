@@ -34,6 +34,10 @@ export type {
   CreateWorkOrderPayload,
   CreateWorkOrderProcessPayload,
   UpdateWorkOrderPayload,
+  ProductionTaskItem,
+  VerificationTaskItem,
+  InProgressTaskItem,
+  TasksOverviewResponse,
 } from './work-order.service';
 export type { NotificationItem } from './notification.service';
 export type {

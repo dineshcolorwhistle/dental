@@ -198,6 +198,88 @@ export interface UpdateWorkOrderPayload {
   processes?: CreateWorkOrderProcessPayload[];
 }
 
+export interface ProductionTaskItem {
+  id: string;
+  workOrderId: string;
+  folioNumber: string;
+  boxNumber?: string | null;
+  patient: string | null;
+  doctorName: string;
+  doctorClinicName?: string | null;
+  doctorPhone?: string | null;
+  prosthesisName?: string | null;
+  deliveryDate?: string | null;
+  processName: string;
+  sequence: number;
+  status: 'NOT_STARTED' | 'IN_PROGRESS' | 'PAUSED' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+  startedAt?: string | null;
+  lastPausedAt?: string | null;
+  totalPauseDuration?: number;
+  pauseCount?: number;
+  isVerification: false;
+  isRework?: boolean;
+  isRepetition?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface VerificationTaskItem {
+  id: string;
+  workOrderId: string;
+  folioNumber: string;
+  boxNumber?: string | null;
+  patient: string | null;
+  doctorName: string;
+  doctorClinicName?: string | null;
+  doctorPhone?: string | null;
+  prosthesisName?: string | null;
+  deliveryDate?: string | null;
+  processName: string;
+  sequence?: number;
+  isVerification: true;
+  type: 'INTERNAL' | 'EXTERNAL';
+  status: 'NOT_STARTED' | 'IN_PROGRESS' | 'PAUSED' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+  startedAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+  technicianId?: string | null;
+  assignedTo: string;
+  defaultAdminId?: string | null;
+  externalDoctorStatus?: string | null;
+  externalDoctorNotes?: string | null;
+  externalDoctorSubmittedAt?: string | null;
+}
+
+export interface InProgressTaskItem {
+  id: string;
+  folioNumber: string;
+  boxNumber?: string | null;
+  patient: string | null;
+  status: 'IN_PROGRESS';
+  deliveryDate?: string | null;
+  repetitionCount?: number;
+  createdAt: string;
+  updatedAt: string;
+  doctor?: {
+    id: string;
+    name: string;
+    clinicName?: string | null;
+    phone?: string | null;
+    user?: { phone?: string | null } | null;
+  } | null;
+  prosthesisType?: {
+    id: string;
+    name: string;
+  } | null;
+  processes: WorkOrderProcessItem[];
+}
+
+export interface TasksOverviewResponse {
+  productionTasks: ProductionTaskItem[];
+  inProgressTasks: InProgressTaskItem[];
+  verificationTasks: VerificationTaskItem[];
+}
+
 export const workOrderService = {
   getAll: async (branchId?: string, status?: string): Promise<WorkOrderListItem[]> => {
     const params: Record<string, string> = {};
@@ -236,6 +318,11 @@ export const workOrderService = {
 
   getDashboardStats: async (): Promise<any> => {
     const response = await api.get<any>('/work-orders/dashboard-stats');
+    return response.data;
+  },
+
+  getTasks: async (): Promise<TasksOverviewResponse> => {
+    const response = await api.get<TasksOverviewResponse>('/work-orders/tasks');
     return response.data;
   },
 

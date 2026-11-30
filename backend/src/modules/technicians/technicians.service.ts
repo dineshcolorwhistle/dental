@@ -334,7 +334,8 @@ export class TechniciansService {
       },
     });
 
-    let defaultTechnician: { id: string; name: string; email: string } | null = null;
+    let defaultTechnician: { id: string; name: string; email: string } | null =
+      null;
     if (
       branch?.defaultTechnicianId &&
       branch.defaultTechnicianId !== technician.id
@@ -554,14 +555,19 @@ export class TechniciansService {
               folioNumber: proc.workOrder?.folioNumber,
               processName: proc.processName,
               previousTechnicianId: id,
-              previousTechnicianName: `${currentTechnician.firstName} ${currentTechnician.lastName}`.trim(),
+              previousTechnicianName:
+                `${currentTechnician.firstName} ${currentTechnician.lastName}`.trim(),
               newTechnicianId: defaultTech.id,
-              newTechnicianName: `${defaultTech.firstName} ${defaultTech.lastName}`.trim(),
-              reason: 'Technician deactivated - auto-reassigned to Default Technician',
+              newTechnicianName:
+                `${defaultTech.firstName} ${defaultTech.lastName}`.trim(),
+              reason:
+                'Technician deactivated - auto-reassigned to Default Technician',
             },
           });
         } catch (logErr) {
-          this.logger.warn(`Failed to log audit entry for reassigned process ${proc.id}: ${logErr.message}`);
+          this.logger.warn(
+            `Failed to log audit entry for reassigned process ${proc.id}: ${logErr.message}`,
+          );
         }
       }
 
@@ -586,14 +592,19 @@ export class TechniciansService {
             reassignedProcessesCount: pendingProcesses.length,
             reassignedWorkOrders: affectedFolios,
             reassignedToTechnicianId: defaultTech.id,
-            reassignedToTechnicianName: `${defaultTech.firstName} ${defaultTech.lastName}`.trim(),
+            reassignedToTechnicianName:
+              `${defaultTech.firstName} ${defaultTech.lastName}`.trim(),
           },
         });
       } catch (logErr) {
-        this.logger.warn(`Failed to log deactivation audit entry for user ${id}: ${logErr.message}`);
+        this.logger.warn(
+          `Failed to log deactivation audit entry for user ${id}: ${logErr.message}`,
+        );
       }
 
-      this.logger.log(`Technician deactivated: ${updated.email} (${updated.id}) with ${pendingProcesses.length} processes reassigned`);
+      this.logger.log(
+        `Technician deactivated: ${updated.email} (${updated.id}) with ${pendingProcesses.length} processes reassigned`,
+      );
       return updated;
     }
 

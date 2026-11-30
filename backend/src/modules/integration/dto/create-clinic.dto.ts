@@ -1,4 +1,10 @@
-import { IsNotEmpty, IsOptional, IsString, MaxLength, IsUUID } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+  IsUUID,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateClinicDto {
@@ -40,10 +46,10 @@ export class CreateClinicDto {
 
   @ApiPropertyOptional({
     example: 'c1b48b64-2db2-488b-a496-52c6f376cfd8',
-    description: 'Branch ID associated with this clinic. Optional if user has default branch context.',
+    description:
+      'Branch ID associated with this clinic. Optional if user has default branch context.',
   })
   @IsOptional()
   @IsUUID()
   branchId?: string;
 }
-

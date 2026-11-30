@@ -196,12 +196,17 @@ export class FinanceService {
 
       // If range starts way before first record (e.g. All Time), clamp start date for averages & trends
       const effectiveMonthlyStart = earliestRecordDate
-        ? (startDate < earliestRecordDate ? earliestRecordDate : startDate)
-        : (startDate < new Date(endDate.getFullYear() - 1, endDate.getMonth(), 1)
-            ? new Date(endDate.getFullYear() - 1, endDate.getMonth(), 1)
-            : startDate);
+        ? startDate < earliestRecordDate
+          ? earliestRecordDate
+          : startDate
+        : startDate < new Date(endDate.getFullYear() - 1, endDate.getMonth(), 1)
+          ? new Date(endDate.getFullYear() - 1, endDate.getMonth(), 1)
+          : startDate;
 
-      const fullMonthsList = this.getMonthsInRange(effectiveMonthlyStart, endDate);
+      const fullMonthsList = this.getMonthsInRange(
+        effectiveMonthlyStart,
+        endDate,
+      );
       const numMonths = Math.max(1, fullMonthsList.length);
       const averageMonthlyRevenue = totalQuotedAmount / numMonths;
 
@@ -326,7 +331,8 @@ export class FinanceService {
           0,
         );
         const paid = wosInMonth.reduce(
-          (sum, wo) => sum + Math.min(wo.totalQuote || 0, wo.initialPayment || 0),
+          (sum, wo) =>
+            sum + Math.min(wo.totalQuote || 0, wo.initialPayment || 0),
           0,
         );
 
@@ -649,7 +655,9 @@ export class FinanceService {
 
       let filtered = items;
       if (!isAllTime && !search?.trim() && !onlyWithPending) {
-        filtered = filtered.filter((d) => d.totalOrders > 0 || d.pendingBalance > 0);
+        filtered = filtered.filter(
+          (d) => d.totalOrders > 0 || d.pendingBalance > 0,
+        );
       }
 
       if (search && search.trim()) {

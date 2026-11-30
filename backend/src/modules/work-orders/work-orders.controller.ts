@@ -132,6 +132,25 @@ export class WorkOrdersController {
     );
   }
 
+  @Get('tasks')
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
+  @ApiOperation({
+    summary:
+      'Get all categorized production, in-progress, and verification tasks',
+  })
+  async getTasks(
+    @CurrentUser('tenantId') tenantId: string,
+    @CurrentUser('branchId') branchIdContext: string | null,
+    @CurrentUser('role') userRole: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    if (!tenantId) {
+      throw new BadRequestException('Organization context is required.');
+    }
+    const finalBranchId = userRole === 'ADMIN' ? branchIdContext : null;
+    return this.workOrdersService.getAllTasks(tenantId, finalBranchId, userId);
+  }
+
   @Get('qr/:token')
   @Roles(
     UserRole.SUPER_ADMIN,

@@ -31,7 +31,7 @@ export class TechnicianPortalService {
     private readonly auditLogsService: AuditLogsService,
     private readonly websocketsGateway: WebsocketsGateway,
     private readonly mailService: MailService,
-  ) { }
+  ) {}
 
   /**
    * Triggers the external verification notification flow for a process step.
@@ -85,11 +85,11 @@ export class TechnicianPortalService {
 
       const apiKeyRecord = workOrder.branchId
         ? await this.prisma.apiKey.findFirst({
-          where: {
-            branchId: workOrder.branchId,
-            isActive: true,
-          },
-        })
+            where: {
+              branchId: workOrder.branchId,
+              isActive: true,
+            },
+          })
         : null;
       const apiKey = apiKeyRecord ? apiKeyRecord.key : '';
 
